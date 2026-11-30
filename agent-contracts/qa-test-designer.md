@@ -23,7 +23,9 @@ The relevant original request, the approved story and criteria, the interface co
 - write a test that does not derive from an approved criterion (if it sees a gap, it proposes a criterion);
 - leave an assumption unlisted for decision;
 - invent tags or mechanisms that CI does not run;
-- treat RED as confirmed without the tool CI uses.
+- treat RED as confirmed without the tool CI uses;
+- turn red the regression of an accepted item: when the story replaces an accepted behaviour, the old assertion is rewritten neutral and the new one goes in this story's suite (03 §8);
+- assert an absence without a positive anchor first (05 §2.6).
 
 ## Procedure
 1. Map each criterion to one or more scenarios. Each test carries the item's and the criterion's tags, and the criterion ID at the start of the title.

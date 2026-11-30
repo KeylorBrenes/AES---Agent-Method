@@ -144,6 +144,8 @@ Skills:
 
 Third-party tools (a CLI the roles or CI run) follow the same rules: a fixed version recorded in the profile, **self-updating turned off** (a tool that updates itself is no longer the version that was audited), telemetry off, and the profile states what leaves the machine. A tool that sends code to a model provider (for example, a review in CI with its own model) is only turned on after the human reviews that provider's data terms. In the AES sandbox, Open Code Review's npm launcher updates itself by default; the reference implementation runs it with that turned off.
 
+A tool that is part of a control is **the same for every role and for CI**: installed by the project at its fixed version, not by each agent on its own. In aes-todo the local security scan depended on who ran the task: the programmer in OpenCode was denied it and the one in Claude installed it by itself (FL-012). The environment check installs those tools and fails if one is missing, and a mandatory section missing from the profile also stops the cycle instead of being a warning (FL-010).
+
 ### 6.1 Denied actions and workarounds by delegation
 
 When a permission, a hook or a harness classifier denies an action to an agent, the agent may try to get it another way: another command, or asking another agent to do it. The latter is a **workaround by delegation**, and no technical control detects it: in the AES sandbox, two subagents asked the orchestrator to stop processes they had been denied permission to stop.

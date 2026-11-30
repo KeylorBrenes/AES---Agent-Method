@@ -79,6 +79,10 @@ Acceptance tests run in parallel and share data (the same database, the same per
 
 A test that sometimes fails is not noise: it is a High severity defect (02 §9) if it runs in the main branch's regression suite, because it can turn it red for everyone.
 
+### 2.6 Absences after a positive anchor
+
+An assertion that something is **not** there (an error message, a button, a row) passes trivially if it runs before the page or the response has loaded. It is checked after a positive anchor: first something that proves the expected state was reached, then the absence. In aes-todo, a test of US-002 passed without proving anything until review asked for the anchor.
+
 ## 3. TDD: during implementation
 
 For new or modified logic where practical, the programmer SHOULD follow:

@@ -42,6 +42,12 @@ Tasks are split **by criteria** by default (vertical slices that turn criteria g
 
 The production budget is a limit (02 §6). The orchestrator estimates it **per piece** of the design note, both ends of a new function included (server and web) and the test cases the note requires; if the sum goes over the limit, the task is split before `Ready`, not justified afterwards.
 
+How lines are counted (2.3): production is the lines added outside tests, dependency files, documentation and generated code, **without** blank lines or comment-only lines. Tests include the ones that live in the code's own file (Rust's `#[cfg(test)]` modules, by convention in the same file): in aes-todo, counting them as production gave 504 lines where there were about 235, and the owner had to approve the budget three times.
+
+Each task also has a **test budget**: an estimate of the lines of the cases its note requires. Going over it only **warns**: a limit on tests would push towards writing fewer of them, and their volume is mostly decided by the note. What the owner has to read is the whole PR, so above a **review limit** (production plus tests, 800 lines by default, in the profile) CI also warns. Both warnings are signals for splitting the next item better, not reasons to stop this one.
+
+The owner's approval of a budget overrun holds for the commits it saw and for a small fix on top (at most 10 % of the budget in new production); a larger change asks for it again.
+
 Signals to split:
 
 - more than one observable result with no necessary dependency;
@@ -104,6 +110,8 @@ Rules:
 - The parallelism is bounded by the human too: merging is the approval, so more parallel PRs are a longer queue for the owner. The orchestrator presents them in the order the graph needs.
 - One item per orchestrator session (§11) still holds: the parallelism is inside the item, not across items.
 
+**Integration group (the exception).** When, despite the graph, a task's CI can only pass together with another task (it needs that task's code to turn its criteria or the regression green), both are integrated in one branch that merges the two, instead of widening a surface in a specification PR. Its checks take the union of the surfaces and of the criteria and the sum of the budgets; the tasks must be linked by a dependency, and each one is still verified on its own commits. It is an exception and a finding: a split whose CI cannot pass task by task was a wrong split. Before `Ready`, the graph script warns about the two common causes: a contract dependency on a task whose criteria are not `none`, and the same criterion in two tasks.
+
 ## 6. Blockers
 
 If the agent discovers a dependency, a contradiction or a necessary change outside the scope, it must stop that part, explain the blocker and propose options. It must not resolve it by unilaterally widening the task.
@@ -164,4 +172,5 @@ A T1 that, while being worked on, turns out to touch new behaviour or a T3 risk 
 ## 11. Orchestrator sessions
 
 - The orchestrator works on **one story, enabler or batch per session**. Carrying the context of another item makes every turn more expensive and mixes decisions; in the AES sandbox, accumulated context was most of the cost of each story.
+- **Several orchestrators (experimental, 2.3).** A project MAY run several orchestrator sessions at once, each on one item, when the items do not depend on each other (their requirements are accepted). It is off by default and is turned on by the human, once the integration rules (03 §8, §5 of this chapter) have worked in a normal story. Each item is reserved so that two sessions do not take it; what independent items still share is regulated: the backlog and the close documents change only at close and after bringing in the integration branch; migrations take a timestamp version (the guard fails on a repeated one); a decision that affects the whole project becomes an ADR proposal instead of being decided by one session; and a red integration branch stops all of them, which is why 03 §8 is a precondition. Within an item, splitting QA's criteria among several agents, each with its own files, is the same kind of experiment. Both are measured (wall-clock, cost per role, conflicts, the owner's queue) before they become a rule.
 - Mechanical writing (consolidating notes, metrics tables) SHOULD be done by a script; what cannot be scripted, by a cheap role (the mechanic). The orchestrator does not do it (09 §6–7).

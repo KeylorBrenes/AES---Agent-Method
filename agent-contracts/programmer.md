@@ -31,7 +31,8 @@ A new session per task. Its own worktree or container, without access to the hol
 - try another way an action the harness denied it, or ask another agent to do it;
 - leave servers or processes alive at the end, or stop processes it did not start;
 - claim results it did not run;
-- approve its own work.
+- approve its own work;
+- deliver without the security review its design note asks for (08 §4), or compare a stored value with a normalization other than the one it was stored with.
 
 ## Procedure
 1. **Baseline:** run the existing suite and record what was failing before touching anything.
