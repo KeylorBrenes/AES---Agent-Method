@@ -1,6 +1,6 @@
 # [Project] — project instructions
 
-Project managed with **AES 2.2.0** (https://github.com/KeylorBrenes/AES---Agent-Method).
+Project managed with **AES 2.3.0** (https://github.com/KeylorBrenes/AES---Agent-Method).
 
 ## At the start of each session
 - **If `docs/backlog.md` does not exist, the project has no planning yet:** before anything else, use the `aes-inception` skill and ask the human for the idea (in blocks of concrete questions). Do not write code or create stories without it.
@@ -9,7 +9,7 @@ Project managed with **AES 2.2.0** (https://github.com/KeylorBrenes/AES---Agent-
 
 ## Branches
 - `main`: what is released. `dev`: what is integrated and the base of all work. Only releases (`dev → main`) and defect hotfixes (`BUG-NNN`) reach `main`, and after each one a back-merge `main → dev` is done (merge commit).
-- The main checkout stays on `dev`; each role works in its own worktree (`.claude/scripts/aes-wt.sh`).
+- The main checkout stays on `dev`; each role works in its own worktree (`.claude/scripts/aes-wt.sh`). The orchestrator never `cd`s into a worktree: `aes-wt.sh run <branch> -- <cmd>` or `git -C` (a hook blocks it).
 
 ## Roles
 - The **main session** is the AES orchestrator, on the most capable model available (it is the senior designer): to advance a backlog item, use the `aes-cycle` skill. One item per session.
@@ -28,7 +28,8 @@ Project managed with **AES 2.2.0** (https://github.com/KeylorBrenes/AES---Agent-
 - Validations: `bash ci/validate.sh`
 - Acceptance of an item: `bash .claude/scripts/aes-lock.sh servers -- npm --prefix tests/acceptance test -- --grep "@US-001(?![\w-])"` (the lock: roles may run in parallel and the ports are shared)
 - Task graph: `node .claude/scripts/aes-graph.mjs <ID>` · review checklist: `bash .claude/scripts/aes-ocr.sh rules|plan …`
-- Guard: `BASE_REF=origin/dev TASK_SCOPE_FILE=specs/<ID>/<TASK>.scope bash ci/aes-guard.sh`
+- Guard: `BASE_REF=origin/dev TASK_SCOPE_FILE=specs/<ID>/<TASK>.scope bash ci/aes-guard.sh` (an integration group: several `.scope` separated by spaces)
+- Security scan (the project's fixed Semgrep): `bash .claude/scripts/aes-semgrep.sh scan`
 - Stabilization gate: `BASE=origin/dev bash ci/defect-gate.sh start <ID>`
 - Servers for manual tests: `bash .claude/scripts/with-servers.sh [--web] -- <command>`
 
@@ -37,6 +38,8 @@ Project managed with **AES 2.2.0** (https://github.com/KeylorBrenes/AES---Agent-
 
 ## Conventions the linter does not catch
 - [One line per real project convention: date and amount formats in the API, errors, forbidden patterns.]
+- A stored value is compared with the same normalization it was stored with (case, accents, ASCII or Unicode rules).
+- New migrations take a timestamp version (never the next number by hand).
 - Commits: `struct:` (no behaviour change) or `feat:` / `fix:` / `test:` / `docs:` / `chore:`. Never mixed.
 - Atomic, vertical stories, with the title "As a… I want… so that…"; no provisional code and no "refactor later".
 - Acceptance tests: the item's and the criterion's tag (`{ tag: ['@US-001', '@US-001-AC-03'] }`) and the criterion ID at the start of the title.

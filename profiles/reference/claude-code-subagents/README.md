@@ -1,6 +1,6 @@
 # Reference implementation — Claude Code with subagents
 
-An implementation of AES 2.2.0 with **Claude Code** as the orchestrator's harness: the main session is the orchestrator (on the most capable model available, because it also decides each task's design) and the `qa`, `programmer`, `mechanic` and `verifier` roles are subagents with their own context, model and permissions, or, according to the binding, they run in **OpenCode** with another provider (section "Roles in OpenCode"). GitHub hosts the repository, the CI and the branch protection.
+An implementation of AES 2.3.0 with **Claude Code** as the orchestrator's harness: the main session is the orchestrator (on the most capable model available, because it also decides each task's design) and the `qa`, `programmer`, `mechanic` and `verifier` roles are subagents with their own context, model and permissions, or, according to the binding, they run in **OpenCode** with another provider (section "Roles in OpenCode"). GitHub hosts the repository, the CI and the branch protection.
 
 It comes out of the [aes-sandbox-gastos](https://github.com/KeylorBrenes/aes-sandbox-gastos) experiment, an expense-tracking app in .NET 10 + React where AES was applied with real agents on four items (EN-001, US-001, CH-001, US-002), and was hardened in [aes-todo](https://github.com/KeylorBrenes/aes-todo) (Rust + React). What says "tested" was used there; what says "simulation" was tested with test repositories and data when publishing a version, but not yet in a real cycle.
 
@@ -20,7 +20,7 @@ It is a starting point, not a prescriptive profile. The stack-specific parts (.N
 | `.claude/scripts/with-servers.sh` | — | Starts the servers with temporary data, runs a command and always stops them; fails if the port is taken | Tested on Windows and Linux (reading `.claude/aes.env`: simulation) |
 | `.claude/scripts/aes-board.mjs`, `aes-board.html` | — | Backlog views from `docs/backlog.md`: a self-contained HTML board (`.aes/board.html`: a "Next" sign with the phrase for the orchestrator, gate, dependencies, releases, metrics and a naming guide) or JSON for an adapter (GitHub Projects, Trello, GitLab) | Tested |
 | `.claude/scripts/aes-outline.sh` | — | Structural outline (files and public signatures, without implementations) so the orchestrator decides the design with facts | Simulation |
-| `.claude/scripts/aes-wt.sh` | — | Each role's own checkout (worktrees): `open`, `close`, `run`, `delegate`. The main checkout stays on `dev` | Tested |
+| `.claude/scripts/aes-wt.sh` | — | Each role's own checkout (worktrees): `open`, `close`, `run`, `delegate`, `deps`. The main checkout stays on `dev`. Since 2.3 it never returns a leftover folder as a worktree (Windows), and roles' worktrees get their dependencies (`npm ci --prefer-offline`, or `AES_WT_DEPS`) | Tested; the leftover cleanup in a simulation on Linux |
 | `.claude/hooks/worktree-create.sh`, `worktree-remove.sh` | L2 | The subagent with `isolation: worktree` works on the real work branch (the one the orchestrator named with `delegate`); with no branch named, it does not start | Tested |
 | `.claude/scripts/aes-note.sh` | — | The orchestrator's notes with the real time; `consolidate` moves them into `docs/` at close; `clear` empties them after it | Notes: tested; `consolidate`: simulation |
 | `.claude/scripts/aes-metrics.mjs` | — | The item's metrics row from the records (OpenCode runs, costs, CI runs) with what only the human knows passed in; `--write` appends it to `docs/harness-findings.md` | Simulation |
@@ -28,6 +28,8 @@ It is a starting point, not a prescriptive profile. The stack-specific parts (.N
 | `.claude/scripts/aes-workflow.sh` | L3 | The human runs it: applies on a branch the workflow the orchestrator prepared in `docs/ci/`, with the human's identity | Tested |
 | `.claude/scripts/aes-ocr.sh`, `.opencodereview/rule.json` | — | Open Code Review at a fixed version in delegation mode (2.2): `rules` gives the programmer the checklist of its surface before coding; `plan` gives the verifier the file-by-file review plan of the diff, with coverage. The project's rules (level 1 and conventions) are a seed the orchestrator completes at inception | Delegation mode: tested with OCR 1.14.4 on aes-todo |
 | `.claude/scripts/aes-graph.mjs` | — | The task graph (2.2): which tasks start now, which wait for a merge, whether the surfaces of the ones that would run together overlap | Simulation |
+| `.claude/scripts/aes-semgrep.sh` | — | Semgrep at a fixed version (`AES_SEMGREP_VERSION`) for every role and for CI (2.3): installed once in `.aes/tools/` by `aes-doctor.sh`; `scan` is the task's scan, as in CI | Installed and run on Linux |
+| `.claude/scripts/aes-items.mjs` | — | Experimental (2.3, `AES_PARALLEL_ITEMS=1`): the backlog items that can be taken now, and their reservation, for several orchestrators | Tested with aes-todo's backlog |
 | `.claude/scripts/aes-lock.sh` | — | A lock shared by every worktree (2.2): commands that start servers take turns for the ports; `with-servers.sh` uses it by itself | Tested on Linux |
 | `.claude/scripts/aes-bind.sh` | — | A role's effective binding for a task: the "Model level" of its specification (`standard`, `high`, or a concrete binding) resolved with `AES_BIND_<ROLE>_<LEVEL>` from `aes.env` | Simulation |
 | `.claude/scripts/aes-doctor.sh` | — | Environment check before delegating: tools, the app's permissions, OpenCode (version, options, that the model answers) and the stack (`AES_DOCTOR_CHECKS`, with minimal builds) | Tested |
@@ -174,6 +176,7 @@ It is also the manual for doing it by hand.
    - `AES_REQUIRE_VERIFIED` (`0` by default since 2.1): `1` requires `aes:verified` on tasks besides your merge.
    - `AES_SAST` (`0` turns it off) and `AES_SAST_CONFIG` (`p/owasp-top-ten` by default): the SAST step.
    - The second review (Open Code Review, section "Code review"): the **secret** `AES_OCR_TOKEN` and the variables `AES_OCR_URL`, `AES_OCR_MODEL`, `AES_OCR_PROTOCOL` (`openai` by default, `anthropic` for Claude) and `AES_OCR_EFFORT` (`medium`); `AES_OCR_REVIEW=0` turns it off. Without the secret the step is skipped with a warning.
+   - `AES_REVIEW_LIMIT` (800): added lines of a task's PR above which the guard warns; `AES_INLINE_TESTS_RE`: where your stack's unit tests start inside a code file (Rust's `#[cfg(test)]` by default), so they count as tests (2.3).
    - `AES_UI_DETECT`: the interface detector, if impeccable is installed. By default it only annotates the PR; `block` makes findings fail the task; `0` turns it off.
 9. **The app's access** to the repository (`PUT /user/installations/<id>/repositories/<repo>`; by hand: *Settings → Applications → your app → Configure → Repository access*) and a check of its token.
 
@@ -209,6 +212,7 @@ orchestrator: publishes the branch; for the verifier, another delegate → a cle
 ```
 
 - A branch can only be in one worktree at a time (a git rule): the orchestrator closes its own (`aes-wt.sh close`) before delegating on the same branch.
+- **Acceptance under the lock, always:** put the lock in the acceptance package's own `test` script, so no run skips it: `"test": "bash ../../.claude/scripts/aes-lock.sh servers -- playwright test"` in `tests/acceptance/package.json` (QA's path; nested calls do not wait twice). `run-verify.sh` already takes it by itself locally.
 - Since 2.2 roles can run **in parallel**, one worktree per task (the task graph, `aes-graph.mjs`). The machine has one set of ports, so the commands that start servers (acceptance, `with-servers.sh`) run inside the `servers` lock (`aes-lock.sh`) and take turns; the model's work does not wait. The end-of-role gate does not blame a role for ports held by that lock.
 - Each worktree builds on its own: with Rust or .NET, parallel tasks multiply build time and disk. A shared build directory (for Rust, `CARGO_TARGET_DIR`) is a feedback rule the project can adopt (AES 05 §13).
 - Each worktree needs its dependencies (`npm ci`, `dotnet restore`): each role's first run is slower.

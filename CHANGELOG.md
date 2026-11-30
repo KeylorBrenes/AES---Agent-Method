@@ -2,6 +2,42 @@
 
 Entries from 2.0.0 on are in English; earlier ones are kept in Spanish, as published.
 
+## [2.3.0] — 2026-11-29
+
+Integrating without turning `dev` red, and the harness US-002 in aes-todo exposed (7 of its 10 CI runs failed, none because of the code). Details in `docs/rfc/RFC-007-aes-2.3.0.md`.
+
+### Added
+- **CI of `qa/<ID>` runs the regression of accepted items** and fails if the story's tests turn it red (03 §8): a replaced assertion is rewritten neutral and the new behaviour goes in the new story's suite.
+- **Integration groups** (04 §5, the exception): a branch `task/<ID>/TASK-001+TASK-002` takes the union of surfaces and criteria and the sum of budgets; the guard requires the tasks to be linked by `Depends on:`. `aes-graph.mjs` warns before `Ready` about splits that would need one.
+- **Test budget** (`**Test budget:** N`, it only warns) and a **review limit** for the whole PR (`AES_REVIEW_LIMIT`, 800).
+- `aes-semgrep.sh`: Semgrep at a fixed version (`AES_SEMGREP_VERSION`) for every role and for CI.
+- `aes-wt.sh deps` and `open --deps`: a role's worktree gets its dependencies (`npm ci --prefer-offline`, or `AES_WT_DEPS`).
+- Guard check: a new migration that repeats a version fails.
+- **Experiments, off by default** (04 §11, `aes-cycle/references/parallel.md`): several QA agents per story (`AES_PARALLEL_QA`) and several orchestrators (`AES_PARALLEL_ITEMS`, `aes-items.mjs` to list and reserve items).
+
+### Changed
+- The production budget does not count blank or comment-only lines, and counts inline unit tests as tests (`AES_INLINE_TESTS_RE`, Rust's `#[cfg(test)]` by default).
+- `aes:budget-approved` is kept on a new commit that adds at most 10 % of the budget in production (`AES_BUDGET_KEEP`).
+- `aes-doctor.sh` **fails** when a mandatory section of the profile is missing, and installs Semgrep; `aes-cycle` treats it as a gate.
+- When the note asks for `aes-security-review`, the programmer's report must carry a "Security review" section (`aes-oc.sh` resumes the session once to do it).
+- The second review comments on the PR also when it does not run, with the reason.
+- `run-verify.sh` runs inside the servers lock locally.
+- Rules: compare a stored value with the normalization it was stored with; assert absences after a positive anchor (05 §2.6).
+
+### Fixed
+- `aes-wt.sh open` returned a leftover folder (no `.git`) as a worktree on Windows, and `git -C` on it fell back to the main checkout; `close` now removes the folder even when `git worktree remove` fails.
+- A hook stops the orchestrator from `cd`-ing into a worktree.
+- `aes-note.sh failure` requires its four fields (with three, the control ended up under "Detected by").
+- The guard read the Spanish budget field only under a UTF-8 locale.
+
+### Upgrading
+`install-aes.sh <project> --upgrade`, then `bash .claude/scripts/aes-doctor.sh`. It now fails if the profile lacks a mandatory section ("Code review (05 §7.1)" is new since 2.2), and it installs Semgrep (Python 3.9+). Then:
+- Add `**Test budget:**` to new tasks.
+- Put the servers lock in the acceptance package's `test` script.
+- Use timestamp versions for new migrations.
+
+The workflow seed changes (`.github/workflows/aes.yml.aes-new`, applied by the human with `aes-workflow.sh`): the regression on `qa/`, integration groups, the budget label's exception, the fixed Semgrep and the new variables.
+
 ## [2.2.0] — 2026-11-27
 
 A code review with deterministic scaffolding, and tasks in parallel. Details and trade-offs in `docs/rfc/RFC-006-aes-2.2.0.md`.
