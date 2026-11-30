@@ -2,6 +2,14 @@
 
 Entries from 2.0.0 on are in English; earlier ones are kept in Spanish, as published.
 
+## [2.3.1] — 2026-11-29
+
+### Fixed
+- **The first release (`dev → main`) ran `main`'s CI scripts**, which can be several versions old: `main` only changes at each release (in aes-todo it still had AES 1.4.0 while `dev` had 2.3.0). In a release, the workflow now takes the scripts from `dev`, which is protected too, so the release is checked with the rules every PR into `dev` already passed.
+
+### Upgrading
+`install-aes.sh <project> --upgrade`; the workflow seed changes (`.github/workflows/aes.yml.aes-new`, applied by the human with `aes-workflow.sh`). Apply it before the next release.
+
 ## [2.3.0] — 2026-11-29
 
 Integrating without turning `dev` red, and the harness US-002 in aes-todo exposed (7 of its 10 CI runs failed, none because of the code). Details in `docs/rfc/RFC-007-aes-2.3.0.md`.
