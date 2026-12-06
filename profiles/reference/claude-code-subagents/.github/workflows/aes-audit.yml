@@ -23,6 +23,11 @@ jobs:
           ref: dev
 
       # ---------- STACK: the same setup as aes.yml's (Node in the example) ----------
+      # Every tool ci/audit.sh uses must be installed here too, as in aes.yml's STACK section: without
+      # it the audit fails (it never passes silently). Rust, for example:
+      #   - uses: taiki-e/install-action@v2
+      #     with:
+      #       tool: cargo-audit
       - uses: actions/setup-node@v7
         with:
           node-version: lts/*
