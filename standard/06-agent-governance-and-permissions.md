@@ -101,7 +101,7 @@ The orchestrator may add **points of attention**: concrete, checkable facts (a c
 
 Verification happens **before merging**. Verifying afterwards (for example, because something was merged by mistake) is an incident that is recorded, and it loses information: with squash merges, the verifier no longer sees the individual commits.
 
-The verifier MUST re-run the validations instead of accepting the programmer's, run the holdout tests when they exist and perform the agentic manual test that corresponds to the track (05 §11). It also watches for the drift signals Kent Beck describes in *Augmented Coding: Beyond the Vibes*:
+The verifier MUST NOT accept the programmer's validations: it re-runs them, or reads itself the result of CI on **the same commit**, which runs from the protected branch's scripts (2.4). Repeating on the verifier's machine what CI already ran on that commit adds minutes and no independence: in aes-todo, the verification of a six-line lockfile change took 9.5 minutes re-running the full regression and testing the API by hand. It always re-runs the checks of the task's criteria (fast and its own), runs the holdout tests when they exist and performs the agentic manual test that corresponds to the track (05 §11); a change with no behaviour (dependencies, configuration, documentation) needs no manual test. It also watches for the drift signals Kent Beck describes in *Augmented Coding: Beyond the Vibes*:
 
 1. loops: repetitive or unnecessary code, or the agent stuck repeating attempts;
 2. functionality nobody asked for, even if it looks like the reasonable next step;

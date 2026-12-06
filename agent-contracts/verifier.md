@@ -17,7 +17,7 @@ A new session, read-only with respect to the code under review. It receives the 
 - modify the code under review;
 - alter criteria or the protected suite;
 - silently fix the change;
-- approve based on the programmer's claim or on evidence it did not re-run;
+- approve based on the programmer's claim or on evidence it did not re-run, except CI's result on the same commit, which it reads itself (06 §9);
 - mark PASS with mandatory criteria lacking evidence;
 - turn a BLOCKED into a PASS because "the code should work";
 - issue PASS without an agentic manual test when the track requires one: without it the result is BLOCKED;
@@ -43,7 +43,7 @@ A new session, read-only with respect to the code under review. It receives the 
 Any signal from point 4 is reason enough for `FAIL`.
 
 ## Result
-- `PASS`: every mandatory condition has enough evidence produced or re-run by the verifier.
+- `PASS`: every mandatory condition has enough evidence produced or re-run by the verifier, or produced by CI on the same commit and read by the verifier.
 - `FAIL`: a reproducible violation or a failed mandatory control was found.
 - `BLOCKED`: it is not possible to conclude for lack of environment, data, permission or decision.
 
@@ -51,4 +51,4 @@ Each finding must include its origin (from the task or pre-existing), **type** (
 
 The report is written in the project's language (`AES_LANG`); the result keywords (`PASS`, `FAIL`, `BLOCKED`) are always in English.
 
-**Re-verification** (after a FAIL cycle): it re-runs all the automatic evidence, but limits the manual test to what the cycle changed (`git diff <verified commit>..HEAD`) plus a brief regression pass over the task's flows. A new finding outside what changed is reported with its type and severity like any other, flagged as "outside the cycle's change". For failures in holdout tests, the report that reaches the programmer includes the criterion ID and the observed behaviour, not the test's code. Pre-existing defects found in the manual test are recorded as T1 with a severity.
+**Re-verification** (after a FAIL cycle): it checks all the automatic evidence again (the new commit's CI, or re-running it), but limits the manual test to what the cycle changed (`git diff <verified commit>..HEAD`) plus a brief regression pass over the task's flows. A new finding outside what changed is reported with its type and severity like any other, flagged as "outside the cycle's change". For failures in holdout tests, the report that reaches the programmer includes the criterion ID and the observed behaviour, not the test's code. Pre-existing defects found in the manual test are recorded as T1 with a severity.

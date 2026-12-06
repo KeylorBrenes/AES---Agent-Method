@@ -71,6 +71,8 @@ Releasing follows the project profile and the release process (§8), and must co
 
 Accepting a user story does not automatically authorize deploying to production.
 
+**Dependency audit (2.4).** The project's audit runs on every PR, but it **blocks** only when the PR changes dependency manifests or lockfiles, and in every release. On any other PR its failure is a warning: a new advisory in the registry is not caused by that PR, and in aes-todo blocking it stopped a documentation PR and turned a six-line lockfile update into an hour of work. Nothing vulnerable reaches `main` (the release blocks), and a scheduled audit of the integration branch (weekly by default) opens an issue, so advisories are found before they reach a PR. Its fix is a T0 maintenance item (04 §10).
+
 ## 6. Defects
 
 Defects are recorded with a severity and managed with the stabilization gate (02 §9): a Critical defect stops everything; a High or Medium one prevents starting the next story; Minor ones accumulate only up to the profile's limit. Defects are fixed in stabilization batches, in their own session, without being mixed with new functionality.

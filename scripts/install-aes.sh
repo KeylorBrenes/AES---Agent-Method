@@ -82,7 +82,7 @@ for f in LICENSE LICENSE-MIT.txt LICENSE-CC-BY-4.0.txt; do owned+=("$aes_root/$f
 add_tree owned "$aes_root/templates" docs/aes/templates
 
 add_tree seeds "$ref/.claude/agents" .claude/agents
-for f in .claude/settings.json .claude/aes.env .github/workflows/aes.yml .github/CODEOWNERS ci/validate.sh CLAUDE.md opencode.json .opencodereview/rule.json; do
+for f in .claude/settings.json .claude/aes.env .github/workflows/aes.yml .github/workflows/aes-audit.yml .github/CODEOWNERS ci/validate.sh ci/audit.sh CLAUDE.md opencode.json .opencodereview/rule.json; do
   seeds+=("$ref/$f|$f")
 done
 
