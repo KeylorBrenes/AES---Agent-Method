@@ -269,3 +269,27 @@ Agents run the same commands many times: a slow suite is paid on every run, by e
 **Feedback budget.** The profile sets it, for example: a focused test under 30 seconds, the item's acceptance suite under 2 minutes, a task's CI under 5 minutes. It is a target, not a gate: when a retrospective finds it exceeded, the fix is a feedback rule in the project (a cache, a reused build, a fixture change), tracked like any other control (09 §3).
 
 **The project's feedback rules.** At inception, once the stack is chosen, the orchestrator translates the principles into concrete rules for that stack and writes them in the profile (for example, for Rust: a build cache in CI, `cargo build` once and the binary reused by the acceptance fixture; for .NET: `dotnet build` once and `--no-build` afterwards). EN-001 builds the CI and the fixture by them. They are the project's rules, not AES's.
+
+## 14. The stack adapter: CI for any stack, closed by default
+
+The methodology does not depend on the language, so nothing in AES's controls may either. Everything that depends on the stack lives in one place of the project, the **stack adapter**, with a fixed contract:
+- what the project uses: its package ecosystems and its source languages;
+- how each one is installed;
+- how everything is validated (build, lint, tests);
+- how each ecosystem's dependencies are audited;
+- which tools that needs.
+
+CI and every role run the same adapter, and the two workflows that need the stack (the PR's and the scheduled audit) share its installation, so they cannot disagree.
+
+The adapter is checked against the repository by a script of AES, and the check **fails closed**:
+- an ecosystem or a language present in the repository and not declared;
+- a declared ecosystem without an audit;
+- a tool the adapter needs that is not installed.
+
+Any of these stops CI with the exact fix, before anything can pass green without having been checked. A path that is not the product (a one-off script, vendored code) is exempted explicitly, with a reason. The ecosystems and languages AES can recognise are a table of AES's; adding a row is a change to AES, proposed by the project, never a silent gap.
+
+**Libraries and frameworks are not the stack.** A new UI library, a framework inside the same ecosystem or a new package changes nothing: the ecosystem's validate and audit already cover it. Only a new **ecosystem** (another package manager, a native mobile folder) or a new **language** changes the adapter. Then it changes **first**, in a specification PR, before the code that brings it, and the design note of the task that introduces it says so.
+
+**When it is written.** At inception, from the stack's ADR (01 §2.3), and the walking skeleton (EN-001) proves it end to end on its first CI run. Stack failures then surface in the first hour of the project, not halfway through a story. In aes-todo before 2.5, the stack was adapted by hand in four places. A weekly audit that did not install the Rust auditor would have reported no vulnerabilities without auditing anything, and an audit skipped lockfiles it did not know. Those are failures of the method, not of the stack.
+
+The recipes per ecosystem (Node, Rust, .NET, Python, Ruby, Go, PHP, Java and Android, iOS, Flutter, Elixir, C and C++, assembly) are starting points in the reference implementation's `aes-stack` skill. The contract is the rule; a recipe is an example.

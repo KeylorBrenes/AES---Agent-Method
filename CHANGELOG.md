@@ -2,6 +2,33 @@
 
 Entries from 2.0.0 on are in English; earlier ones are kept in Spanish, as published.
 
+## [2.5.0] — 2026-12-06
+
+A stack contract that fails closed: AES's controls know no language, and nothing passes green without having been checked. Details in `docs/rfc/RFC-009-aes-2.5.0.md`.
+
+### Added
+- **The stack adapter** (05 §14). Two seeds of the project hold the only stack-specific code:
+  - `ci/stack.sh`: `ECOSYSTEMS`, `LANGUAGES`, `TOOLS`, one `<eco>_audit` per ecosystem, `stack_validate`;
+  - `.github/actions/aes-stack/action.yml`: what CI installs, shared by `aes.yml` and `aes-audit.yml`.
+
+  `ci/validate.sh` and `ci/audit.sh` become aliases to the adapter.
+- **`ci/stack-check.sh` and `ci/ecosystems.tsv`** (AES's): what the repository contains (18 package ecosystems, 18 languages) against the adapter. It fails on anything undeclared or not exempted with a reason (`ci/stack.exempt`), on an ecosystem without an audit, and with `--tools`, on a missing tool. It runs in CI after the setup and in `aes-doctor.sh`.
+- **The `aes-stack` skill** (core, orchestrator): the contract, its rules and recipes per ecosystem, from Node to assembly.
+- 01 §2.3 item 13 (the adapter at inception, proven by EN-001), a DoR item (a new ecosystem or language goes in the adapter first), and the design-note and programmer rules.
+
+### Changed
+- `aes.yml`'s STACK section is now three steps: the action, the contract, `ci/stack.sh validate`. `aes-audit.yml` uses the same action and checks the contract.
+- The guard and the CI context take the dependency files from `ci/ecosystems.tsv`.
+
+### Upgrading (one T0 per project, with the `aes-stack` skill)
+`install-aes.sh <project> --upgrade`, then:
+1. Port `ci/validate.sh` into `stack_validate`, the audit into one `<eco>_audit` per ecosystem, and the STACK steps of both workflows into `.github/actions/aes-stack/action.yml`.
+2. Replace `ci/validate.sh` and `ci/audit.sh` with their `.aes-new` aliases.
+3. Run `bash ci/stack-check.sh --tools` until it is green.
+4. Apply `aes.yml.aes-new` and `aes-audit.yml.aes-new` with `aes-workflow.sh`.
+
+Check the `.verify` files the upgrade lists.
+
 ## [2.4.1] — 2026-12-06
 
 Feedback from the first 2.4.0 upgrade (aes-todo, CH-003 and CH-004).

@@ -65,7 +65,7 @@ jobs:
           if [[ "$HEAD_BRANCH" == dev && "$TARGET" == main ]]; then SCRIPTS=origin/dev; fi
           echo "AES scripts from $SCRIPTS."
           mkdir -p "$RUNNER_TEMP/aes"
-          for f in aes-ctx.sh aes-guard.sh defect-gate.sh run-verify.sh label-approver.sh red-check.mjs ocr-review.sh ocr-report.mjs; do
+          for f in aes-ctx.sh aes-guard.sh defect-gate.sh run-verify.sh label-approver.sh red-check.mjs ocr-review.sh ocr-report.mjs stack-check.sh ecosystems.tsv; do
             if git cat-file -e "$SCRIPTS:ci/$f" 2>/dev/null; then
               git show "$SCRIPTS:ci/$f" > "$RUNNER_TEMP/aes/$f"
             elif [[ -f "ci/$f" ]]; then
@@ -258,34 +258,19 @@ jobs:
             fi
           done
 
-      # ---------- STACK: the project's build and tests (.NET + React example) ----------
-      - name: Install .NET
-        if: ${{ hashFiles('**/*.slnx', '**/*.sln') != '' }}
-        uses: actions/setup-dotnet@v6
-        with:
-          dotnet-version: 10.0.x
+      # ---------- STACK (05 §14): the project's adapter, never here ----------
+      # The stack lives in .github/actions/aes-stack (runtimes and tools, also used by aes-audit.yml) and
+      # ci/stack.sh (validate, audit). The contract fails CLOSED: an ecosystem or a language in the repository
+      # that the adapter does not declare, an ecosystem without its audit or a missing tool stops CI here,
+      # with the fix, before anything can pass green without having been checked.
+      - name: Stack setup (.github/actions/aes-stack)
+        uses: ./.github/actions/aes-stack
 
-      - name: Build and test (.NET)
-        if: ${{ hashFiles('**/*.slnx', '**/*.sln') != '' }}
-        run: |
-          dotnet restore
-          dotnet build --no-restore --configuration Release -warnaserror
-          dotnet test --no-build --configuration Release --logger "console;verbosity=normal"
+      - name: Stack contract (ecosystems, languages, audits, tools)
+        run: bash "$AES_CI/stack-check.sh" --tools
 
-      - name: Install Node
-        if: ${{ hashFiles('web/package.json', 'tests/acceptance/package.json') != '' }}
-        uses: actions/setup-node@v7
-        with:
-          node-version: lts/*
-
-      - name: Lint, tests and build (web)
-        if: ${{ hashFiles('web/package.json') != '' }}
-        working-directory: web
-        run: |
-          npm ci
-          npm run lint
-          npm test --if-present
-          npm run build
+      - name: Build, lint and tests (ci/stack.sh)
+        run: bash ci/stack.sh validate
       # ---------- end of STACK ----------
 
       # ---------- Dependency audit (07 §5; ci/audit.sh, the project's) ----------

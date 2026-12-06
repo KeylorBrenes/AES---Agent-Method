@@ -1,6 +1,6 @@
 # [Project] — project instructions
 
-Project managed with **AES 2.4.1** (https://github.com/KeylorBrenes/AES---Agent-Method).
+Project managed with **AES 2.5.0** (https://github.com/KeylorBrenes/AES---Agent-Method).
 
 ## At the start of each session
 - **If `docs/backlog.md` does not exist, the project has no planning yet:** before anything else, use the `aes-inception` skill and ask the human for the idea (in blocks of concrete questions). Do not write code or create stories without it.
@@ -14,7 +14,7 @@ Project managed with **AES 2.4.1** (https://github.com/KeylorBrenes/AES---Agent-
 ## Roles
 - The **main session** is the AES orchestrator, on the most capable model available (it is the senior designer): to advance a backlog item, use the `aes-cycle` skill. One item per session.
 - The `qa`, `programmer`, `mechanic` and `verifier` roles follow their own contract in `.claude/agents/`. They run as Claude Code subagents or in OpenCode, according to `AES_BIND_*` in `.claude/aes.env` (the OpenCode ones are delegated with `.claude/scripts/aes-oc.sh`).
-- AES core skills in `.claude/skills/`: `aes-inception` (orchestrator, when starting the project or on an idea that does not fit in the backlog), `aes-cycle` (orchestrator), `aes-design-note` (orchestrator), `aes-debugging` and `aes-security-review` (programmer). Third-party ones are in `docs/aes/skills.lock`; if impeccable is there, the interface follows `DESIGN.md`, and changing the visual direction is the human's decision. No third-party workflow skill (plans, execution, closing branches) is installed alongside them.
+- AES core skills in `.claude/skills/`: `aes-inception` (orchestrator, when starting the project or on an idea that does not fit in the backlog), `aes-cycle` (orchestrator), `aes-design-note` and `aes-stack` (orchestrator), `aes-debugging` and `aes-security-review` (programmer). Third-party ones are in `docs/aes/skills.lock`; if impeccable is there, the interface follows `DESIGN.md`, and changing the visual direction is the human's decision. No third-party workflow skill (plans, execution, closing branches) is installed alongside them.
 - Hooks in `.claude/hooks/` restrict what each role writes. If one blocks you, do not get around it or ask another agent: report BLOCKED for the human.
 
 ## Structure
@@ -25,8 +25,8 @@ Project managed with **AES 2.4.1** (https://github.com/KeylorBrenes/AES---Agent-
 - `docs/`: brief, architecture, ADRs, design catalogue, profile, backlog (with defect severity), findings, `docs/aes/` (DoR/DoD).
 
 ## Commands
-- Validations: `bash ci/validate.sh`
-- Dependency audit: `bash ci/audit.sh` (it blocks a PR only if the PR changes dependencies; a T0 `chore/` PR fixes it, AES 04 §10)
+- Validations: `bash ci/validate.sh` (the stack adapter `ci/stack.sh`; its contract: `bash ci/stack-check.sh --tools`. A new ecosystem or language changes the adapter first, in a spec/ PR: the `aes-stack` skill)
+- Dependency audit: `bash ci/audit.sh` (one audit per declared ecosystem; it blocks a PR only if the PR changes dependencies; a T0 `chore/` PR fixes it, AES 04 §10)
 - Acceptance of an item: `bash .claude/scripts/aes-lock.sh servers -- npm --prefix tests/acceptance test -- --grep "@US-001(?![\w-])"` (the lock: roles may run in parallel and the ports are shared)
 - Task graph: `node .claude/scripts/aes-graph.mjs <ID>` · review checklist: `bash .claude/scripts/aes-ocr.sh rules|plan …`
 - Guard: `BASE_REF=origin/dev TASK_SCOPE_FILE=specs/<ID>/<TASK>.scope bash ci/aes-guard.sh` (an integration group: several `.scope` separated by spaces)

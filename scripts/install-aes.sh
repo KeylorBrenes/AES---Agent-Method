@@ -72,7 +72,7 @@ for d in "$ref"/.claude/skills/*/; do
   n=$(basename "$d"); add_tree owned "$d" ".claude/skills/$n"
 done
 owned+=("$ref/.claude/settings.local.example.json|.claude/settings.local.example.json")
-for f in aes-ctx.sh aes-guard.sh defect-gate.sh label-approver.sh ocr-report.mjs ocr-review.sh red-check.mjs run-verify.sh; do
+for f in aes-ctx.sh aes-guard.sh defect-gate.sh ecosystems.tsv label-approver.sh ocr-report.mjs ocr-review.sh red-check.mjs run-verify.sh stack-check.sh; do
   owned+=("$ref/ci/$f|ci/$f")
 done
 owned+=("$aes_root/standard/08-definition-of-ready-and-done.md|docs/aes/08-definition-of-ready-and-done.md")
@@ -82,7 +82,7 @@ for f in LICENSE LICENSE-MIT.txt LICENSE-CC-BY-4.0.txt; do owned+=("$aes_root/$f
 add_tree owned "$aes_root/templates" docs/aes/templates
 
 add_tree seeds "$ref/.claude/agents" .claude/agents
-for f in .claude/settings.json .claude/aes.env .github/workflows/aes.yml .github/workflows/aes-audit.yml .github/CODEOWNERS ci/validate.sh ci/audit.sh CLAUDE.md opencode.json .opencodereview/rule.json; do
+for f in .claude/settings.json .claude/aes.env .github/workflows/aes.yml .github/workflows/aes-audit.yml .github/actions/aes-stack/action.yml .github/CODEOWNERS ci/stack.sh ci/validate.sh ci/audit.sh CLAUDE.md opencode.json .opencodereview/rule.json; do
   seeds+=("$ref/$f|$f")
 done
 
@@ -269,8 +269,8 @@ if [[ $mode == install && -z "${AES_QUIET_NEXT:-}" ]]; then
   cat <<EOF
 
 Left to do (the reference's README, "Getting started"):
-  - Adapt the seeds: CODEOWNERS (@your-user), .claude/aes.env, ci/validate.sh and the
-    workflow's STACK section. If there is no stack yet, leave it: EN-001 does it.
+  - Adapt the seeds: CODEOWNERS (@your-user), .claude/aes.env and the stack adapter (ci/stack.sh,
+    .github/actions/aes-stack; the aes-stack skill). If there is no stack yet, leave it: EN-001 does it.
   - Initial commit on main, create dev (git push origin main:dev) and make it the default branch.
   - The agents' GitHub App and .claude/settings.local.json.
   - Rulesets, aes:* labels and the repository's AES_* variables.
