@@ -245,6 +245,26 @@ echo "  AES files: $copied copied, $unchanged unchanged"
 [[ ${#new_seeds[@]} -gt 0 ]] && printf '  new seed (adapt it): %s\n' "${new_seeds[@]}"
 [[ ${#updated_seeds[@]} -gt 0 ]] && printf '  seed updated (the project had not adapted it): %s\n' "${updated_seeds[@]}"
 [[ ${#pending[@]} -gt 0 ]] && printf '  REVIEW by hand and delete afterwards: %s\n' "${pending[@]}"
+
+# Checks that read files this upgrade changes or asks to change (2.4.1, aes-todo CH-003): a .verify kept
+# in the regression suite that asserts a line of the workflow or of ci/ fails once that line moves, and
+# CI takes .verify files from dev, so its fix needs its own spec/ PR merged first.
+if [[ $mode == upgrade ]]; then
+  watched=(.github/workflows/aes.yml ci/validate.sh ci/audit.sh "${pending[@]%.aes-new}" "${new_seeds[@]}" "${updated_seeds[@]}")
+  hits=()
+  while IFS= read -r v; do
+    for w in "${watched[@]}"; do
+      [[ -n "$w" ]] || continue
+      if grep -qF -- "$w" "$v" 2>/dev/null || { [[ "$w" == ci/audit.sh || "$w" == .github/workflows/aes.yml ]] && grep -qiE 'audit' "$v"; }; then
+        hits+=("${v#"$target"/}"); break
+      fi
+    done
+  done < <(find "$target/specs" -name '*.verify' 2>/dev/null)
+  if [[ ${#hits[@]} -gt 0 ]]; then
+    printf '  CHECKS that read what this upgrade changes (update them first, in their own spec/ PR with "# aes: no-red", merged to dev before the upgrade PR):\n'
+    printf '    %s\n' "${hits[@]}"
+  fi
+fi
 if [[ $mode == install && -z "${AES_QUIET_NEXT:-}" ]]; then
   cat <<EOF
 

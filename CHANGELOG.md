@@ -2,6 +2,26 @@
 
 Entries from 2.0.0 on are in English; earlier ones are kept in Spanish, as published.
 
+## [2.4.1] — 2026-12-06
+
+Feedback from the first 2.4.0 upgrade (aes-todo, CH-003 and CH-004).
+
+### Fixed
+- **`ci/audit.sh` (seed).**
+  - It no longer audits lockfiles under `.claude/` or `.opencode/`: those are AES's vendored skills, which the project cannot fix.
+  - It now excludes a root-level `node_modules/` too.
+  - The Rust example audits every tracked `Cargo.lock` (the server may live in a folder).
+  - **A missing tool is a failure** with a message, never a silent skip: a green audit that audited nothing is worse than a red one.
+- **`aes-audit.yml` (seed):** its STACK section says it needs the same tool installs as `aes.yml`'s (for example `cargo-audit`).
+- **`aes-workflow.sh`** recommended merging with squash. It now says merge commit (07 §4), squash only for documentation-only PRs.
+- **The T0 lane (04 §10, `short-path.md`).** The PR is opened with `agent-gh.sh`: a PR opened under the owner's name cannot be approved by them, and the merge is the T0's only approval. The owner's own session is only for the workflows' commit.
+
+### Added
+- **`install-aes.sh --upgrade` lists the `.verify` checks that read what the upgrade changes.** These are the workflow, `ci/validate.sh`, `ci/audit.sh`, the seeds and any audit line. In aes-todo, `EN-001.verify` asserted the audit line of the STACK section and broke the upgrade PR. CI takes `.verify` files from `dev`, so such a check is updated first, in its own `spec/` PR (`# aes: no-red`), merged to `dev`.
+
+### Upgrading
+`install-aes.sh <project> --upgrade`. If you already adapted `ci/audit.sh`, compare it with `ci/audit.sh.aes-new` (the `.claude/` exclusion and the missing-tool failure).
+
 ## [2.4.0] — 2026-12-05
 
 Ceremony in proportion to risk. In aes-todo, a six-line lockfile update (CH-002) took about an hour through a story's cycle. Details in `docs/rfc/RFC-008-aes-2.4.0.md`.
@@ -24,7 +44,7 @@ Ceremony in proportion to risk. In aes-todo, a six-line lockfile update (CH-002)
 - `bash .claude/scripts/agent-gh.sh` was not blocked for subagents (its path did not match the hook's pattern).
 
 ### Upgrading
-`install-aes.sh <project> --upgrade`. New seeds: `ci/audit.sh` (move the project's audit there and remove it from the STACK section, so it does not block unrelated PRs) and `.github/workflows/aes-audit.yml` (apply both with `aes-workflow.sh`). The `aes.yml` seed changes. Close open worktrees before upgrading, or close them afterwards with `aes-wt.sh close` (they are still found in `.claude/worktrees/`).
+`install-aes.sh <project> --upgrade`. New seeds: `ci/audit.sh` (move the project's audit there and remove it from the STACK section, so it does not block unrelated PRs; first look for checks that read that line, `grep -rnE 'audit' specs/*/*.verify`, and update them in their own `spec/` PR merged to `dev` first: 2.4.1 lists them) and `.github/workflows/aes-audit.yml` (apply both with `aes-workflow.sh`). The `aes.yml` seed changes. Close open worktrees before upgrading, or close them afterwards with `aes-wt.sh close` (they are still found in `.claude/worktrees/`).
 
 ## [2.3.1] — 2026-11-29
 
