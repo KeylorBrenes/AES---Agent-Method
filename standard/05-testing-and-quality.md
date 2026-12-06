@@ -229,7 +229,7 @@ Additional rules:
 - **No manual test, no `PASS`.** If the track requires it and the verifier could not do it, the result is `BLOCKED`, not `PASS`: automated tests, even passing, do not replace it. In the AES sandbox, a verifier skipped it because "the acceptance tests already use real servers".
 - Manual testing uses **different data** from the automated tests.
 - Servers are started and stopped with a tool that **always** stops what it started and only that, on its own temporary data, and that fails if the port is already in use instead of reusing someone else's server (06 §10).
-- In a **re-verification** after a `FAIL` cycle, all the automated evidence is re-run, but the manual test covers what the cycle changed plus a short regression pass over the task's main flows.
+- In a **re-verification** after a `FAIL` cycle, all the automated evidence is checked again (the new commit's CI or a re-run, 06 §9), but the manual test covers what the cycle changed plus a short regression pass over the task's main flows.
 
 ## 12. What CI runs in each phase
 

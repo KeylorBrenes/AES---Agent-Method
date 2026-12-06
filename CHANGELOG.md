@@ -2,6 +2,30 @@
 
 Entries from 2.0.0 on are in English; earlier ones are kept in Spanish, as published.
 
+## [2.4.0] — 2026-12-05
+
+Ceremony in proportion to risk. In aes-todo, a six-line lockfile update (CH-002) took about an hour through a story's cycle. Details in `docs/rfc/RFC-008-aes-2.4.0.md`.
+
+### Added
+- **T0 maintenance lane** (04 §10): a change with no behaviour is one `chore/<ID>-<slug>` PR with its backlog row; CI is the check and the merge is the acceptance. CI recognises it (kind `maintenance`) and warns if it changes code.
+- `ci/audit.sh` (a seed) and `.github/workflows/aes-audit.yml`: the dependency audit blocks a PR only when the PR changes dependencies, a release and pushes. Weekly on `dev`, it opens an issue (07 §5).
+- `aes-guard.sh --count <from> <to>`.
+
+### Changed
+- **The verifier reads CI's result on the same commit** instead of re-running `validate.sh` and the regression (06 §9). It still re-runs the task's criteria checks and does the manual test when there is behaviour. A hook exception lets it run read-only `gh run view|list` and `gh pr view|checks|diff`.
+- Worktrees live in `.aes/worktrees/` (the desktop app denied writing in `.claude/worktrees/`); old ones are still found.
+- `aes-base.sh` returns the branch a task was opened from, recorded by `aes-wt.sh`, so the gates compare against it.
+- The mechanic validates only the area it touched; the gate runs the full validation.
+- Proportionality in T1: a check of a few lines that tests only what must stay true, no acceptance plan without acceptance tests.
+- The profile records the orchestrator's model per track (T0/T1 may use the standard one).
+- `aes-metrics.mjs` subtracts the tools' time from OpenCode's model time.
+
+### Fixed
+- `bash .claude/scripts/agent-gh.sh` was not blocked for subagents (its path did not match the hook's pattern).
+
+### Upgrading
+`install-aes.sh <project> --upgrade`. New seeds: `ci/audit.sh` (move the project's audit there and remove it from the STACK section, so it does not block unrelated PRs) and `.github/workflows/aes-audit.yml` (apply both with `aes-workflow.sh`). The `aes.yml` seed changes. Close open worktrees before upgrading, or close them afterwards with `aes-wt.sh close` (they are still found in `.claude/worktrees/`).
+
 ## [2.3.1] — 2026-11-29
 
 ### Fixed

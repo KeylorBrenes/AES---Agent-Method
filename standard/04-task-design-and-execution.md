@@ -154,20 +154,24 @@ Effect: a `struct:` commit is reviewed by checking that the tests stay green; hu
 
 ## 10. Short path for T0 and T1
 
-T0 and T1 do not go through a story's cycle, but they are not improvised either. Minimum steps:
+T0 and T1 do not go through a story's cycle, but they are not improvised either. Their ceremony is proportional to their risk: in aes-todo, a six-line lockfile update (CH-002) went through a story's cycle with a 201-line acceptance plan, a 122-line check, QA, a mechanic, a verifier and a close PR, and took about an hour (2.4).
 
-| Step | T0 | T1 (defect, chore or stabilization batch) |
+**T0 (maintenance): one PR.** A change with no behaviour: dependency updates within the declared ranges (security patches included), configuration, documentation, formatting or renames. The orchestrator (or the mechanic, by delegation) makes the change on a `chore/<ID>-<slug>` branch and opens **one** PR into `dev` that also carries the item's row in the backlog. The PR's description is the specification: what changes, why, and the evidence (for dependencies, the audit's output before and after). **CI is the check** and the owner's merge is the acceptance. There is no story file, QA, `.verify`, acceptance plan, verifier or close PR; the backlog row is `Accepted` in the same PR, and the item leaves one line of metrics. If behaviour appears, or the change needs a decision, it moves up to T1. The target is minutes, not an hour.
+
+| Step | T0 (maintenance) | T1 (defect, chore or stabilization batch) |
 |---|---|---|
-| Backlog item | Yes | Yes, with a severity if it is a defect (02 §9) and with the story of origin |
-| Specification | The task | A specification PR with the item, its criterion and the surface. Approving it is the human gate |
-| Reproduction check | — | A protected acceptance test or a **verification command** (05 §12), with RED confirmed; or "no RED" declared and approved (02 §8) |
+| Backlog item | Yes, in the same PR | Yes, with a severity if it is a defect (02 §9) and with the story of origin |
+| Specification | The PR's description | A specification PR with the item, its criterion and the surface. Approving it is the human gate |
+| Check | CI (and, for dependencies, the audit's output in the PR) | A protected acceptance test or a **verification command** (05 §12), with RED confirmed; or "no RED" declared and approved (02 §8) |
 | QA | No | Only if the check is a new acceptance test |
-| Tasks | One | The minimum, grouped by surface; each declares which defects it turns green |
-| CI | Guard + validations | Guard + validations + the item's check + regression |
-| Verifier | No (unless the profile requires it) | Yes, running the check itself |
-| Close | Status in the backlog | Status, check added to the regression suite, findings recorded |
+| Tasks | The PR itself | The minimum, grouped by surface; each declares which defects it turns green |
+| CI | Validations (the guard does not apply: there is no `.scope`) | Guard + validations + the item's check + regression |
+| Verifier | No | Yes; CI's result on the same commit counts as evidence (06 §9) |
+| Close | The merge | Status, check added to the regression suite, findings recorded |
 
-A T1 that, while being worked on, turns out to touch new behaviour or a T3 risk moves up a track (02 §8).
+Proportionality in T1 (2.4): a chore's or a defect's check is a few lines and checks **only what must stay true**, because at close it goes into the regression suite (a check that freezes the current state of the dependencies breaks the next legitimate change); there is no acceptance plan unless QA writes new acceptance tests; the retrospective is one table row unless something failed. The orchestrator of a T0 or a T1 does not need the most capable model: there is no design to decide, and in CH-002 the orchestrator on the most capable model was three quarters of the cost.
+
+A T0 or T1 that, while being worked on, turns out to touch new behaviour or a T3 risk moves up a track (02 §8).
 
 ## 11. Orchestrator sessions
 

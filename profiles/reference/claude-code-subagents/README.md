@@ -1,6 +1,6 @@
 # Reference implementation — Claude Code with subagents
 
-An implementation of AES 2.3.1 with **Claude Code** as the orchestrator's harness: the main session is the orchestrator (on the most capable model available, because it also decides each task's design) and the `qa`, `programmer`, `mechanic` and `verifier` roles are subagents with their own context, model and permissions, or, according to the binding, they run in **OpenCode** with another provider (section "Roles in OpenCode"). GitHub hosts the repository, the CI and the branch protection.
+An implementation of AES 2.4.0 with **Claude Code** as the orchestrator's harness: the main session is the orchestrator (on the most capable model available, because it also decides each task's design) and the `qa`, `programmer`, `mechanic` and `verifier` roles are subagents with their own context, model and permissions, or, according to the binding, they run in **OpenCode** with another provider (section "Roles in OpenCode"). GitHub hosts the repository, the CI and the branch protection.
 
 It comes out of the [aes-sandbox-gastos](https://github.com/KeylorBrenes/aes-sandbox-gastos) experiment, an expense-tracking app in .NET 10 + React where AES was applied with real agents on four items (EN-001, US-001, CH-001, US-002), and was hardened in [aes-todo](https://github.com/KeylorBrenes/aes-todo) (Rust + React). What says "tested" was used there; what says "simulation" was tested with test repositories and data when publishing a version, but not yet in a real cycle.
 
@@ -44,6 +44,7 @@ It is a starting point, not a prescriptive profile. The stack-specific parts (.N
 | `ci/label-approver.sh` | L3 | Who put on each approval label (not the agents' identity) | Simulation |
 | The workflow's SAST step | L3 | Semgrep with OWASP rules on what each task adds: `ERROR` fails the task; the rest is recorded as defects | `--baseline-commit` (only new findings) and `--error` by severity: tested with Semgrep 1.184 locally; the workflow step, in simulation |
 | `ci/ocr-review.sh`, `ci/ocr-report.mjs` | L3 | The second review of each task (Open Code Review in native mode, optional): annotates the PR, keeps one summary comment, fails only on a new critical finding unless you dismiss it with `aes:review-dismissed`; without a token it is skipped with a warning | Report: tested with a sample; the workflow step, in simulation |
+| `ci/audit.sh`, `.github/workflows/aes-audit.yml` | L3 | The project's dependency audit (2.4, a seed to adapt): it blocks a PR only when the PR changes dependencies, and a release; weekly on `dev`, it opens an issue | Simulation |
 | `ci/validate.sh` | — | The stack's validations (.NET + React example) | Tested |
 | `.github/workflows/aes.yml` | L3 | A single `aes` check on `dev` and `main` with all of the above, plus "main contained in dev"; scripts always from the target branch | Used in aes-todo; release and back-merge paths: simulation |
 | `.github/CODEOWNERS` | L3 | Your approval for protected paths | Tested |
@@ -198,13 +199,13 @@ Work branches start from `dev` and go to `dev`. A hotfix's (`BUG-NNN`) start fro
 
 ## Checkouts per role (worktrees)
 
-The main checkout stays on `dev`. Each role works in its own worktree of the work branch, in `.claude/worktrees/`:
+The main checkout stays on `dev`. Each role works in its own worktree of the work branch, in `.aes/worktrees/` (since 2.4; in `.claude/worktrees/` the desktop app took them for other sessions' worktrees and denied writing in them):
 
 ```
 orchestrator: git branch --no-track task/US-005/TASK-014 origin/dev
               bash .claude/scripts/aes-wt.sh delegate task/US-005/TASK-014
               → calls the programmer subagent (isolation: worktree)
-WorktreeCreate hook: opens .claude/worktrees/task-US-005-TASK-014 on that branch
+WorktreeCreate hook: opens .aes/worktrees/task-US-005-TASK-014 on that branch
                      and copies .claude/settings.local.json (the app's identity)
 programmer: works and commits in its worktree
 WorktreeRemove hook: closes the worktree if it is clean; the commits stay on the branch
@@ -303,6 +304,10 @@ PR spec/<ID>-close: notes and metrics by script, retrospective, catalogue
 ```
 
 With `AES_REQUIRE_VERIFIED=1`, CI also requires the `aes:verified` label on tasks (the 2.0 behaviour): you put it on after reading the report, and a new commit removes it.
+
+## Maintenance in minutes (T0, 2.4)
+
+A change with no behaviour (a dependency advisory, configuration, documentation) is **one PR**: `chore/CH-NNN-<slug>` into `dev`, with the backlog row already `Accepted`, the audit's output in the description, CI as the check and your merge as the acceptance (AES 04 §10). No story file, QA, verifier or close PR. In aes-todo, CH-002 (six lines of a lockfile) took about an hour through a story's cycle.
 
 ## Code review (Open Code Review, 2.2)
 

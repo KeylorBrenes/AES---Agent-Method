@@ -1,6 +1,6 @@
 # [Project] — project instructions
 
-Project managed with **AES 2.3.1** (https://github.com/KeylorBrenes/AES---Agent-Method).
+Project managed with **AES 2.4.0** (https://github.com/KeylorBrenes/AES---Agent-Method).
 
 ## At the start of each session
 - **If `docs/backlog.md` does not exist, the project has no planning yet:** before anything else, use the `aes-inception` skill and ask the human for the idea (in blocks of concrete questions). Do not write code or create stories without it.
@@ -26,6 +26,7 @@ Project managed with **AES 2.3.1** (https://github.com/KeylorBrenes/AES---Agent-
 
 ## Commands
 - Validations: `bash ci/validate.sh`
+- Dependency audit: `bash ci/audit.sh` (it blocks a PR only if the PR changes dependencies; a T0 `chore/` PR fixes it, AES 04 §10)
 - Acceptance of an item: `bash .claude/scripts/aes-lock.sh servers -- npm --prefix tests/acceptance test -- --grep "@US-001(?![\w-])"` (the lock: roles may run in parallel and the ports are shared)
 - Task graph: `node .claude/scripts/aes-graph.mjs <ID>` · review checklist: `bash .claude/scripts/aes-ocr.sh rules|plan …`
 - Guard: `BASE_REF=origin/dev TASK_SCOPE_FILE=specs/<ID>/<TASK>.scope bash ci/aes-guard.sh` (an integration group: several `.scope` separated by spaces)
