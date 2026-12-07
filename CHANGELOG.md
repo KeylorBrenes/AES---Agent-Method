@@ -2,6 +2,26 @@
 
 Entries from 2.0.0 on are in English; earlier ones are kept in Spanish, as published.
 
+## [2.6.4] — 2026-12-07
+
+The tag `v2.6.3` was first created on 2.6.2's commit, before the release PR was merged. The updater downloaded that tag, installed 2.6.2 again and opened a 2.6.3 PR whose only change was its backlog row. Run again, it stopped on the branch the first run had left.
+
+### Added
+- **`scripts/release-aes.sh <version> [--retag]`** publishes a version of AES. It puts the tag on `origin/main` only when that commit is the version (README and CHANGELOG), and creates or updates the release with the CHANGELOG's notes. `--retag` moves a tag that points to the wrong commit.
+- **The AES repository's CI checks each version tag:** a `v*` tag on a commit of another version fails, with the command that moves it.
+
+### Fixed
+- **The updater checks that the tag holds its version.** If not, it stops at step 3 with the command that fixes the tag. It also refuses a PR whose only change is the backlog row.
+- **The download cache is reused only while the tag points to the same commit,** in the updater and in the project's wrapper. A tag moved after a mistake no longer leaves a stale copy.
+- **A branch left by an earlier run:**
+  - with no open PR, it is deleted on origin and locally, and the update starts over;
+  - with an open PR, the updater names that PR.
+  
+  Before, a local leftover printed `fatal: a branch named … already exists` and the run went on with the wrong branch.
+
+### Upgrading
+`bash .claude/scripts/aes-update.sh`.
+
 ## [2.6.3] — 2026-12-07
 
 From aes-todo's CH-009, the first item under 2.6.2.

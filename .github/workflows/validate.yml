@@ -4,6 +4,7 @@ name: validate
 on:
   push:
     branches: [main]
+    tags: ['v*']
   pull_request:
 
 permissions:
@@ -14,6 +15,14 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+      # A version tag must hold that version (2.6.4): v2.6.3 was once created on 2.6.2's commit.
+      - name: The tag holds its version
+        if: ${{ startsWith(github.ref, 'refs/tags/v') }}
+        run: |
+          v=${GITHUB_REF_NAME#v}
+          have=$(sed -nE 's/^\*\*Version:\*\* *([0-9.]+).*/\1/p' README.md | head -n1)
+          [[ "$have" == "$v" ]] || { echo "::error::The tag v$v is on a commit of AES $have. Move it: bash scripts/release-aes.sh $v --retag"; exit 1; }
+          grep -q "^## \[$v\]" CHANGELOG.md || { echo "::error::CHANGELOG.md has no entry for $v."; exit 1; }
       - name: AES-CORE.md up to date
         run: ./scripts/build-core.sh --check
       - name: The reference's skills in sync with skills/
