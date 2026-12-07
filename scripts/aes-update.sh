@@ -141,7 +141,9 @@ update_one() {
   (( ${#miss[@]} )) && { die "missing: ${miss[*]}" "install them and run again"; return 1; }
   (( BASH_VERSINFO[0] >= 4 )) || { die "bash ${BASH_VERSION} (4 or newer is needed)" "on macOS: brew install bash"; return 1; }
   if (( ! no_pr && ! check )); then
-    command -v gh >/dev/null && gh auth status >/dev/null 2>&1 || { die "gh is not installed or has no session (needed for the PR)" "gh auth login   (or run with --no-pr)"; return 1; }
+    if ! { command -v gh >/dev/null && gh auth status >/dev/null 2>&1; }; then
+      die "gh is not installed or has no session (needed for the PR)" "gh auth login   (or run with --no-pr)"; return 1
+    fi
   fi
   ok "git, node, bash ${BASH_VERSINFO[0]}$( (( no_pr || check )) || echo ', gh with a session')"
 
@@ -184,7 +186,8 @@ update_one() {
   git -C "$proj" worktree add -q -b "aes-update-$target_v" "$wt" "$base" 2>/dev/null || { die "the worktree could not be created at $wt" "git -C $proj worktree prune"; return 1; }
   if (( ! check )); then
     id=$(add_backlog_row "$wt" "$target_v" "$lang")
-    [[ -n "$id" ]] && ok "backlog row $id (T0, accepted with the merge)" || warn "the T0 row could not be added to docs/backlog.md: add it by hand in the PR (04 §10)"
+    if [[ -n "$id" ]]; then ok "backlog row $id (T0, accepted with the merge)"
+    else warn "the T0 row could not be added to docs/backlog.md: add it by hand in the PR (04 §10)"; fi
   fi
   branch="chore/${id:+$id-}aes-$target_v"
   if git -C "$proj" ls-remote --exit-code --heads origin "$branch" >/dev/null 2>&1; then
@@ -241,7 +244,7 @@ update_one() {
   for m in "$new_dir"/scripts/migrations/*.sh; do
     [[ -f "$m" ]] || continue
     mv=$(basename "$m" .sh)
-    vgt "$mv" "$cur" && ! vgt "$mv" "$target_v" || continue
+    if ! vgt "$mv" "$cur" || vgt "$mv" "$target_v"; then continue; fi
     any=1
     while IFS='|' read -r kind msg cmd; do
       case "$kind" in
@@ -284,12 +287,15 @@ update_one() {
 
   step "Labels"
   if command -v gh >/dev/null && gh auth status >/dev/null 2>&1; then
-    local slug lab c=0
+    local slug lab label_re c=0
     slug=$(git -C "$proj" remote get-url origin | sed -E 's#(\.git)?$##; s#.*github\.com[:/]##')
+    # setup-repo.sh's lines: run gh label create aes:<name> -R "$repo" <args> --force ($repo is literal text).
+    # shellcheck disable=SC2016
+    label_re='s/^run gh label create (aes:[^ ]+) +-R "\$repo" (.*) --force$/\1 \2/p'
     while IFS= read -r lab; do
       eval "set -- $lab"
       gh label create "$1" -R "$slug" --color "$3" --description "$5" --force >/dev/null 2>&1 && c=$((c + 1))
-    done < <(sed -nE 's/^run gh label create (aes:[^ ]+) +-R "\$repo" (.*) --force$/\1 \2/p' "$new_dir/scripts/setup-repo.sh")
+    done < <(sed -nE "$label_re" "$new_dir/scripts/setup-repo.sh")
     ok "$c aes:* label(s) present"
   else info "without a gh session: labels not checked (setup-repo.sh creates them)"; fi
 
