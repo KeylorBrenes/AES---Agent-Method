@@ -2,6 +2,26 @@
 
 Entries from 2.0.0 on are in English; earlier ones are kept in Spanish, as published.
 
+## [2.6.2] — 2026-12-07
+
+From the review of aes-todo's US-003, the first story under 2.6: shorter `qa/` PRs, a faster RED, and everything the human reads in the project's language.
+
+### Added
+- **Shared test helpers** (05 §3.2). A helper two test files need lives in its suite's shared module (Playwright: `tests/acceptance/support/`; Rust: `tests/common/`) and is imported.
+  - The guard fails a change whose new top-level helper already exists in another test file of the same suite (JS/TS, Rust, Python; `AES_HELPER_RE` replaces the pattern; `aes:markers-approved` lets the human accept it).
+  - It runs on task branches and, with `aes-guard.sh --helpers`, on `qa/` branches.
+  - In aes-todo, US-003's PRs repeated 7 acceptance helpers and 6 server ones; the 2.6.2 migration counts them and proposes a `struct:` CH.
+- **A short wait in RED** (05 §2.2). The RED run sets `AES_EXPECT_TIMEOUT` (3 s in CI; `AES_RED_EXPECT_TIMEOUT` changes it), which `playwright.config` reads. In aes-todo, 3 of the 6 minutes of US-003's `qa/` CI were tests waiting 15 s for a button that did not exist yet. `red-check.mjs` warns, with the line that fixes it, when the config does not read it.
+- `aes-note.sh start <ID> <model>`: the start note of an item, in the project's language.
+
+### Changed
+- **The project's language for what the human reads** (00 §3). The CI comments (evidence of the criteria, second review) and the types of the notes (`Confirmation` / `Confirmación`…, accepted in either language) follow `AES_LANG`. The tools' logs stay in English.
+- The retrospective gives each pattern's control **with its layer**, like the failures', and the line of `aes-note.sh stats` (the close step of `aes-cycle`).
+- QA's contract: look for helpers in `support/` before writing one; RED with `AES_EXPECT_TIMEOUT`.
+
+### Upgrading
+`bash .claude/scripts/aes-update.sh`. The migration lists what QA does: `playwright.config` reading `AES_EXPECT_TIMEOUT`, and the helpers already repeated (a `struct:` CH).
+
 ## [2.6.1] — 2026-12-06
 
 The updater, in projects that do not speak English. Found in the first real run (aes-todo, in Spanish, PR #52).

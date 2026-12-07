@@ -37,7 +37,7 @@ AES Core is common across projects. Each project may adapt:
 - build, lint, analysis and test commands;
 - coverage thresholds and stack-specific controls;
 - models, harnesses, MCP servers, skills and available tools;
-- the language its artifacts are written in (`AES_LANG`); AES itself is written in English.
+- the language its artifacts are written in (`AES_LANG`); AES itself is written in English. Everything the human reads in the project goes in that language, including what AES's tools write there: notes, backlog rows, PR descriptions and CI comments (2.6.1, 2.6.2). The tools' own logs stay in English.
 
 A project MUST NOT weaken security controls, verification independence, acceptance-test protection, traceability of relevant changes or the approval of reserved decisions without a documented exception.
 
