@@ -307,9 +307,9 @@ if [[ -n "$dir" && $dry -eq 0 && $dir_check -eq 1 ]]; then
     if GH_TOKEN=$tok gh api "repos/$repo" --silent 2>/dev/null; then ok "the app's token is valid and has access to the repo"
     else warn "the app's token is valid, but it does not see $repo yet (check the previous step)"; fi
     perms=$(cd "$dir" && bash .claude/scripts/gh-app-token.sh --permissions 2>/dev/null || echo '{}')
-    for p in contents pull_requests; do
+    for p in contents pull_requests statuses; do
       [[ "$(jq -r --arg p "$p" '.[$p] // "none"' <<< "$perms")" == write ]] \
-        || warn "the app does not have $p = write: adjust it in the app (Permissions) and accept the change in the installation"
+        || warn "the app does not have $p = write: adjust it in the app (Permissions; statuses is \"Commit statuses\") and accept the change in the installation"
     done
     [[ "$(jq -r '.workflows // "none"' <<< "$perms")" == none ]] \
       || warn "the app has the Workflows permission: AES leaves it at No access so that the agents cannot change the CI that judges them. You apply workflow changes with .claude/scripts/aes-workflow.sh"

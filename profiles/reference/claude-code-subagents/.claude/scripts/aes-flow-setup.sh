@@ -110,6 +110,16 @@ if [[ -f "$settings" ]]; then
   app_id=$(jq -r '.env.AES_APP_ID // empty' "$settings"); key=$(jq -r '.env.AES_APP_PRIVATE_KEY // empty' "$settings")
 fi
 key=${key/#\~/$HOME}
+if [[ -n "$app_id" ]]; then
+  # What the flow needs from the app (2.7.2): contents and pull requests to merge and update, commit
+  # statuses so the orchestrator can record the verifier's PASS (aes-verified.sh, aes-todo #74: 403).
+  perms=$(cd "$root" && bash .claude/scripts/gh-app-token.sh --permissions 2>/dev/null || echo '{}')
+  for p in contents pull_requests statuses; do
+    v=$(jq -r --arg p "$p" '.[$p] // "none"' <<< "$perms")
+    if [[ "$v" == write ]]; then ok "app: $p = write"
+    else bad "app: $p = $v. In the app's settings (Permissions → Repository permissions) set $([[ $p == statuses ]] && echo '"Commit statuses"' || echo "\"$p\"") to \"Read and write\", then accept the change in the installation (Settings → Applications → the app → Review request)"; fi
+  done
+fi
 if [[ -z "$app_id" ]]; then
   warn "no app in .claude/settings.local.json (personal mode): approving cannot merge by itself; merge the PRs yourself"
 elif [[ "$(gh variable get AES_APP_ID -R "$repo" 2>/dev/null)" == "$app_id" ]] && gh secret list -R "$repo" 2>/dev/null | grep -q '^AES_APP_PRIVATE_KEY'; then

@@ -24,11 +24,13 @@ From aes-todo's US-004. Its first task (#73) was merged by hand while the verifi
   - a refused command is BLOCKED, quoted word for word;
   - a command, a field or a value is never reworded or disguised to get past a control.
 
+- **The app needs "Commit statuses: Read and write"** so the orchestrator can record the verifier's PASS (`aes-verified.sh`; in aes-todo #74 it got a 403, and the task could not merge by itself). `aes-flow-setup.sh`, `aes-doctor.sh` and `setup-repo.sh` check it and say how to grant it; `aes-verified.sh` explains a 403; the creation guide lists it. `aes-flow.yml` writes its own statuses with the workflow's token, so they never depend on the app's permissions.
+
 ### Changed
 - **An unconfigured second review (OCR) no longer comments on every PR.** It is a warning in the CI log. A review that was configured and failed still comments.
 
 ### Upgrading
-`bash .claude/scripts/aes-update.sh`. After merging its PR, run `bash .claude/scripts/aes-flow-setup.sh` again: it adds `aes/verifier` to the required checks and marks the open PRs.
+`bash .claude/scripts/aes-update.sh`. Before merging its PR, give the app **Commit statuses: Read and write** (its settings → Permissions → Repository permissions) and accept the change in the installation. After merging, run `bash .claude/scripts/aes-flow-setup.sh` again: it checks the app's permissions, adds `aes/verifier` to the required checks and marks the open PRs.
 
 ## [2.7.1] — 2026-12-07
 

@@ -83,7 +83,8 @@ jobs:
       - name: aes/verifier on the head
         if: ${{ github.event_name == 'pull_request' || github.event_name == 'merge_group' }}
         env:
-          GH_TOKEN: ${{ steps.app.outputs.token || github.token }}
+          # The workflow's own token (statuses: write above): it does not depend on the app's permissions.
+          GH_TOKEN: ${{ github.token }}
           EVENT: ${{ github.event_name }}
           PR: ${{ github.event.pull_request.number }}
           HEAD: ${{ github.event.pull_request.head.sha || github.event.merge_group.head_sha }}

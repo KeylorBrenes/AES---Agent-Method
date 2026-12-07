@@ -122,6 +122,7 @@ The agents publish branches and open PRs with the identity of a GitHub App, not 
 5. **Permissions → Repository permissions:**
    - *Contents*: **Read and write**;
    - *Pull requests*: **Read and write**;
+   - *Commit statuses*: **Read and write** (2.7: the orchestrator records the verifier's PASS on the task's commit, `aes-verified.sh`; without it no task merges by itself);
    - *Metadata*: Read-only (GitHub sets it by itself);
    - **nothing else**. In particular, *Workflows* stays at *No access*. No account or organization permissions.
      When an item needs to change a workflow (since 2.5 the stack is not in the workflows but in `ci/stack.sh` and `.github/actions/aes-stack`, which need no such permission), the orchestrator leaves the new file in `docs/ci/` on a branch and you apply it from your terminal with `bash .claude/scripts/aes-workflow.sh <branch>`: it shows the diff, commits with your identity and publishes it. If you gave the app *Workflows*, `aes-doctor.sh` and `setup-repo.sh` warn about it.
