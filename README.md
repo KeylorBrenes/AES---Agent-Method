@@ -1,6 +1,6 @@
 # Agentic Engineering Standard (AES)
 
-**Version:** 2.6.3 · **Status:** in use
+**Version:** 2.6.4 · **Status:** in use
 
 AES is an engineering process for building and maintaining software with AI coding agents **without having to read every line they write to trust the result**. It is harness-agnostic (Claude Code, OpenCode, others), model-agnostic and stack-agnostic, and it ships with a working reference implementation: agent contracts, hooks, CI gates, scripts and a backlog board.
 
@@ -140,7 +140,7 @@ It goes step by step, shows its progress and, when a step fails, says why and th
 | `skills/` | AES core skills in Agent Skills format: inception, orchestrator cycle, design note, root-cause debugging, security review. |
 | `agent-contracts/` | Responsibilities, permissions and limits of each role: orchestrator, architect, QA, programmer, mechanic, verifier. |
 | `profiles/reference/claude-code-subagents/` | The reference implementation: Claude Code subagents, OpenCode delegation, hooks, CI workflow, guard, stabilization gate, scripts and the board. |
-| `scripts/` | `aes-new.sh` (new project), `setup-repo.sh`, `install-aes.sh` (install, `--upgrade`, `--check`), `aes-update.sh` (update a project step by step, with a PR) and `migrations/` (one per version). |
+| `scripts/` | `aes-new.sh` (new project), `setup-repo.sh`, `install-aes.sh` (install, `--upgrade`, `--check`), `aes-update.sh` (update a project step by step, with a PR), `migrations/` (one per version) and `release-aes.sh` (publish a version of AES: the tag on main's merge of that version and its release). |
 | `docs/` | RFCs and the [case study](docs/case-study.md). |
 
 ## Normative words

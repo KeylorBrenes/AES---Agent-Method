@@ -58,8 +58,13 @@ die()  { printf '       %s✗%s %s\n' "$R" "$Z" "$1"; [[ -n "${2:-}" ]] && fix "
 # ---------- AES sources ----------
 latest_tag() { git ls-remote --tags --refs "$repo_url" 'v*' 2>/dev/null | sed 's#.*refs/tags/v##' | sort -t. -k1,1n -k2,2n -k3,3n | tail -n1; }
 fetch_tag() {  # fetch_tag <version> → prints the folder
-  local v=$1 d="$cache/v$1"
-  if [[ ! -f "$d/scripts/install-aes.sh" ]]; then
+  local v=$1 d="$cache/v$1" want have
+  # The cache is reused only while the tag still points to the same commit (2.6.4): a tag moved after a
+  # mistake (aes-todo: v2.6.3 first pointed to 2.6.2's commit) left the old copy in the cache.
+  want=$(git ls-remote "$repo_url" "refs/tags/v$v^{}" 2>/dev/null | cut -f1)
+  [[ -n "$want" ]] || want=$(git ls-remote "$repo_url" "refs/tags/v$v" 2>/dev/null | cut -f1)
+  have=$(git -C "$d" rev-parse HEAD 2>/dev/null || true)
+  if [[ ! -f "$d/scripts/install-aes.sh" || ( -n "$want" && "$want" != "$have" ) ]]; then
     rm -rf "$d"; mkdir -p "$cache"
     git clone -q --depth 1 --branch "v$v" "$repo_url" "$d" 2>/dev/null || { rm -rf "$d"; return 1; }
   fi
@@ -218,6 +223,13 @@ update_one() {
     target_v=${to:-$(latest_tag)}
     [[ -n "$target_v" ]] || { die "the latest version of AES could not be read from $repo_url" "check the network, or use --aes <copy of AES>"; return 1; }
     new_dir=$(fetch_tag "$target_v") || { die "v$target_v could not be downloaded from $repo_url" "check that the tag exists: git ls-remote --tags $repo_url"; return 1; }
+    # The tag must hold that version (2.6.4): v2.6.3 was once created on 2.6.2's commit, and the update
+    # installed 2.6.2 again under a 2.6.3 PR.
+    local tagged; tagged=$(aes_version_of "$new_dir")
+    if [[ "$tagged" != "$target_v" ]]; then
+      die "the tag v$target_v holds AES $tagged, not $target_v: it was created before the release's merge" \
+          "in AES's repository: bash scripts/release-aes.sh $target_v --retag   (then run this again)"; return 1
+    fi
   fi
   if [[ "$cur" == "$target_v" ]]; then ok "already on $target_v: nothing to do"; n=$TOTAL; return 0; fi
   vgt "$target_v" "$cur" || { die "the target $target_v is older than the installed $cur" "--to <a newer version>"; return 1; }
@@ -244,10 +256,28 @@ update_one() {
     else warn "the T0 row could not be added to docs/backlog.md: add it by hand in the PR (04 §10)"; fi
   fi
   branch="chore/${id:+$id-}aes-$target_v"
+  # A branch left by an earlier run is this updater's own (2.6.4): with no open PR it is removed and the
+  # update starts over; with an open PR, that PR is the update in progress.
   if git -C "$proj" ls-remote --exit-code --heads origin "$branch" >/dev/null 2>&1; then
-    die "the branch $branch already exists on origin (an update in progress?)" "review its PR, or delete it: git push origin --delete $branch"; return 1
+    local open_pr=""
+    command -v gh >/dev/null && open_pr=$(cd "$proj" && gh pr list --head "$branch" --state open --json url --jq '.[0].url' 2>/dev/null)
+    if [[ -n "$open_pr" ]]; then
+      die "the update is already open: $open_pr" "review and merge it, or close it and run this again"; return 1
+    elif command -v gh >/dev/null && (( ! check )); then
+      if git -C "$proj" push -q origin --delete "$branch" 2>/dev/null; then
+        info "the branch $branch, left by an earlier run without an open PR, was deleted"
+      else
+        die "the branch $branch exists on origin and could not be deleted" "git push origin --delete $branch"; return 1
+      fi
+    elif (( ! check )); then
+      die "the branch $branch already exists on origin" "if its PR is closed: git push origin --delete $branch"; return 1
+    fi
   fi
-  git -C "$wt" branch -q -m "$branch"
+  if git -C "$proj" show-ref --verify --quiet "refs/heads/$branch"; then
+    git -C "$proj" branch -q -D "$branch" 2>/dev/null \
+      || { die "the local branch $branch is checked out somewhere" "git -C $proj worktree list   (close that worktree)"; return 1; }
+  fi
+  git -C "$wt" branch -q -m "$branch" || { die "the branch could not be named $branch" "git -C $proj branch -D $branch"; return 1; }
   ok "$branch from $base, in .aes/worktrees/"
 
   step "Installation of AES $target_v"
@@ -357,6 +387,11 @@ update_one() {
   git -c core.fileMode=false -c core.safecrlf=false -C "$wt" add -A .github/workflows 2>/dev/null
   if ! git -C "$wt" diff --cached --quiet; then
     git -C "$wt" commit -q -m "chore${id:+($id)}: AES $target_v — workflows" && ok "the workflows, in their own commit (your identity: the agents' app has no Workflows permission)"
+  fi
+  # Only the backlog row means AES's files did not change: the copy is not that version (2.6.4).
+  if [[ "$(git -C "$wt" diff --name-only "$base"...HEAD | grep -cvx docs/backlog.md)" -eq 0 ]]; then
+    die "the update changes nothing but the backlog row: the copy of AES is not $target_v" "check the tag (git ls-remote --tags $repo_url) or the --aes folder"
+    git -C "$proj" worktree remove --force "$wt"; git -C "$proj" branch -q -D "$branch" 2>/dev/null; return 1
   fi
   if (( check )); then
     info "--check: nothing is kept. What it would change:"; git -C "$wt" diff --stat "$base"...HEAD | tail -n 25 | sed 's/^/         /'
