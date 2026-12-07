@@ -2,6 +2,30 @@
 
 Entries from 2.0.0 on are in English; earlier ones are kept in Spanish, as published.
 
+## [2.6.0] — 2026-12-06
+
+Controls that are code, evidence to look at, and autonomy earned with data; plus an updater. Details in `docs/rfc/RFC-010-aes-2.6.0.md`.
+
+### Added
+- **Control layers** (09 §2). A correction becomes code before it becomes a rule: architecture or types, lint, script or hook, test, and prose only with a reason. `aes-note.sh failure` requires the layer (`[lint]`, `[type]`, `[arch]`, `[script]`, `[test]`, `[hook]`, `[prose: reason]`), and `aes-note.sh stats` reports the share of deterministic controls. The close step reports it.
+- **Level 1 as lint rules** (10 §7): boundaries between layers as forbidden imports and the APIs the project bans, with an error message that names the root fix. Inception writes them (step 11); the verifier drops from its checklist what the linter guarantees and proposes `[lint]` rules. `aes-stack`'s ecosystems reference has the tools per language.
+- **Property-based tests** (05 §3.1) for every function that normalizes, validates, parses, serializes or compares. Tools per language in the `aes-stack` reference; the design note, the programmer and the verifier check them.
+- **Evidence to look at** (05 §9). On close and specification PRs, CI runs the item's acceptance tests with a trace and publishes the Playwright report (`aes-evidence-<ID>`), with a sticky comment on the PR. It complements reading the code; PRs stay small enough to be read.
+- **The feature map** (03 §6, `templates/feature-map.md`): what the user can do, where it lives, the item that delivered it and its regression tests. Created at inception (step 12), updated at each close; QA starts from it.
+- **Autonomy earned with evidence** (00 §8). `aes-trust.mjs` computes each T0 streak (merges, reverts, escaped defects). Past `AES_AUTOMERGE_T0_MIN` (20) it recommends automatic merge, and the human turns it on with the repository variable `AES_AUTOMERGE_T0=1`; CI then merges green T0 PRs by itself.
+- **The updater**: `scripts/aes-update.sh` (from a copy of AES, one or many projects) and `.claude/scripts/aes-update.sh` (from a project; it downloads AES into `~/.cache/aes/`). Thirteen steps with progress, each ✓, ⚠ (a person, with how) or ✗ (why, and the command that fixes it). It works in a worktree and ends in one T0 PR with its backlog row:
+  - AES files, and files AES removed (only if unchanged);
+  - the seeds the project adapted: a three-way merge against the seed of the project's version (`.env` files by key); what it cannot merge goes to `.aes/update/<version>/` with the command to finish it;
+  - version migrations (`scripts/migrations/<X.Y.Z>.sh`), checks, the workflows in their own commit with the human's identity, labels and the PR via `agent-gh.sh`.
+- `install-aes.sh --list-owned`: the files AES owns and its seeds, for the updater.
+
+### Changed
+- **The guard counts comments that justify a shortcut as markers** ("workaround", "hack", "for now", "temporary", "until we", "por ahora", "provisional", "parche"…; `AES_JUSTIFY_RE` extends them): they need `aes:markers-approved` like a TODO. The design note and the programmer's contract say so.
+- `aes-cycle`'s close step adds the feature map and the control layers; the G1 template mentions the evidence comment.
+
+### Upgrading
+`bash scripts/aes-update.sh <project>` from this version (once; from then on, `bash .claude/scripts/aes-update.sh` in the project). Its migration creates `docs/feature-map.md` from the template and lists what a person does: the lint rules for boundaries and banned APIs, and the property-based test tool, in a T0 or at the next design note. Turning on `AES_AUTOMERGE_T0` is a decision, not part of the upgrade.
+
 ## [2.5.0] — 2026-12-06
 
 A stack contract that fails closed: AES's controls know no language, and nothing passes green without having been checked. Details in `docs/rfc/RFC-009-aes-2.5.0.md`.

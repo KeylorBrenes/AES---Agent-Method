@@ -1,6 +1,6 @@
 # Reference implementation — Claude Code with subagents
 
-An implementation of AES 2.5.0 with **Claude Code** as the orchestrator's harness: the main session is the orchestrator (on the most capable model available, because it also decides each task's design) and the `qa`, `programmer`, `mechanic` and `verifier` roles are subagents with their own context, model and permissions, or, according to the binding, they run in **OpenCode** with another provider (section "Roles in OpenCode"). GitHub hosts the repository, the CI and the branch protection.
+An implementation of AES 2.6.0 with **Claude Code** as the orchestrator's harness: the main session is the orchestrator (on the most capable model available, because it also decides each task's design) and the `qa`, `programmer`, `mechanic` and `verifier` roles are subagents with their own context, model and permissions, or, according to the binding, they run in **OpenCode** with another provider (section "Roles in OpenCode"). GitHub hosts the repository, the CI and the branch protection.
 
 It comes out of the [aes-sandbox-gastos](https://github.com/KeylorBrenes/aes-sandbox-gastos) experiment, an expense-tracking app in .NET 10 + React where AES was applied with real agents on four items (EN-001, US-001, CH-001, US-002), and was hardened in [aes-todo](https://github.com/KeylorBrenes/aes-todo) (Rust + React). What says "tested" was used there; what says "simulation" was tested with test repositories and data when publishing a version, but not yet in a real cycle.
 
@@ -33,10 +33,13 @@ It is a starting point, not a prescriptive profile. The stack-specific parts (.N
 | `.claude/scripts/aes-lock.sh` | — | A lock shared by every worktree (2.2): commands that start servers take turns for the ports; `with-servers.sh` uses it by itself | Tested on Linux |
 | `.claude/scripts/aes-bind.sh` | — | A role's effective binding for a task: the "Model level" of its specification (`standard`, `high`, or a concrete binding) resolved with `AES_BIND_<ROLE>_<LEVEL>` from `aes.env` | Simulation |
 | `.claude/scripts/aes-doctor.sh` | — | Environment check before delegating: tools, the app's permissions, OpenCode (version, options, that the model answers) and the stack (`AES_DOCTOR_CHECKS`, with minimal builds) | Tested |
+| `.claude/scripts/aes-update.sh` | — | **The updater** (2.6): downloads AES at the latest version (or `--to`) and updates the project step by step in a worktree, with a T0 PR: AES files, files AES removed, three-way merge of the seeds you adapted, version migrations, checks, labels. A failed step says why and, when it can, the command that fixes it | Tested from 2.5.0 to 2.6.0 on a copy of aes-todo (`--no-pr`) |
+| `.claude/scripts/aes-trust.mjs` | — | Earned autonomy (2.6, 00 §8): the track record of merged T0 PRs (reverts, escaped defects, streak) and whether it reaches `AES_AUTOMERGE_T0_MIN`; the decision to turn on automatic merge is yours | Tested with aes-todo's history |
+| `.claude/scripts/aes-note.sh` | — | Notes, metrics and observed failures; `failure` requires the control's layer (`[lint]`, `[type]`, `[arch]`, `[script]`, `[test]`, `[hook]` or `[prose: reason]`, 09 §2) and `stats` counts how many controls are deterministic (2.6) | Tested |
 | `.claude/skills/aes-cycle/` | — | The orchestrator's procedure: a short core with the templates, and `references/` for OpenCode, T1/T0 and release/hotfix, read only when needed | Tested (T1 and batch paths: simulation) |
 | `.claude/skills/aes-{inception,debugging,security-review,design-note}/` | — | AES core skills, copied from `skills/` at the root of the AES repo (not edited here) | Inception and design note: tested |
 | `.claude/aes.env` | — | The project language, ports and server commands, role bindings, environment checks | — |
-| `ci/aes-guard.sh` | L3 | Guard: protected paths, surface, dependencies, deleted tests, markers, production budget (2.1) | Tested (budget: simulation) |
+| `ci/aes-guard.sh` | L3 | Guard: protected paths, surface, dependencies, deleted tests, markers (since 2.6 also comments that justify a shortcut: "workaround", "for now", "por ahora"…; `AES_JUSTIFY_RE` extends them), production budget (2.1) | Tested (budget: simulation) |
 | `ci/red-check.mjs` | L3 | Confirmed RED (all run and failing), criterion → test traceability and the generated matrix | Tested (matrix: simulation) |
 | `ci/aes-ctx.sh` | L3 | What CI runs by branch and target: valid routes to `dev` and `main`, the task's criteria, regression, verification commands, release and back-merge | Per criterion: tested; the rest: simulation |
 | `ci/defect-gate.sh` | L3 | Stabilization gate: reads the defects' severity from the target branch's backlog; `release` phase to release | Tested |
@@ -48,7 +51,7 @@ It is a starting point, not a prescriptive profile. The stack-specific parts (.N
 | `ci/stack-check.sh`, `ci/ecosystems.tsv` | L3 | The stack contract (2.5): what the repository contains (18 package ecosystems, 18 languages) against the adapter; fails closed on anything undeclared, an ecosystem without audit or a missing tool | Tested on aes-todo, including a new language mid-project and an exemption |
 | `ci/audit.sh`, `.github/workflows/aes-audit.yml` | L3 | The project's dependency audit (2.4, a seed to adapt): it blocks a PR only when the PR changes dependencies, and a release; weekly on `dev`, it opens an issue | Simulation |
 | `ci/validate.sh` | — | The stack's validations (.NET + React example) | Tested |
-| `.github/workflows/aes.yml` | L3 | A single `aes` check on `dev` and `main` with all of the above, plus "main contained in dev"; scripts always from the target branch | Used in aes-todo; release and back-merge paths: simulation |
+| `.github/workflows/aes.yml` | L3 | A single `aes` check on `dev` and `main` with all of the above, plus "main contained in dev"; scripts always from the target branch. Since 2.6: the evidence of the item's criteria (Playwright report with traces and screenshots, an artifact and a PR comment) and, if you earned it, the automatic merge of T0 | Used in aes-todo; release and back-merge paths: simulation |
 | `.github/CODEOWNERS` | L3 | Your approval for protected paths | Tested |
 | `CLAUDE.md` | — | An example of brief persistent instructions | — |
 | `opencode.json`, `.opencode/plugin/aes-guard.js`, `.claude/scripts/aes-oc.sh` | L1, L2 | Roles in OpenCode (binding in `.claude/aes.env`): agents with the same contract, permissions, a plugin that runs the same hooks, delegation with a gate and cost recording | Tested with DeepSeek |
@@ -137,7 +140,7 @@ git clone https://github.com/pbakaus/impeccable.git && git -C impeccable checkou
 # AES_VENDOR="~/.config/aes/skills/archify/archify;~/.config/aes/skills/impeccable/.claude/skills/impeccable"
 ```
 
-To update them, change the version there and run `install-aes.sh <project> --upgrade --vendor <folder>` in each project.
+To update them, change the version there and run `install-aes.sh <project> --upgrade --vendor <folder>` in each project (to update AES itself, section "Updating AES").
 
 ### Each new project
 
@@ -182,6 +185,19 @@ It is also the manual for doing it by hand.
    - `AES_REVIEW_LIMIT` (800): added lines of a task's PR above which the guard warns; `AES_INLINE_TESTS_RE`: where your stack's unit tests start inside a code file (Rust's `#[cfg(test)]` by default), so they count as tests (2.3).
    - `AES_UI_DETECT`: the interface detector, if impeccable is installed. By default it only annotates the PR; `block` makes findings fail the task; `0` turns it off.
 9. **The app's access** to the repository (`PUT /user/installations/<id>/repositories/<repo>`; by hand: *Settings → Applications → your app → Configure → Repository access*) and a check of its token.
+
+## Updating AES (2.6)
+
+From the project's folder, on `dev` and with gh signed in:
+
+```bash
+bash .claude/scripts/aes-update.sh --check   # what it would do, without changing anything
+bash .claude/scripts/aes-update.sh           # latest version; --to 2.6.0 for a specific one
+```
+
+It goes step by step like `aes-doctor.sh`: requirements, the project's version, the target version and its CHANGELOG notes, a `chore/CH-NNN-aes-<version>` branch in a worktree with its T0 row in the backlog, the AES files, the files AES removed (only if you did not change them), the seeds you adapted (a three-way merge with the seed of your current version; what it cannot merge is left in `.aes/update/<version>/` with the command to finish it), the version migrations, the checks, the commits (the workflows in their own commit with your identity, because the app cannot push them), the labels and the PR. If a step fails, it says why and, when it can predict it, the command that fixes it; it can be run again. Your checkout is not touched: you review and merge the PR like any T0.
+
+In a project before 2.6 the script is not there yet: run it once from a copy of AES (`bash scripts/aes-update.sh <project>` from AES 2.6.0 or later).
 
 ## Branch convention
 
@@ -310,6 +326,14 @@ With `AES_REQUIRE_VERIFIED=1`, CI also requires the `aes:verified` label on task
 ## Maintenance in minutes (T0, 2.4)
 
 A change with no behaviour (a dependency advisory, configuration, documentation) is **one PR**: `chore/CH-NNN-<slug>` into `dev`, with the backlog row already `Accepted`, the audit's output in the description, CI as the check and your merge as the acceptance (AES 04 §10). No story file, QA, verifier or close PR. In aes-todo, CH-002 (six lines of a lockfile) took about an hour through a story's cycle.
+
+### Automatic merge of T0, earned (2.6)
+
+T0 PRs start with your merge. When `node .claude/scripts/aes-trust.mjs` shows a streak of merged T0 PRs without a revert or an escaped defect at or above `AES_AUTOMERGE_T0_MIN` (20 by default), it recommends turning it on: you set the repository variable `AES_AUTOMERGE_T0=1` and CI merges green T0 PRs by itself (`gh pr merge --auto`). It applies only to T0, never to tasks or releases; a revert or an escaped defect resets the streak, and turning it off is deleting the variable (AES 00 §8).
+
+## Evidence to look at (2.6)
+
+On the close and specification PRs, CI runs the item's acceptance tests with a trace and publishes the Playwright report as the artifact `aes-evidence-<ID>` (traces, screenshots and the list of criteria), with a comment on the PR that links to it. It complements reading the code, it does not replace it: PRs stay small enough to be read (AES 05 §9).
 
 ## Code review (Open Code Review, 2.2)
 

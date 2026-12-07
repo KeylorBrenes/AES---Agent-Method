@@ -101,3 +101,8 @@ The orchestrator updates it when each item closes with what the design notes int
 - The design note is part of the task's contract: the verifier reviews the diff against it as it does against the change surface. A pattern the note does not authorize, or a piece with a responsibility other than the assigned one, is a finding.
 - The verifier reviews the diff against the level-1 symptoms (§3).
 - What a linter detects in CI does not need to be reviewed by hand; what it does not, does.
+- **Level 1 as rules, not as a checklist (2.6).** At inception, the orchestrator turns into the stack's linters every level-1 principle that can be expressed as a rule:
+  - **boundaries between layers** as forbidden imports (for example, the interface cannot import the data layer), checked by the stack's dependency analyser;
+  - **APIs the project bans** because they need nuance the agents do not have (a framework's escape hatch, raw timers to patch over a design clash, string-built queries), with an error message that names the root fix.
+
+  The verifier's checklist then drops what the linter guarantees. An agent's mistake that a rule could have prevented is fixed by adding the rule (09 §2), and the existing occurrences are cleaned up, because agents copy what the codebase already does.

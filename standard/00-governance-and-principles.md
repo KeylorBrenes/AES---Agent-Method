@@ -115,3 +115,11 @@ AES does not expect the human owner to read every line of code, but it does not 
 | After | Their own demonstration or functional test | — | — | ✓ | ✓ |
 
 In T3 there is no responsible way to skip the human review of sensitive code (authentication, authorization, data, payments, migrations). The project profile may tighten this table, never relax it without a documented exception.
+
+**Autonomy earned with evidence (2.6).** The owner's approval is relaxed only where the data allows it, never from impatience. Each track keeps its record:
+- merges;
+- reverts;
+- defects that escaped to a later item;
+- CI runs that failed for reasons other than the code.
+
+When a track meets the threshold its profile sets (for example, T0 maintenance: 20 consecutive merges without a revert or an escaped defect), the human MAY turn on automatic merging for that track. It merges when CI is green. One revert or escaped defect turns it off again, and the count starts over. T2 and T3 do not merge on their own.

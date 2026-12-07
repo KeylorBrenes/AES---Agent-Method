@@ -1,0 +1,331 @@
+#!/usr/bin/env bash
+# AES — Updates one or more projects to a version of AES, step by step, like an app's updater (2.6).
+#
+# Each project, in order: requirements, the project, the target version, what changes (CHANGELOG),
+# a branch and worktree, the installation, obsolete files, the adapted seeds (three-way merge with the
+# version the project had), the version migrations, the checks, the commits, the labels and the PR. Each
+# step prints ✓, ⚠ (needs a person; it says what and how) or ✗ (it stops; it says why and the command
+# that fixes it). Nothing is done in the project's checkout: everything happens in a worktree, and the
+# result is ONE T0 PR (04 §10) the human reviews and merges.
+#
+# Usage:
+#   ./scripts/aes-update.sh [options] <project-folder>...     from a copy of AES
+#   bash .claude/scripts/aes-update.sh [options]              from a project (it downloads AES)
+# Options:
+#   --to <version>   target version (2.6.0 or v2.6.0); by default, the latest published
+#   --check          shows the plan and the result, and changes nothing (the worktree is discarded)
+#   --no-pr          commits on the branch but neither pushes nor opens the PR
+#   --force          goes on past the steps that need a person (they are listed in the PR)
+#   --aes <folder>   uses that copy of AES as the target (to test an unpublished version)
+#   --repo <url>     AES's repository (AES_REPO_URL; by default, KeylorBrenes/AES---Agent-Method)
+# Credentials: your git and gh sessions. The PR is opened with the agents' identity (agent-gh.sh) when
+# the project has it, so that you can approve it; the workflows' commit is yours (the app has no
+# Workflows permission). Exit: 0 every project updated (or up to date), 1 some failed, 2 usage.
+set -uo pipefail
+
+repo_url=${AES_REPO_URL:-https://github.com/KeylorBrenes/AES---Agent-Method.git}
+to=""; check=0; no_pr=0; force=0; aes_dir=""; projects=()
+while (( $# )); do
+  case "$1" in
+    --to) to=${2#v}; shift ;;
+    --check) check=1 ;;
+    --no-pr) no_pr=1 ;;
+    --force) force=1 ;;
+    --aes) aes_dir=$(cd "${2:?}" && pwd); shift ;;
+    --repo) repo_url=$2; shift ;;
+    -h|--help) sed -n '2,25p' "$0"; exit 0 ;;
+    -*) echo "Unknown option: $1" >&2; exit 2 ;;
+    *) projects+=("$1") ;;
+  esac
+  shift
+done
+(( ${#projects[@]} )) || { echo "Usage: $0 [--to X.Y.Z] [--check] [--no-pr] [--force] <project>..." >&2; exit 2; }
+cache=${XDG_CACHE_HOME:-$HOME/.cache}/aes
+ref_rel=profiles/reference/claude-code-subagents
+
+# ---------- Output ----------
+if [[ -t 1 ]]; then G=$'\e[32m'; Y=$'\e[33m'; R=$'\e[31m'; B=$'\e[1m'; D=$'\e[2m'; Z=$'\e[0m'; else G=""; Y=""; R=""; B=""; D=""; Z=""; fi
+TOTAL=13; n=0
+step() { n=$((n + 1)); printf '%s[%2d/%d]%s %s\n' "$B" "$n" "$TOTAL" "$Z" "$1"; }
+ok()   { printf '       %s✓%s %s\n' "$G" "$Z" "$1"; }
+info() { printf '       %s·%s %s\n' "$D" "$Z" "$1"; }
+warn() { printf '       %s⚠%s %s\n' "$Y" "$Z" "$1"; todo+=("$1"); }
+fix()  { printf '         %sfix:%s %s\n' "$D" "$Z" "$1"; }
+die()  { printf '       %s✗%s %s\n' "$R" "$Z" "$1"; [[ -n "${2:-}" ]] && fix "$2"; return 1; }
+
+# ---------- AES sources ----------
+latest_tag() { git ls-remote --tags --refs "$repo_url" 'v*' 2>/dev/null | sed 's#.*refs/tags/v##' | sort -t. -k1,1n -k2,2n -k3,3n | tail -n1; }
+fetch_tag() {  # fetch_tag <version> → prints the folder
+  local v=$1 d="$cache/v$1"
+  if [[ ! -f "$d/scripts/install-aes.sh" ]]; then
+    rm -rf "$d"; mkdir -p "$cache"
+    git clone -q --depth 1 --branch "v$v" "$repo_url" "$d" 2>/dev/null || { rm -rf "$d"; return 1; }
+  fi
+  printf '%s' "$d"
+}
+aes_version_of() { sed -nE 's/^\*\*Versi(o|ó)n:\*\* *([0-9.]+).*/\2/p' "$1/README.md" | head -n1; }
+vgt() { [[ "$(printf '%s\n%s\n' "$1" "$2" | sort -t. -k1,1n -k2,2n -k3,3n | tail -n1)" == "$1" && "$1" != "$2" ]]; }
+# The files an AES tree owns ("owned <rel>") and its seeds ("seed <rel> <source>").
+list_owned() {
+  local a=$1
+  if grep -q -- '--list-owned' "$a/scripts/install-aes.sh"; then bash "$a/scripts/install-aes.sh" --list-owned 2>/dev/null; return; fi
+  # Before 2.6: the same conventions, read from the tree.
+  local r="$a/$ref_rel" f
+  for d in .claude/hooks .claude/scripts .opencode/plugin; do
+    [[ -d "$r/$d" ]] && (cd "$r" && find "$d" -type f | sed 's/^/owned /')
+  done
+  for d in "$r"/.claude/skills/*/; do (cd "$r" && find ".claude/skills/$(basename "$d")" -type f | sed 's/^/owned /'); done
+  for f in $(sed -nE 's/^for f in (.*); do$/\1/p' "$a/scripts/install-aes.sh" | grep -E '\.(sh|mjs|tsv)( |$)' | head -n1); do echo "owned ci/$f"; done
+  (cd "$a" && find templates -type f | sed 's#^#owned docs/aes/#')
+  [[ -d "$r/.claude/agents" ]] && (cd "$r" && find .claude/agents -type f) | while read -r f; do echo "seed $f $r/$f"; done
+  for f in $(sed -nE 's/^for f in (\.claude\/settings\.json.*); do$/\1/p' "$a/scripts/install-aes.sh" | head -n1); do
+    echo "seed $f $r/$f"
+  done
+}
+
+# ---------- A settings file (KEY=value): the project's values stay, AES's new keys are added ----------
+# For .claude/aes.env, where the project translates or edits the comments and a line merge conflicts:
+# each variable of AES's version that the project does not mention (set or commented) is appended with its
+# comment block. Prints nothing; writes <out>.
+env_merge() {  # env_merge <ours> <theirs> <out>
+  node - "$1" "$2" "$3" <<'JS'
+const fs = require('fs'); const [ours, theirs, out] = process.argv.slice(2);
+const o = fs.readFileSync(ours, 'utf8').replace(/\r/g, ''); const t = fs.readFileSync(theirs, 'utf8').replace(/\r/g, '').split('\n');
+const known = new Set([...o.matchAll(/^#?\s*([A-Z][A-Z0-9_]+)=/gm)].map((m) => m[1]));
+const add = []; let block = [];
+for (const l of t) {
+  const m = l.match(/^\s*([A-Z][A-Z0-9_]+)=/);
+  if (m && !known.has(m[1])) { add.push(...block, l, ''); known.add(m[1]); block = []; continue; }
+  if (/^#/.test(l)) block.push(l); else block = [];
+}
+fs.writeFileSync(out, add.length ? o.replace(/\n*$/, '\n\n') + '# ---- Added by aes-update.sh (new in this version of AES) ----\n' + add.join('\n').replace(/\n+$/, '\n') : o);
+JS
+}
+
+# ---------- Backlog: a T0 row (04 §10) ----------
+add_backlog_row() {  # add_backlog_row <worktree> <version> <lang> → prints the ID, or nothing
+  node - "$1/docs/backlog.md" "$2" "$3" <<'JS' 2>/dev/null
+const fs = require('fs'); const [file, ver, lang] = process.argv.slice(2);
+if (!fs.existsSync(file)) process.exit(0);
+const lines = fs.readFileSync(file, 'utf8').split(/\r?\n/);
+const norm = (h) => h.trim().replace(/[`*]/g, '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+const cells = (l) => l.split('|').slice(1, -1).map((c) => c.trim());
+let max = 0; for (const m of lines.join('\n').matchAll(/\bCH-(\d+)\b/g)) max = Math.max(max, +m[1]);
+for (let i = 0; i < lines.length - 1; i++) {
+  if (!lines[i].trim().startsWith('|') || !/^\s*\|?\s*:?-{3,}/.test(lines[i + 1])) continue;
+  const h = cells(lines[i]).map(norm);
+  if (!h.includes('id') || !h.some((x) => ['estado', 'status', 'state'].includes(x))) continue;
+  let end = i + 2; while (end < lines.length && lines[end].trim().startsWith('|')) end++;
+  const id = `CH-${String(max + 1).padStart(3, '0')}`;
+  const es = lang === 'es';
+  const val = (k) => ({
+    id, titulo: `Actualizar AES a ${ver}`, title: `Update AES to ${ver}`,
+    tipo: 'Chore', type: 'Chore', carril: 'T0', track: 'T0', estado: es ? 'Aceptada' : 'Accepted', status: 'Accepted', state: 'Accepted',
+    prioridad: 'P3', priority: 'P3',
+  })[k] ?? '—';
+  lines.splice(end, 0, '| ' + h.map(val).join(' | ') + ' |');
+  fs.writeFileSync(file, lines.join('\n')); console.log(id); process.exit(0);
+}
+JS
+}
+
+# ---------- One project ----------
+update_one() {
+  local proj=$1 cur new_dir old_dir target_v base branch wt id lang out pending=() hits=()
+  todo=(); n=0
+  printf '\n%s== %s ==%s\n' "$B" "$proj" "$Z"
+
+  step "Requirements"
+  local miss=()
+  for t in git node; do command -v "$t" >/dev/null || miss+=("$t"); done
+  (( ${#miss[@]} )) && { die "missing: ${miss[*]}" "install them and run again"; return 1; }
+  (( BASH_VERSINFO[0] >= 4 )) || { die "bash ${BASH_VERSION} (4 or newer is needed)" "on macOS: brew install bash"; return 1; }
+  if (( ! no_pr && ! check )); then
+    command -v gh >/dev/null && gh auth status >/dev/null 2>&1 || { die "gh is not installed or has no session (needed for the PR)" "gh auth login   (or run with --no-pr)"; return 1; }
+  fi
+  ok "git, node, bash ${BASH_VERSINFO[0]}$( (( no_pr || check )) || echo ', gh with a session')"
+
+  step "The project"
+  [[ -d "$proj" ]] || { die "the folder does not exist"; return 1; }
+  proj=$(cd "$proj" && git rev-parse --show-toplevel 2>/dev/null) || { die "not a git repository"; return 1; }
+  [[ -f "$proj/docs/aes/VERSION" ]] || { die "AES is not installed (no docs/aes/VERSION)" "./scripts/install-aes.sh $proj  (a first installation, not an update)"; return 1; }
+  cur=$(sed -nE 's/^AES ([0-9.]+).*/\1/p' "$proj/docs/aes/VERSION")
+  git -C "$proj" remote get-url origin >/dev/null 2>&1 || { die "no 'origin' remote"; return 1; }
+  git -C "$proj" fetch -q origin 2>/dev/null || { die "git fetch origin failed" "check the network and your git session"; return 1; }
+  base=origin/dev; git -C "$proj" rev-parse -q --verify "$base" >/dev/null || base=origin/main
+  lang=$(sed -nE 's/^AES_LANG="?(en|es).*/\1/p' "$proj/.claude/aes.env" 2>/dev/null | head -n1); lang=${lang:-en}
+  ok "AES $cur, base $base, language $lang"
+
+  step "Target version"
+  if [[ -n "$aes_dir" ]]; then new_dir=$aes_dir; target_v=$(aes_version_of "$aes_dir")
+  else
+    target_v=${to:-$(latest_tag)}
+    [[ -n "$target_v" ]] || { die "the latest version of AES could not be read from $repo_url" "check the network, or use --aes <copy of AES>"; return 1; }
+    new_dir=$(fetch_tag "$target_v") || { die "v$target_v could not be downloaded from $repo_url" "check that the tag exists: git ls-remote --tags $repo_url"; return 1; }
+  fi
+  if [[ "$cur" == "$target_v" ]]; then ok "already on $target_v: nothing to do"; n=$TOTAL; return 0; fi
+  vgt "$target_v" "$cur" || { die "the target $target_v is older than the installed $cur" "--to <a newer version>"; return 1; }
+  old_dir=$(fetch_tag "$cur" 2>/dev/null) || old_dir=""
+  ok "$cur → $target_v$([[ -z "$old_dir" ]] && echo " (v$cur not available: adapted seeds will not be merged automatically)")"
+
+  step "What changes (CHANGELOG)"
+  notes=$(awk -v cur="$cur" '
+    /^## \[[0-9.]+\]/ { v = $2; gsub(/[\[\]]/, "", v); on = (v != cur); if (v == cur) exit }
+    on' "$new_dir/CHANGELOG.md")
+  grep -E '^## \[' <<< "$notes" | while read -r l; do info "${l#\#\# }"; done
+  upgrading=$(awk '/^### Upgrading/ { on = 1; next } /^##/ { on = 0 } on' <<< "$notes" | sed '/^$/d')
+  ok "$(grep -cE '^## \[' <<< "$notes") version(s); their \"Upgrading\" notes go to the PR"
+
+  step "Branch and worktree"
+  if (( check )); then id="CH-XXX"; else id=""; fi
+  wt="$proj/.aes/worktrees/aes-update-$target_v"
+  [[ -d "$wt" ]] && { git -C "$proj" worktree remove --force "$wt" 2>/dev/null; rm -rf "$wt"; git -C "$proj" worktree prune; }
+  git -C "$proj" branch -D "aes-update-$target_v" >/dev/null 2>&1
+  git -C "$proj" worktree add -q -b "aes-update-$target_v" "$wt" "$base" 2>/dev/null || { die "the worktree could not be created at $wt" "git -C $proj worktree prune"; return 1; }
+  if (( ! check )); then
+    id=$(add_backlog_row "$wt" "$target_v" "$lang")
+    [[ -n "$id" ]] && ok "backlog row $id (T0, accepted with the merge)" || warn "the T0 row could not be added to docs/backlog.md: add it by hand in the PR (04 §10)"
+  fi
+  branch="chore/${id:+$id-}aes-$target_v"
+  if git -C "$proj" ls-remote --exit-code --heads origin "$branch" >/dev/null 2>&1; then
+    die "the branch $branch already exists on origin (an update in progress?)" "review its PR, or delete it: git push origin --delete $branch"; return 1
+  fi
+  git -C "$wt" branch -q -m "$branch"
+  ok "$branch from $base, in .aes/worktrees/"
+
+  step "Installation of AES $target_v"
+  out=$(bash "$new_dir/scripts/install-aes.sh" "$wt" --upgrade 2>&1) || { die "install-aes.sh failed"; printf '%s\n' "$out" | tail -n 15 | sed 's/^/         /'; return 1; }
+  mapfile -t pending < <(sed -nE 's/^  REVIEW by hand and delete afterwards: //p' <<< "$out")
+  mapfile -t hits < <(awk '/^  CHECKS that read what this upgrade changes/ { on = 1; next } on && /^    / { sub(/^    /, ""); print; next } on { on = 0 }' <<< "$out")
+  ok "$(sed -nE 's/^Installed[^:]*: *//p; s/^(AES [0-9.]+ .*)$/\1/p' <<< "$out" | head -n1)${pending:+, ${#pending[@]} adapted seed(s) to merge}"
+
+  step "Obsolete files"
+  if [[ -n "$old_dir" ]]; then
+    local gone=() rel
+    mapfile -t gone < <(comm -23 <(list_owned "$old_dir" | sed -n 's/^owned //p' | sort -u) <(list_owned "$new_dir" | sed -n 's/^owned //p' | sort -u))
+    local removed=0
+    for rel in "${gone[@]}"; do
+      [[ -f "$wt/$rel" ]] || continue
+      local src="$old_dir/$ref_rel/$rel"; [[ -f "$src" ]] || src="$old_dir/${rel#docs/aes/}"
+      if [[ -f "$src" ]] && cmp -s <(tr -d '\r' < "$src") <(tr -d '\r' < "$wt/$rel"); then git -C "$wt" rm -q "$rel" && removed=$((removed + 1))
+      else warn "$rel is no longer part of AES but the project changed it: decide whether to keep it"; fi
+    done
+    ok "$removed file(s) that AES $target_v no longer has, removed"
+  else info "skipped: without v$cur, what AES removed cannot be known"; fi
+
+  step "Adapted seeds (three-way merge)"
+  local merged=0 manual=() p rel basef
+  mkdir -p "$proj/.aes/update/$target_v"
+  for p in "${pending[@]}"; do
+    rel=${p%.aes-new}; basef=""
+    [[ -n "$old_dir" ]] && basef=$(list_owned "$old_dir" | awk -v r="$rel" '$1 == "seed" && $2 == r { print $3 }')
+    if [[ -n "$basef" && -f "$basef" ]]; then
+      local tmp tb tt; tmp=$(mktemp); tb=$(mktemp); tt=$(mktemp)
+      tr -d '\r' < "$wt/$rel" > "$tmp"; tr -d '\r' < "$basef" > "$tb"; tr -d '\r' < "$wt/$p" > "$tt"
+      if git merge-file -q "$tmp" "$tb" "$tt" 2>/dev/null || { [[ "$rel" == *.env ]] && env_merge "$wt/$rel" "$tt" "$tmp"; }; then
+        cp "$tmp" "$wt/$rel"; rm -f "$wt/$p" "$tmp" "$tb" "$tt"; merged=$((merged + 1)); continue
+      fi
+      rm -f "$tmp" "$tb" "$tt"
+    fi
+    mkdir -p "$(dirname "$proj/.aes/update/$target_v/$p")"; mv "$wt/$p" "$proj/.aes/update/$target_v/$p"
+    manual+=("$rel")
+  done
+  ok "$merged merged automatically (your changes and AES's together)"
+  for rel in "${manual[@]}"; do
+    warn "$rel: your changes and AES's touch the same lines; merge them by hand in the PR's branch"
+    fix "git diff --no-index $rel .aes/update/$target_v/$rel.aes-new"
+  done
+
+  step "Version migrations"
+  local m mv any=0
+  for m in "$new_dir"/scripts/migrations/*.sh; do
+    [[ -f "$m" ]] || continue
+    mv=$(basename "$m" .sh)
+    vgt "$mv" "$cur" && ! vgt "$mv" "$target_v" || continue
+    any=1
+    while IFS='|' read -r kind msg cmd; do
+      case "$kind" in
+        ok) ok "$mv: $msg" ;;
+        todo) warn "$mv: $msg"; [[ -n "$cmd" ]] && fix "$cmd" ;;
+        fail) die "$mv: $msg" "$cmd"; (( force )) || return 1 ;;
+        *) [[ -n "$kind" ]] && info "$mv: $kind${msg:+ $msg}" ;;
+      esac
+    done < <(bash "$m" "$wt" "$cur" "$target_v" 2>&1)
+  done
+  (( any )) || ok "none between $cur and $target_v"
+
+  step "Checks"
+  local bad=0 f
+  while IFS= read -r f; do bash -n "$wt/$f" 2>/dev/null || { warn "syntax error in $f"; bad=1; }; done < <(cd "$wt" && git ls-files -co --exclude-standard -- '.claude/*.sh' 'ci/*.sh')
+  while IFS= read -r f; do node --check "$wt/$f" 2>/dev/null || { warn "syntax error in $f"; bad=1; }; done < <(cd "$wt" && git ls-files -co --exclude-standard -- '.claude/*.mjs' 'ci/*.mjs')
+  if [[ -f "$wt/ci/stack-check.sh" ]]; then
+    local sc; sc=$(cd "$wt" && bash ci/stack-check.sh 2>&1) || {
+      while IFS= read -r l; do warn "stack: ${l#::error::AES stack: }"; done < <(grep '^::error::' <<< "$sc")
+      fix "the aes-stack skill (in the PR's branch, before merging)"; bad=1; }
+  fi
+  for f in "${hits[@]}"; do warn "$f reads what this update changes: if its regression fails, fix it in its own spec/ PR (# aes: no-red), merged to dev first"; done
+  (( bad )) || ok "scripts parse$([[ -f "$wt/ci/stack-check.sh" ]] && echo ', stack contract OK')"
+
+  step "Commits"
+  # Mode-only changes (the executable bit on Windows checkouts) are not part of the update.
+  git -c core.fileMode=false -C "$wt" add -A
+  git -C "$wt" reset -q -- .github/workflows 2>/dev/null
+  if git -C "$wt" diff --cached --quiet; then info "no changes outside the workflows"
+  else git -C "$wt" commit -q -m "chore${id:+($id)}: AES $target_v" && ok "chore${id:+($id)}: AES $target_v ($(git -C "$wt" show --stat --format= HEAD | tail -n1 | sed 's/^ *//'))"; fi
+  git -c core.fileMode=false -C "$wt" add -A .github/workflows 2>/dev/null
+  if ! git -C "$wt" diff --cached --quiet; then
+    git -C "$wt" commit -q -m "chore${id:+($id)}: AES $target_v — workflows" && ok "the workflows, in their own commit (your identity: the agents' app has no Workflows permission)"
+  fi
+  if (( check )); then
+    info "--check: nothing is kept. What it would change:"; git -C "$wt" diff --stat "$base"...HEAD | tail -n 25 | sed 's/^/         /'
+    git -C "$proj" worktree remove --force "$wt"; git -C "$proj" branch -q -D "$branch" 2>/dev/null
+    n=$TOTAL; summary+=("$proj|check|$cur → $target_v, ${#todo[@]} point(s) for a person"); return 0
+  fi
+
+  step "Labels"
+  if command -v gh >/dev/null && gh auth status >/dev/null 2>&1; then
+    local slug lab c=0
+    slug=$(git -C "$proj" remote get-url origin | sed -E 's#(\.git)?$##; s#.*github\.com[:/]##')
+    while IFS= read -r lab; do
+      eval "set -- $lab"
+      gh label create "$1" -R "$slug" --color "$3" --description "$5" --force >/dev/null 2>&1 && c=$((c + 1))
+    done < <(sed -nE 's/^run gh label create (aes:[^ ]+) +-R "\$repo" (.*) --force$/\1 \2/p' "$new_dir/scripts/setup-repo.sh")
+    ok "$c aes:* label(s) present"
+  else info "without a gh session: labels not checked (setup-repo.sh creates them)"; fi
+
+  step "Pull request"
+  if (( no_pr )); then ok "--no-pr: branch $branch committed in $wt"; summary+=("$proj|ok|$cur → $target_v on $branch (no PR)"); return 0; fi
+  git -C "$wt" push -q -u origin "$branch" 2>/dev/null || { die "git push failed" "git -C $wt push -u origin $branch"; return 1; }
+  local body; body=$(mktemp)
+  {
+    echo "AES $cur → $target_v, prepared by \`aes-update.sh\`. **T0** (AES 04 §10): CI is the check and your merge is the acceptance."
+    echo
+    echo "### What changes"; grep -E '^## \[' <<< "$notes" | sed 's/^## /- /'
+    if (( ${#todo[@]} )); then echo; echo "### Needs a person before merging"; printf -- '- [ ] %s\n' "${todo[@]}"; fi
+    if [[ -n "$upgrading" ]]; then echo; echo "### Upgrading notes of these versions"; echo "$upgrading"; fi
+    echo; echo "Merge with a **merge commit** (07 §4): it keeps the update and the workflows' commit apart."
+  } > "$body"
+  local url=""
+  if [[ -f "$wt/.claude/scripts/agent-gh.sh" ]] && url=$(cd "$wt" && bash .claude/scripts/agent-gh.sh pr create --base "${base#origin/}" --head "$branch" --title "chore${id:+($id)}: AES $target_v" --body-file "$body" 2>/dev/null); then
+    ok "PR opened with the agents' identity: $url"
+  elif url=$(cd "$wt" && gh pr create --base "${base#origin/}" --head "$branch" --title "chore${id:+($id)}: AES $target_v" --body-file "$body" 2>/dev/null); then
+    warn "PR opened with YOUR identity (the agents' app is not configured): GitHub will not let you approve it; another approver or the administrator's bypass is needed"
+    ok "$url"
+  else rm -f "$body"; die "the PR could not be opened" "gh pr create --base ${base#origin/} --head $branch"; return 1; fi
+  rm -f "$body"
+  git -C "$proj" worktree remove --force "$wt" 2>/dev/null; git -C "$proj" worktree prune
+  summary+=("$proj|ok|$cur → $target_v: $url${todo:+ (${#todo[@]} point(s) for a person)}")
+  return 0
+}
+
+summary=(); status=0
+for p in "${projects[@]}"; do
+  if ! update_one "$p"; then status=1; summary+=("$p|fail|stopped at step $n of $TOTAL (see above)"); fi
+done
+
+printf '\n%sSummary%s\n' "$B" "$Z"
+for s in "${summary[@]}"; do
+  IFS='|' read -r p st msg <<< "$s"
+  case "$st" in ok) printf '  %s✓%s %s — %s\n' "$G" "$Z" "$p" "$msg" ;; check) printf '  %s·%s %s — %s\n' "$D" "$Z" "$p" "$msg" ;; *) printf '  %s✗%s %s — %s\n' "$R" "$Z" "$p" "$msg" ;; esac
+done
+exit $status

@@ -22,6 +22,15 @@ A failure is recorded when an agent:
 
 Each entry describes the symptom, how it was detected, the probable cause and the control that was added. Judgements about the model are not recorded, only observable facts.
 
+**A correction becomes code before it becomes a rule (2.6).** Every control declares its layer, and the orchestrator chooses the most deterministic one that fits, in this order:
+1. **architecture or types**, which make the mistake impossible to write;
+2. **lint**, a rule whose error message tells the agent the root fix;
+3. **script or hook**, a check in CI or in the role's gate;
+4. **test**, including property-based tests (05 §3.1);
+5. **prose**: a line in the instructions, a skill, the design note.
+
+Prose is accepted only with the reason no deterministic control fits. An instruction is copied, forgotten or over-applied by the next agent; a check is not. The retrospective reports which share of its controls were deterministic. In aes-todo before 2.6, two lessons of US-002 (comparing with the same normalization, migration versions) ended up as lines of instructions; only the second also became a check.
+
 ## 3. Compound retrospective
 
 When each T2/T3 story and each stabilization batch closes, and at least once per group of T0/T1 work, the orchestrator MUST:

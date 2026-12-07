@@ -1,6 +1,6 @@
 # Agentic Engineering Standard (AES)
 
-**Version:** 2.5.0 · **Status:** in use
+**Version:** 2.6.0 · **Status:** in use
 
 AES is an engineering process for building and maintaining software with AI coding agents **without having to read every line they write to trust the result**. It is harness-agnostic (Claude Code, OpenCode, others), model-agnostic and stack-agnostic, and it ships with a working reference implementation: agent contracts, hooks, CI gates, scripts and a backlog board.
 
@@ -119,6 +119,17 @@ It then creates the repository, installs AES, sets up `main` and `dev` with bran
 
 Requirements: git, gh, jq, node, Claude Code and, if you choose it, OpenCode. `bash .claude/scripts/aes-doctor.sh` checks everything a role needs before delegating, including a minimal compile of your stack.
 
+## Update a project
+
+From the project's folder, on `dev` and with gh signed in:
+
+```bash
+bash .claude/scripts/aes-update.sh --check   # what it would do
+bash .claude/scripts/aes-update.sh           # to the latest version, as one T0 PR
+```
+
+It goes step by step, shows its progress and, when a step fails, says why and the command that fixes it. It merges the seeds the project adapted with AES's changes (three-way, against the version the project had), runs the version migrations and leaves everything in one PR you review and merge; your checkout is not touched. For a project before 2.6, run it once from a copy of AES: `bash scripts/aes-update.sh <project>`.
+
 ## Repository layout
 
 | Path | Content |
@@ -129,7 +140,7 @@ Requirements: git, gh, jq, node, Claude Code and, if you choose it, OpenCode. `b
 | `skills/` | AES core skills in Agent Skills format: inception, orchestrator cycle, design note, root-cause debugging, security review. |
 | `agent-contracts/` | Responsibilities, permissions and limits of each role: orchestrator, architect, QA, programmer, mechanic, verifier. |
 | `profiles/reference/claude-code-subagents/` | The reference implementation: Claude Code subagents, OpenCode delegation, hooks, CI workflow, guard, stabilization gate, scripts and the board. |
-| `scripts/` | `aes-new.sh` (new project), `setup-repo.sh`, `install-aes.sh` (install, `--upgrade`, `--check`). |
+| `scripts/` | `aes-new.sh` (new project), `setup-repo.sh`, `install-aes.sh` (install, `--upgrade`, `--check`), `aes-update.sh` (update a project step by step, with a PR) and `migrations/` (one per version). |
 | `docs/` | RFCs and the [case study](docs/case-study.md). |
 
 ## Normative words
@@ -138,7 +149,7 @@ MUST / MUST NOT, SHOULD / SHOULD NOT and MAY carry their RFC 2119 meaning. They 
 
 ## Versioning
 
-Semantic versioning: MAJOR for incompatible changes to fundamental rules, MINOR for new compatible rules or capabilities, PATCH for fixes and clarifications. Every project declares the AES version it adopts, and upgrades are reviewed, not applied silently (`install-aes.sh --upgrade` proposes `.aes-new` files for anything the project adapted). See [CHANGELOG.md](CHANGELOG.md).
+Semantic versioning: MAJOR for incompatible changes to fundamental rules, MINOR for new compatible rules or capabilities, PATCH for fixes and clarifications. Every project declares the AES version it adopts, and upgrades are reviewed, not applied silently (`aes-update.sh` opens a PR, and what it cannot merge by itself is listed there for a person). See [CHANGELOG.md](CHANGELOG.md).
 
 ## Scope
 
