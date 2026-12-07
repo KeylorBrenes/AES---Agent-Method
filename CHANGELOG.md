@@ -2,6 +2,25 @@
 
 Entries from 2.0.0 on are in English; earlier ones are kept in Spanish, as published.
 
+## [2.6.1] — 2026-12-06
+
+The updater, in projects that do not speak English. Found in the first real run (aes-todo, in Spanish, PR #52).
+
+### Fixed
+- **A seed the project translated** (`CLAUDE.md` in aes-todo) could not be merged by lines, and the `fix:` compared it with AES's whole file in English. Now:
+  - the version line ("AES 2.5.0") is updated in any language, without a person;
+  - the rest of AES's change, and only that, goes to `.aes/update/<version>/<file>.aes-diff` and to the PR's description;
+  - with Claude Code on the PATH, an agent applies that change in the file's own language. It works in a temporary folder with only the file and the diff (Read and Edit, no project, no hooks). Its result is accepted only without conflict markers and with the line count the diff implies (±2); otherwise the file is left to a person. `--no-agent` (or `AES_UPDATE_AGENT=0`) turns it off, `AES_UPDATE_MODEL` chooses the model. It is a point for a person in the PR either way: review what it applied.
+- **`.claude/aes.env`:** a setting under its Spanish name (`AES_BIND_PROGRAMMER_ALTO`) was not recognised, and its English name was appended as a duplicate. Names in either language are the same setting now.
+- **The backlog row** follows the project's rows: how they spell "accepted" (aes-todo writes `Accepted` in a Spanish backlog), the release of the last chore, 1 point, P2, and a title in the project's language and form.
+- **What a migration writes goes in the project's language** (migrations receive `AES_LANG`): `docs/feature-map.md` is created in Spanish for a Spanish project.
+- **The PR's description** is in the project's language (the points for a person are the updater's own messages, in English).
+- **The PR is opened with the agents' identity.** The app's credentials are in `.claude/settings.local.json`, which is not in git, so they were missing in the worktree and the PR was opened under the owner's name, who cannot approve it. It is now opened from the main checkout.
+- Git's line-ending warnings on Windows (`LF will be replaced by CRLF`) are no longer printed.
+
+### Upgrading
+`bash .claude/scripts/aes-update.sh` (from 2.6.0), or from a copy of AES for an older project. A 2.6.0 update PR still open can be closed and its branch deleted; this one replaces it.
+
 ## [2.6.0] — 2026-12-06
 
 Controls that are code, evidence to look at, and autonomy earned with data; plus an updater. Details in `docs/rfc/RFC-010-aes-2.6.0.md`.

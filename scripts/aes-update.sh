@@ -16,6 +16,7 @@
 #   --check          shows the plan and the result, and changes nothing (the worktree is discarded)
 #   --no-pr          commits on the branch but neither pushes nor opens the PR
 #   --force          goes on past the steps that need a person (they are listed in the PR)
+#   --no-agent       never asks Claude Code to apply AES's change to a seed the project rewrote (translated)
 #   --aes <folder>   uses that copy of AES as the target (to test an unpublished version)
 #   --repo <url>     AES's repository (AES_REPO_URL; by default, KeylorBrenes/AES---Agent-Method)
 # Credentials: your git and gh sessions. The PR is opened with the agents' identity (agent-gh.sh) when
@@ -24,16 +25,17 @@
 set -uo pipefail
 
 repo_url=${AES_REPO_URL:-https://github.com/KeylorBrenes/AES---Agent-Method.git}
-to=""; check=0; no_pr=0; force=0; aes_dir=""; projects=()
+to=""; check=0; no_pr=0; force=0; agent=${AES_UPDATE_AGENT:-1}; aes_dir=""; projects=()
 while (( $# )); do
   case "$1" in
     --to) to=${2#v}; shift ;;
     --check) check=1 ;;
     --no-pr) no_pr=1 ;;
     --force) force=1 ;;
+    --no-agent) agent=0 ;;
     --aes) aes_dir=$(cd "${2:?}" && pwd); shift ;;
     --repo) repo_url=$2; shift ;;
-    -h|--help) sed -n '2,25p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,26p' "$0"; exit 0 ;;
     -*) echo "Unknown option: $1" >&2; exit 2 ;;
     *) projects+=("$1") ;;
   esac
@@ -91,15 +93,55 @@ env_merge() {  # env_merge <ours> <theirs> <out>
   node - "$1" "$2" "$3" <<'JS'
 const fs = require('fs'); const [ours, theirs, out] = process.argv.slice(2);
 const o = fs.readFileSync(ours, 'utf8').replace(/\r/g, ''); const t = fs.readFileSync(theirs, 'utf8').replace(/\r/g, '').split('\n');
-const known = new Set([...o.matchAll(/^#?\s*([A-Z][A-Z0-9_]+)=/gm)].map((m) => m[1]));
+// The same setting under its other language's name (AES_BIND_<ROLE>_ALTO is AES_BIND_<ROLE>_HIGH) is known too.
+const canon = (k) => k.replace(/_ALTO$/, '_HIGH').replace(/_(MAXIMO|MAXIMUM)$/, '_MAX').replace(/_ESTANDAR$/, '_STANDARD');
+const known = new Set([...o.matchAll(/^#?\s*([A-Z][A-Z0-9_]+)=/gm)].map((m) => canon(m[1])));
 const add = []; let block = [];
 for (const l of t) {
   const m = l.match(/^\s*([A-Z][A-Z0-9_]+)=/);
-  if (m && !known.has(m[1])) { add.push(...block, l, ''); known.add(m[1]); block = []; continue; }
+  if (m && !known.has(canon(m[1]))) { add.push(...block, l, ''); known.add(canon(m[1])); block = []; continue; }
   if (/^#/.test(l)) block.push(l); else block = [];
 }
 fs.writeFileSync(out, add.length ? o.replace(/\n*$/, '\n\n') + '# ---- Added by aes-update.sh (new in this version of AES) ----\n' + add.join('\n').replace(/\n+$/, '\n') : o);
 JS
+}
+
+# ---------- A seed the project rewrote (translated, say) ----------
+# The version line ("AES 2.5.0") changes in every release and in any language: it is bumped in the project's
+# copy and in the base, so it neither conflicts nor needs a person.
+bump_version() {  # bump_version <ours> <base> <theirs>  (uses $cur and $target_v)
+  grep -q "AES ${cur//./\\.}\b" "$2" && grep -q "AES ${target_v//./\\.}\b" "$3" || return 0
+  sed -i -E "s/AES ${cur//./\\.}([^0-9.]|$)/AES ${target_v}\1/g" "$1" "$2"
+}
+
+# A line merge cannot carry AES's change into a seed the project translated or rewrote. With Claude Code on
+# the PATH, an agent applies that change in the file's own language and words. It works in a temporary
+# folder that holds only the file and the diff (not the project: no hooks, no other files), with Read and
+# Edit only, and its result is accepted only if it has no conflict markers and its line count moved as the
+# diff says (±2). Otherwise the file is left to a person, with the diff.
+agent_apply() {  # agent_apply <file: replaced on success> <diff> <rel> <lang>
+  local d f exp got before prompt tmo=()
+  command -v claude >/dev/null || return 1
+  command -v timeout >/dev/null && tmo=(timeout "${AES_UPDATE_AGENT_TIMEOUT:-300}")
+  d=$(mktemp -d); f="$d/$(basename "$3")"
+  tr -d '\r' < "$1" > "$f"; cp "$2" "$d/aes-change.diff"
+  before=$(wc -l < "$f")
+  exp=$(awk 'NR > 2 && /^\+/ { a++ } NR > 2 && /^-/ { r++ } END { print a - r }' "$2")
+  prompt="You update one file of a software project to a new version of its engineering method (AES).
+- aes-change.diff is the change AES made to ITS original of this file, between two versions. It is in English.
+- $(basename "$3") is the PROJECT's copy of that file. The project adapted it, and it may be translated (the project's language is '$4').
+Apply to $(basename "$3") the same change, in the file's own language, terminology and style:
+- keep every line the project added or changed; do not reword anything the diff does not touch;
+- translate what the diff adds into the file's language, keeping code, commands, paths and identifiers as they are;
+- if a part of the change is already there, skip it; add no comments or notes of your own.
+Edit only $(basename "$3"). Do not create other files. When you are done, reply with one line: done."
+  if ! (cd "$d" && "${tmo[@]}" claude -p "$prompt" --allowedTools "Read,Edit" --permission-mode acceptEdits --max-turns 12 \
+        ${AES_UPDATE_MODEL:+--model "$AES_UPDATE_MODEL"} > "$d/.agent.log" 2>&1); then rm -rf "$d"; return 1; fi
+  tr -d '\r' < "$f" > "$d/.result"
+  got=$(( $(wc -l < "$d/.result") - before ))
+  if cmp -s <(tr -d '\r' < "$1") "$d/.result" || grep -qE '^(<<<<<<<|=======|>>>>>>>)' "$d/.result" \
+     || (( got - exp > 2 || exp - got > 2 )); then rm -rf "$d"; return 1; fi
+  cp "$d/.result" "$1"; rm -rf "$d"; return 0
 }
 
 # ---------- Backlog: a T0 row (04 §10) ----------
@@ -118,10 +160,20 @@ for (let i = 0; i < lines.length - 1; i++) {
   let end = i + 2; while (end < lines.length && lines[end].trim().startsWith('|')) end++;
   const id = `CH-${String(max + 1).padStart(3, '0')}`;
   const es = lang === 'es';
+  // The row follows the project's own rows: the spelling of "accepted" they use, the release of the last chore.
+  const rows = lines.slice(i + 2, end).map(cells);
+  const col = (...names) => h.findIndex((x) => names.includes(x));
+  const st = col('estado', 'status', 'state'), rel = col('release'), ty = col('tipo', 'type');
+  const count = {}; for (const r of rows) { const v = r[st] || ''; if (/^(accepted|aceptad[ao])$/i.test(v)) count[v] = (count[v] || 0) + 1; }
+  const accepted = Object.keys(count).sort((a, b) => count[b] - count[a])[0] || (es ? 'Aceptada' : 'Accepted');
+  const lastChore = [...rows].reverse().find((r) => /^chore$/i.test(r[ty] || '') || /^CH-/.test(r[0] || ''));
+  const release = rel >= 0 && lastChore ? lastChore[rel] : '—';
   const val = (k) => ({
-    id, titulo: `Actualizar AES a ${ver}`, title: `Update AES to ${ver}`,
-    tipo: 'Chore', type: 'Chore', carril: 'T0', track: 'T0', estado: es ? 'Aceptada' : 'Accepted', status: 'Accepted', state: 'Accepted',
-    prioridad: 'P3', priority: 'P3',
+    id, tipo: 'Chore', type: 'Chore', carril: 'T0', track: 'T0',
+    titulo: `Para seguir al día con el método, necesitamos actualizar AES a ${ver} con \`aes-update.sh\``,
+    title: `To keep up with the method, we need to update AES to ${ver} with \`aes-update.sh\``,
+    puntos: '1', points: '1', prioridad: 'P2', priority: 'P2', release,
+    estado: accepted, status: accepted, state: accepted,
   })[k] ?? '—';
   lines.splice(end, 0, '| ' + h.map(val).join(' | ') + ' |');
   fs.writeFileSync(file, lines.join('\n')); console.log(id); process.exit(0);
@@ -146,6 +198,8 @@ update_one() {
     fi
   fi
   ok "git, node, bash ${BASH_VERSINFO[0]}$( (( no_pr || check )) || echo ', gh with a session')"
+  if (( agent )) && command -v claude >/dev/null; then info "Claude Code found: it applies AES's change to a seed you translated or rewrote (--no-agent: never)"
+  elif (( agent )); then info "without Claude Code on the PATH: a seed you translated or rewrote is left to you, with AES's change as a diff"; fi
 
   step "The project"
   [[ -d "$proj" ]] || { die "the folder does not exist"; return 1; }
@@ -217,26 +271,51 @@ update_one() {
   else info "skipped: without v$cur, what AES removed cannot be known"; fi
 
   step "Adapted seeds (three-way merge)"
-  local merged=0 manual=() p rel basef
-  mkdir -p "$proj/.aes/update/$target_v"
+  local merged=0 manual=() by_agent=() p rel basef upd="$proj/.aes/update/$target_v"
+  diffs=()
+  rm -rf "$upd"; mkdir -p "$upd"
   for p in "${pending[@]}"; do
     rel=${p%.aes-new}; basef=""
     [[ -n "$old_dir" ]] && basef=$(list_owned "$old_dir" | awk -v r="$rel" '$1 == "seed" && $2 == r { print $3 }')
     if [[ -n "$basef" && -f "$basef" ]]; then
       local tmp tb tt; tmp=$(mktemp); tb=$(mktemp); tt=$(mktemp)
       tr -d '\r' < "$wt/$rel" > "$tmp"; tr -d '\r' < "$basef" > "$tb"; tr -d '\r' < "$wt/$p" > "$tt"
+      bump_version "$tmp" "$tb" "$tt"; cp "$tmp" "$tmp.ours"
       if git merge-file -q "$tmp" "$tb" "$tt" 2>/dev/null || { [[ "$rel" == *.env ]] && env_merge "$wt/$rel" "$tt" "$tmp"; }; then
-        cp "$tmp" "$wt/$rel"; rm -f "$wt/$p" "$tmp" "$tb" "$tt"; merged=$((merged + 1)); continue
+        cp "$tmp" "$wt/$rel"; rm -f "$wt/$p" "$tmp" "$tmp.ours" "$tb" "$tt"; merged=$((merged + 1)); continue
       fi
+      # Not mergeable by lines (translated or rewritten): AES's own change, to apply in the project's words.
+      mv "$tmp.ours" "$tmp"
+      mkdir -p "$(dirname "$upd/$rel")"
+      diff -u --label "a/$rel (AES $cur)" --label "b/$rel (AES $target_v)" "$tb" "$tt" > "$upd/$rel.aes-diff"
+      diffs+=("$rel")
+      if (( agent && ! check )) && agent_apply "$tmp" "$upd/$rel.aes-diff" "$rel" "$lang"; then
+        cp "$tmp" "$wt/$rel"; rm -f "$wt/$p" "$tmp" "$tb" "$tt"; by_agent+=("$rel"); continue
+      fi
+      cp "$tmp" "$wt/$rel"  # at least the version line
       rm -f "$tmp" "$tb" "$tt"
     fi
-    mkdir -p "$(dirname "$proj/.aes/update/$target_v/$p")"; mv "$wt/$p" "$proj/.aes/update/$target_v/$p"
+    mkdir -p "$(dirname "$upd/$p")"; mv "$wt/$p" "$upd/$p"
     manual+=("$rel")
   done
   ok "$merged merged automatically (your changes and AES's together)"
+  for rel in "${by_agent[@]}"; do
+    warn "$rel: you translated or rewrote it, so Claude Code applied AES's change in its language: review it in the PR"
+    fix "the change it applied: .aes/update/$target_v/$rel.aes-diff (also in the PR's description)"
+  done
   for rel in "${manual[@]}"; do
-    warn "$rel: your changes and AES's touch the same lines; merge them by hand in the PR's branch"
-    fix "git diff --no-index $rel .aes/update/$target_v/$rel.aes-new"
+    if [[ -f "$upd/$rel.aes-diff" ]]; then
+      if (( check && agent )) && command -v claude >/dev/null; then
+        info "$rel: you translated or rewrote it; Claude Code will apply AES's change in its language (not run in --check)"
+        info "  the change: .aes/update/$target_v/$rel.aes-diff"; todo+=("$rel: review the change Claude Code applies")
+      else
+        warn "$rel: you translated or rewrote it, so AES's change must be applied in its words, in the PR's branch"
+        fix "cat .aes/update/$target_v/$rel.aes-diff   (only what AES changed; also in the PR's description)"
+      fi
+    else
+      warn "$rel: your changes and AES's touch the same lines; merge them by hand in the PR's branch"
+      fix "git diff --no-index $rel .aes/update/$target_v/$rel.aes-new"
+    fi
   done
 
   step "Version migrations"
@@ -253,7 +332,7 @@ update_one() {
         fail) die "$mv: $msg" "$cmd"; (( force )) || return 1 ;;
         *) [[ -n "$kind" ]] && info "$mv: $kind${msg:+ $msg}" ;;
       esac
-    done < <(bash "$m" "$wt" "$cur" "$target_v" 2>&1)
+    done < <(AES_LANG="$lang" bash "$m" "$wt" "$cur" "$target_v" 2>&1)
   done
   (( any )) || ok "none between $cur and $target_v"
 
@@ -271,11 +350,11 @@ update_one() {
 
   step "Commits"
   # Mode-only changes (the executable bit on Windows checkouts) are not part of the update.
-  git -c core.fileMode=false -C "$wt" add -A
+  git -c core.fileMode=false -c core.safecrlf=false -C "$wt" add -A
   git -C "$wt" reset -q -- .github/workflows 2>/dev/null
   if git -C "$wt" diff --cached --quiet; then info "no changes outside the workflows"
   else git -C "$wt" commit -q -m "chore${id:+($id)}: AES $target_v" && ok "chore${id:+($id)}: AES $target_v ($(git -C "$wt" show --stat --format= HEAD | tail -n1 | sed 's/^ *//'))"; fi
-  git -c core.fileMode=false -C "$wt" add -A .github/workflows 2>/dev/null
+  git -c core.fileMode=false -c core.safecrlf=false -C "$wt" add -A .github/workflows 2>/dev/null
   if ! git -C "$wt" diff --cached --quiet; then
     git -C "$wt" commit -q -m "chore${id:+($id)}: AES $target_v — workflows" && ok "the workflows, in their own commit (your identity: the agents' app has no Workflows permission)"
   fi
@@ -304,15 +383,34 @@ update_one() {
   git -C "$wt" push -q -u origin "$branch" 2>/dev/null || { die "git push failed" "git -C $wt push -u origin $branch"; return 1; }
   local body; body=$(mktemp)
   {
-    echo "AES $cur → $target_v, prepared by \`aes-update.sh\`. **T0** (AES 04 §10): CI is the check and your merge is the acceptance."
+    if [[ $lang == es ]]; then
+      echo "AES $cur → $target_v, preparado por \`aes-update.sh\`. **T0** (AES 04 §10): la CI es la verificación y tu merge es la aceptación."
+      echo; echo "### Qué cambia"
+    else
+      echo "AES $cur → $target_v, prepared by \`aes-update.sh\`. **T0** (AES 04 §10): CI is the check and your merge is the acceptance."
+      echo; echo "### What changes"
+    fi
+    grep -E '^## \[' <<< "$notes" | sed 's/^## /- /'
+    if (( ${#todo[@]} )); then
+      echo; if [[ $lang == es ]]; then echo "### Requiere a una persona antes del merge"; else echo "### Needs a person before merging"; fi
+      printf -- '- [ ] %s\n' "${todo[@]}"
+    fi
+    for rel in "${diffs[@]}"; do
+      echo; echo "<details><summary>$([[ $lang == es ]] && echo "Lo que AES cambió en" || echo "What AES changed in") <code>$rel</code></summary>"; echo
+      echo '```diff'; cat "$upd/$rel.aes-diff"; echo '```'; echo; echo "</details>"
+    done
+    if [[ -n "$upgrading" ]]; then
+      echo; if [[ $lang == es ]]; then echo "### Notas de actualización de estas versiones (en inglés, del CHANGELOG)"; else echo "### Upgrading notes of these versions"; fi
+      echo "$upgrading"
+    fi
     echo
-    echo "### What changes"; grep -E '^## \[' <<< "$notes" | sed 's/^## /- /'
-    if (( ${#todo[@]} )); then echo; echo "### Needs a person before merging"; printf -- '- [ ] %s\n' "${todo[@]}"; fi
-    if [[ -n "$upgrading" ]]; then echo; echo "### Upgrading notes of these versions"; echo "$upgrading"; fi
-    echo; echo "Merge with a **merge commit** (07 §4): it keeps the update and the workflows' commit apart."
+    if [[ $lang == es ]]; then echo "Merge con **merge commit** (07 §4): mantiene separados la actualización y el commit de los workflows."
+    else echo "Merge with a **merge commit** (07 §4): it keeps the update and the workflows' commit apart."; fi
   } > "$body"
   local url=""
-  if [[ -f "$wt/.claude/scripts/agent-gh.sh" ]] && url=$(cd "$wt" && bash .claude/scripts/agent-gh.sh pr create --base "${base#origin/}" --head "$branch" --title "chore${id:+($id)}: AES $target_v" --body-file "$body" 2>/dev/null); then
+  # From the main checkout: the app's credentials are in its .claude/settings.local.json, which is not in git
+  # (so not in the worktree).
+  if [[ -f "$proj/.claude/scripts/agent-gh.sh" ]] && url=$(cd "$proj" && bash .claude/scripts/agent-gh.sh pr create --base "${base#origin/}" --head "$branch" --title "chore${id:+($id)}: AES $target_v" --body-file "$body" 2>/dev/null); then
     ok "PR opened with the agents' identity: $url"
   elif url=$(cd "$wt" && gh pr create --base "${base#origin/}" --head "$branch" --title "chore${id:+($id)}: AES $target_v" --body-file "$body" 2>/dev/null); then
     warn "PR opened with YOUR identity (the agents' app is not configured): GitHub will not let you approve it; another approver or the administrator's bypass is needed"

@@ -5,7 +5,7 @@
 # updater does not touch your checkout: it prepares a T0 PR in a worktree, merges the seeds you adapted
 # with AES's changes, runs the version migrations and the checks, and tells you, point by point, what
 # needs a person and how to do it. Same options as AES's scripts/aes-update.sh:
-#   --to <version>  --check  --no-pr  --force  --aes <copy of AES>  --repo <url>
+#   --to <version>  --check  --no-pr  --force  --no-agent  --aes <copy of AES>  --repo <url>
 # Usage: bash .claude/scripts/aes-update.sh [--check]
 set -uo pipefail
 repo_url=${AES_REPO_URL:-https://github.com/KeylorBrenes/AES---Agent-Method.git}
