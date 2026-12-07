@@ -78,6 +78,7 @@ GitHub offers a merge queue only to repositories owned by an organization; for p
 ## Known limits
 
 - **Earned T0 merge without approval (`AES_AUTOMERGE_T0`, 2.6)** still needs a ruleset that allows it, for example the app in the bypass list. Without that, a T0 also merges after approval. It is left as it is.
+- **The app's key in CI.** `aes-flow-setup.sh` uploads the key of `.claude/settings.local.json`, the same one the human's computer uses, and the app is one per account. A leak from any repository would therefore affect every repository the app is installed on. The risk is bounded: the app has no Workflows permission, so no branch can change a workflow to read the secret; forks get no secrets; and the rulesets still require the human's approval and green CI. Pending: a `--key <file>` option to upload a key generated only for CI (an app can have several, each revoked on its own), the advice to install the app only on the repositories that use it, and a reminder to rotate that key.
 - **`aes-flow-setup.sh` runs once per repository.** The 2.7.0 migration asks for it.
 
 ## Validation

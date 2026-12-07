@@ -206,6 +206,8 @@ You approve; the rest is mechanical (AES 07 §10):
 
 Once per repository (`setup-repo.sh` does it for new ones; the 2.7.0 update asks you): `bash .claude/scripts/aes-flow-setup.sh`.
 
+**The app's key as a secret.** No branch can read it, because the app has no Workflows permission, and forks get no secrets. But it is the same key your computer uses, for an app installed on all your AES repositories. Until `--key` exists (see RFC-011, "Known limits"), you can upload by hand a key generated only for CI (the app's settings → Private keys → Generate): `gh secret set AES_APP_PRIVATE_KEY < <that .pem>`. Install the app only on the repositories that use it.
+
 ## Updating AES (2.6)
 
 From the project's folder, on `dev` and with gh signed in:
