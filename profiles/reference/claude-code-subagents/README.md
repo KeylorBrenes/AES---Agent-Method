@@ -1,6 +1,6 @@
 # Reference implementation — Claude Code with subagents
 
-An implementation of AES 2.6.0 with **Claude Code** as the orchestrator's harness: the main session is the orchestrator (on the most capable model available, because it also decides each task's design) and the `qa`, `programmer`, `mechanic` and `verifier` roles are subagents with their own context, model and permissions, or, according to the binding, they run in **OpenCode** with another provider (section "Roles in OpenCode"). GitHub hosts the repository, the CI and the branch protection.
+An implementation of AES 2.6.1 with **Claude Code** as the orchestrator's harness: the main session is the orchestrator (on the most capable model available, because it also decides each task's design) and the `qa`, `programmer`, `mechanic` and `verifier` roles are subagents with their own context, model and permissions, or, according to the binding, they run in **OpenCode** with another provider (section "Roles in OpenCode"). GitHub hosts the repository, the CI and the branch protection.
 
 It comes out of the [aes-sandbox-gastos](https://github.com/KeylorBrenes/aes-sandbox-gastos) experiment, an expense-tracking app in .NET 10 + React where AES was applied with real agents on four items (EN-001, US-001, CH-001, US-002), and was hardened in [aes-todo](https://github.com/KeylorBrenes/aes-todo) (Rust + React). What says "tested" was used there; what says "simulation" was tested with test repositories and data when publishing a version, but not yet in a real cycle.
 
@@ -33,7 +33,7 @@ It is a starting point, not a prescriptive profile. The stack-specific parts (.N
 | `.claude/scripts/aes-lock.sh` | — | A lock shared by every worktree (2.2): commands that start servers take turns for the ports; `with-servers.sh` uses it by itself | Tested on Linux |
 | `.claude/scripts/aes-bind.sh` | — | A role's effective binding for a task: the "Model level" of its specification (`standard`, `high`, or a concrete binding) resolved with `AES_BIND_<ROLE>_<LEVEL>` from `aes.env` | Simulation |
 | `.claude/scripts/aes-doctor.sh` | — | Environment check before delegating: tools, the app's permissions, OpenCode (version, options, that the model answers) and the stack (`AES_DOCTOR_CHECKS`, with minimal builds) | Tested |
-| `.claude/scripts/aes-update.sh` | — | **The updater** (2.6): downloads AES at the latest version (or `--to`) and updates the project step by step in a worktree, with a T0 PR: AES files, files AES removed, three-way merge of the seeds you adapted, version migrations, checks, labels. A failed step says why and, when it can, the command that fixes it | Tested from 2.5.0 to 2.6.0 on a copy of aes-todo (`--no-pr`) |
+| `.claude/scripts/aes-update.sh` | — | **The updater** (2.6): downloads AES at the latest version (or `--to`) and updates the project step by step in a worktree, with a T0 PR: AES files, files AES removed, three-way merge of the seeds you adapted, version migrations, checks, labels. A failed step says why and, when it can, the command that fixes it | Tested from 2.5.0 to 2.6.1 on a copy of aes-todo, in Spanish (`--no-pr`; the agent step with a stand-in for Claude Code). First real run: aes-todo, CH-007 |
 | `.claude/scripts/aes-trust.mjs` | — | Earned autonomy (2.6, 00 §8): the track record of merged T0 PRs (reverts, escaped defects, streak) and whether it reaches `AES_AUTOMERGE_T0_MIN`; the decision to turn on automatic merge is yours | Tested with aes-todo's history |
 | `.claude/scripts/aes-note.sh` | — | Notes, metrics and observed failures; `failure` requires the control's layer (`[lint]`, `[type]`, `[arch]`, `[script]`, `[test]`, `[hook]` or `[prose: reason]`, 09 §2) and `stats` counts how many controls are deterministic (2.6) | Tested |
 | `.claude/skills/aes-cycle/` | — | The orchestrator's procedure: a short core with the templates, and `references/` for OpenCode, T1/T0 and release/hotfix, read only when needed | Tested (T1 and batch paths: simulation) |
@@ -192,12 +192,14 @@ From the project's folder, on `dev` and with gh signed in:
 
 ```bash
 bash .claude/scripts/aes-update.sh --check   # what it would do, without changing anything
-bash .claude/scripts/aes-update.sh           # latest version; --to 2.6.0 for a specific one
+bash .claude/scripts/aes-update.sh           # latest version; --to 2.6.1 for a specific one
 ```
 
 It goes step by step like `aes-doctor.sh`: requirements, the project's version, the target version and its CHANGELOG notes, a `chore/CH-NNN-aes-<version>` branch in a worktree with its T0 row in the backlog, the AES files, the files AES removed (only if you did not change them), the seeds you adapted (a three-way merge with the seed of your current version; what it cannot merge is left in `.aes/update/<version>/` with the command to finish it), the version migrations, the checks, the commits (the workflows in their own commit with your identity, because the app cannot push them), the labels and the PR. If a step fails, it says why and, when it can predict it, the command that fixes it; it can be run again. Your checkout is not touched: you review and merge the PR like any T0.
 
-In a project before 2.6 the script is not there yet: run it once from a copy of AES (`bash scripts/aes-update.sh <project>` from AES 2.6.0 or later).
+**Projects in another language.** What the update writes into the project goes in its language (`AES_LANG`): the backlog row (following your rows: how you spell "accepted", the release of your last chore), the documents a migration creates, the PR. A seed you translated, such as `CLAUDE.md`, cannot be merged by lines: with Claude Code on the PATH, it applies AES's change in the file's own language, in a temporary folder with only that file and the diff, and the result is checked (no conflict markers, the line count moves as the diff says). Without Claude Code, or with `--no-agent`, it is left to you with only what AES changed (`.aes/update/<version>/<file>.aes-diff`, also in the PR). The version line ("AES 2.5.0") is updated in any language without either.
+
+In a project before 2.6 the script is not there yet: run it once from a copy of AES (`bash scripts/aes-update.sh <project>` from AES 2.6.1 or later).
 
 ## Branch convention
 
