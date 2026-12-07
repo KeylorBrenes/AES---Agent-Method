@@ -7,6 +7,7 @@
 //   waits for #N      its "Depends on" PRs are not merged yet (it merges after them by itself)
 //   your approval     green (or running) and not approved yet: what only you can do
 //   CI red            the check failed: its orchestrator looks at it
+//   verifier          a task without the verifier's PASS yet (aes/verifier): it merges after it
 //   merging           approved, automatic merge on: GitHub merges it when green and up to date
 // The orchestrator runs it at the start of each session (aes-cycle 0.3) and tells you; aes-queue.yml posts
 // it once a day in the issue "AES · queue" when something has waited for you for a day.
@@ -43,13 +44,14 @@ try {
     const reviews = api(`repos/${slug}/pulls/${p.number}/reviews?per_page=100`);
     const last = {}; for (const r of reviews) if (r.state !== 'COMMENTED') last[r.user.login] = r.state;
     const runs = api(`repos/${slug}/commits/${p.head.sha}/check-runs?check_name=aes&per_page=5`).check_runs || [];
+    const verifier = ((api(`repos/${slug}/commits/${p.head.sha}/status`).statuses || []).find((x) => x.context === 'aes/verifier') || {}).state || '';
     return {
       number: p.number, title: p.title, headRefName: p.head.ref, baseRefName: p.base.ref, isDraft: p.draft,
       createdAt: p.created_at, updatedAt: p.updated_at, body: p.body || '', url: p.html_url,
       labels: p.labels.map((l) => ({ name: l.name })), autoMergeRequest: p.auto_merge,
       mergeStateStatus: (one.mergeable_state || '').toUpperCase(),
       reviewDecision: Object.values(last).includes('APPROVED') && !Object.values(last).includes('CHANGES_REQUESTED') ? 'APPROVED' : '',
-      statusCheckRollup: runs.slice(0, 1).map((r) => ({ name: 'aes', conclusion: r.conclusion || r.status })),
+      statusCheckRollup: runs.slice(0, 1).map((r) => ({ name: 'aes', conclusion: r.conclusion || r.status })), verifier,
     };
   });
 } catch {
@@ -58,8 +60,8 @@ try {
 }
 const open = new Set(prs.map((p) => p.number));
 const T = es
-  ? { conflict: 'Choca con su rama destino', deps: 'espera a', depsTitle: 'Esperan otro PR', approve: 'Espera tu aprobación', red: 'CI en rojo', merging: 'Aprobado, se combina solo', draft: 'Borrador', none: 'No hay PR abiertos.', h: 'h' }
-  : { conflict: 'Conflicts with its target', deps: 'waits for', depsTitle: 'Waiting for another PR', approve: 'Waits for your approval', red: 'CI red', merging: 'Approved, merging by itself', draft: 'Draft', none: 'No open PRs.', h: 'h' };
+  ? { conflict: 'Choca con su rama destino', deps: 'espera a', depsTitle: 'Esperan otro PR', approve: 'Espera tu aprobación', red: 'CI en rojo', verifier: 'Espera el PASS del verificador', merging: 'Aprobado, se combina solo', draft: 'Borrador', none: 'No hay PR abiertos.', h: 'h' }
+  : { conflict: 'Conflicts with its target', deps: 'waits for', depsTitle: 'Waiting for another PR', approve: 'Waits for your approval', red: 'CI red', verifier: "Waits for the verifier's PASS", merging: 'Approved, merging by itself', draft: 'Draft', none: 'No open PRs.', h: 'h' };
 
 const ci = (p) => {
   const runs = (p.statusCheckRollup || []).filter((c) => (c.name || c.context) === 'aes');
@@ -83,11 +85,12 @@ const rows = prs.map((p) => {
   else if (labels.includes('aes:conflict') || p.mergeStateStatus === 'DIRTY') s = 'conflict';
   else if (waiting.length) s = 'deps';
   else if (ci(p) === 'red') s = 'red';
+  else if (/^task\//.test(p.headRefName) && p.verifier !== 'success') s = p.reviewDecision === 'APPROVED' ? 'verifier' : (p.verifier === 'failure' ? 'red' : 'verifier');
   else if (p.reviewDecision === 'APPROVED' || p.autoMergeRequest) s = 'merging';
   else s = 'approve';
   return { ...p, s, waiting };
 });
-const order = ['conflict', 'approve', 'red', 'deps', 'merging', 'draft'];
+const order = ['conflict', 'approve', 'red', 'verifier', 'deps', 'merging', 'draft'];
 // Among those waiting for you: the ones others depend on first, then the oldest.
 const needed = new Set(rows.flatMap((r) => r.waiting));
 rows.sort((a, b) => order.indexOf(a.s) - order.indexOf(b.s) || needed.has(b.number) - needed.has(a.number) || Date.parse(a.createdAt) - Date.parse(b.createdAt));

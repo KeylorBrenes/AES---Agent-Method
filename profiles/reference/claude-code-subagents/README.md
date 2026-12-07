@@ -32,6 +32,7 @@ It is a starting point, not a prescriptive profile. The stack-specific parts (.N
 | `.github/workflows/aes-flow.yml` | L3 | **The flow of PRs** (2.7, 07 §10): your review approval turns on automatic merge; whenever `dev` or `main` moves, open PRs into it are brought up to date and conflicts are marked (`aes:conflict`, with the files). With a merge queue (an organization's repository), it detects it on each run and lets the queue do the updating: never both. Needs the app in CI (`AES_APP_ID`, `AES_APP_PRIVATE_KEY`) | Logic tested locally; first real run in aes-todo |
 | `.github/workflows/aes-queue.yml` | L3 | Every weekday, the issue "AES · queue" with the open PRs and what each waits for; a comment (a notification) when one has waited a day for your approval | — |
 | `.claude/scripts/aes-queue.mjs` | — | Your queue: conflicts, approvals, red CI, dependencies, merging, in the order to act on them. The orchestrator shows it at the start of each session | Tested with aes-todo's PRs |
+| `.claude/scripts/aes-verified.sh` | — | Records the verifier's PASS (or FAIL) on the task's commit, as the status `aes/verifier`: a task merges only with it, even if you approved it first (07 §10) | — |
 | `.claude/scripts/aes-flow-setup.sh` | — | Sets up the flow on GitHub (run by you, an admin): automatic merge and "Update branch" allowed, approvals that hold while the PR's own changes are the same, the merge queue if the repository is an organization's, the app's key as a secret (it asks) | `--dry-run` on aes-todo |
 | `ci/aes-own-diff.sh` | L3 | Whether a PR's own changes stayed the same between two commits (patch id against the merge base): bringing `dev` in keeps the approvals, a new change drops them | Tested |
 | `.claude/scripts/aes-items.mjs` | — | The backlog items that can be taken now (free, in progress, blocked) and the reservation of each session's item (`claim`, `release`). Always on since 2.6.5: open a second orchestrator whenever an independent item is free | Tested with aes-todo's backlog |
@@ -197,6 +198,7 @@ You approve; the rest is mechanical (AES 07 §10):
 
 - **Your approval is the acceptance.** A review "Approve" turns on automatic merge: GitHub merges the PR when `aes` is green and the branch is up to date. In personal mode (you open the PRs, so you cannot approve them), merging is still the acceptance.
 - **Open PRs stay up to date by themselves** when `dev` moves (`aes-flow.yml`), and your approval holds, since the PR's own changes are the same (`ci/aes-own-diff.sh`). A new change of the PR's own drops it.
+- **A task waits for the verifier's PASS** (`aes/verifier`, which the orchestrator records with `aes-verified.sh`): approved before it, it merges by itself when the PASS comes.
 - **Conflicts are marked** with `aes:conflict` and a comment with the files; the item's orchestrator resolves them.
 - **`Depends on: #N`** in a PR's description keeps it from merging before #N.
 - **Your queue:** `node .claude/scripts/aes-queue.mjs`, at the start of each orchestrator session, and the issue "AES · queue" every weekday.

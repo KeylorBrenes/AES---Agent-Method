@@ -35,28 +35,35 @@ GitHub offers a merge queue only to repositories owned by an organization; for p
 1. **The approval is the acceptance.** A review "Approve" turns on automatic merge.
    - GitHub merges the PR when its required check is green and its branch is up to date.
    - In personal mode (no app; the human opens the PRs and cannot approve them), merging remains the acceptance.
-2. **An approval holds for the changes it saw.** `ci/aes-own-diff.sh` compares the PR's own diff against its merge base, by patch id, before and after the new commits.
+2. **A task merges only with the verifier's PASS** (06 §8). Until 2.6, the order (CI green → verifier → report → the human merges) was kept by the human. Now that an approval merges by itself, an approval given early (while the verifier is still running, say) would merge a task nobody verified. So:
+   - the orchestrator records the PASS on the commit the verifier checked, as the commit status `aes/verifier` (`aes-verified.sh`, with the agents' identity);
+   - `aes-flow.yml` turns on automatic merge for a `task/` PR only when that status is `success` on its head, or on an earlier commit with the same own changes;
+   - approved before the PASS, the task waits, and the `status` event of the PASS turns automatic merge on;
+   - a FAIL is recorded too, and blocks it.
+
+   Specification, QA, close and maintenance PRs have no verifier: their approval is enough.
+3. **An approval holds for the changes it saw.** `ci/aes-own-diff.sh` compares the PR's own diff against its merge base, by patch id, before and after the new commits.
    - The same patch means only the target moved: the approval and the `aes:*` labels hold.
    - A different patch means the PR changed: they are dropped.
 
    GitHub's "dismiss stale approvals" is turned off. Since 2023 it also drops an approval when the merge base changes, which would ask the human to approve again after every update of the branch.
-3. **Open PRs stay up to date.** On every push to `dev` or `main`, `aes-flow.yml`:
+4. **Open PRs stay up to date.** On every push to `dev` or `main`, `aes-flow.yml`:
    - updates each open PR into that branch with GitHub's "Update branch";
    - finds conflicts with `git merge-tree` and marks the PR `aes:conflict`, with a comment that lists the files;
    - removes the label once the conflict is gone.
-4. **The merge queue, detected and never doubled.** On every run, `aes-flow.yml` reads the branch's rules (`rules/branches/<branch>`).
+5. **The merge queue, detected and never doubled.** On every run, `aes-flow.yml` reads the branch's rules (`rules/branches/<branch>`).
    - **With a queue**, it does not update branches; approving joins the queue. `aes.yml` runs on `merge_group`, treated like a push to its target.
    - **Without one**, it updates the branches itself.
 
    `aes-flow-setup.sh` creates the queue only for an organization's repository, and says so when GitHub's plan refuses it. Moving a project to an organization is: transfer the repository, run `aes-flow-setup.sh` again. Since the workflows decide at run time, there is no setting to forget.
-5. **Declared dependencies.** A PR with `Depends on: #N` (or `Depende de: #N`) in its description fails `aes` while #N is open.
+6. **Declared dependencies.** A PR with `Depends on: #N` (or `Depende de: #N`) in its description fails `aes` while #N is open.
    - The orchestrator writes the line for a task on its specification, or a close on its last task.
    - When #N merges, the dependent PR is updated, its CI runs again, and it merges if it was approved.
-6. **The queue is visible.**
+7. **The queue is visible.**
    - `aes-queue.mjs` lists the open PRs: conflicts, approvals, red CI, dependencies, then those already merging. It uses only the REST API.
    - The orchestrator shows it at the start of each session, since another item's PRs may be among them.
    - `aes-queue.yml` keeps the issue "AES · queue" up to date every weekday, and comments on it when a PR has waited a day, so that GitHub notifies the human.
-7. **The app merges and updates.** What the workflows' `GITHUB_TOKEN` pushes or merges starts no other workflow, so `dev`'s CI would not run after a merge.
+8. **The app merges and updates.** What the workflows' `GITHUB_TOKEN` pushes or merges starts no other workflow, so `dev`'s CI would not run after a merge.
    - `aes-flow.yml` uses a token of the agents' app (`actions/create-github-app-token`), from the variable `AES_APP_ID` and the secret `AES_APP_PRIVATE_KEY`.
    - `aes-flow-setup.sh` asks before uploading the key.
    - The app still has no Workflows permission. When `dev` changed a workflow, the app cannot update a branch, and the PR gets a comment asking the human to use GitHub's "Update branch" button.
