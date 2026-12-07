@@ -2,6 +2,22 @@
 
 Entries from 2.0.0 on are in English; earlier ones are kept in Spanish, as published.
 
+## [2.6.3] — 2026-12-07
+
+From aes-todo's CH-009, the first item under 2.6.2.
+
+### Fixed
+- **A new advisory no longer turns `dev` red, and the audit no longer hides a regression.** On a push to `dev` the dependency audit warns: it blocks only the PR that changes dependency files, the release and `main`. It runs **last**, after the acceptance tests. In aes-todo, a `serde_json` advisory turned `dev` red on five merges in a row and stopped its CI before the regression. The error says which of the three cases it is; before, it said "this PR changes dependencies (or it is a release)" on a push that was neither (07 §5).
+- **Repeated test helpers are also found by content.** QA got past the name check by renaming a copy. A new top-level block whose text, with its name blanked and the spacing ignored, matches another test file's block of the same suite is a copy too (blocks of 3 lines or more).
+- **`bash-guard.sh` sees inline scripts.** `node -e`, `python -c`, `perl -e`, `ruby -e`, `deno eval` and `pwsh -Command` naming a path the role cannot touch are blocked: files are written with Edit/Write, which the hooks check.
+- **"Temporary" is a shortcut only when it qualifies a fix.** "temporary fix", "solución temporal" and "temporalmente" count; "base temporal", "temporary directory" and "contraseña provisional" do not.
+- **`aes-wt.sh run` closes the worktree only if it opened it.** One the orchestrator had open stays open.
+- **The evidence comment is skipped for an item without acceptance tests of its own** (a chore checked by `.verify`). CH-009 got an empty one.
+- **`aes-note.sh` and `aes-metrics.mjs` read `.aes/` from the main checkout**, also from the close's worktree. The metrics row of CH-009 and CH-001 had to be copied by hand, and `aes-cycle` no longer needs `AES_NOTES_DIR`.
+
+### Upgrading
+`bash .claude/scripts/aes-update.sh`.
+
 ## [2.6.2] — 2026-12-07
 
 From the review of aes-todo's US-003, the first story under 2.6: shorter `qa/` PRs, a faster RED, and everything the human reads in the project's language.
