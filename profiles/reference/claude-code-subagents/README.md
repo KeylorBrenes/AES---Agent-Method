@@ -1,6 +1,6 @@
 # Reference implementation — Claude Code with subagents
 
-An implementation of AES 2.6.4 with **Claude Code** as the orchestrator's harness: the main session is the orchestrator (on the most capable model available, because it also decides each task's design) and the `qa`, `programmer`, `mechanic` and `verifier` roles are subagents with their own context, model and permissions, or, according to the binding, they run in **OpenCode** with another provider (section "Roles in OpenCode"). GitHub hosts the repository, the CI and the branch protection.
+An implementation of AES 2.6.5 with **Claude Code** as the orchestrator's harness: the main session is the orchestrator (on the most capable model available, because it also decides each task's design) and the `qa`, `programmer`, `mechanic` and `verifier` roles are subagents with their own context, model and permissions, or, according to the binding, they run in **OpenCode** with another provider (section "Roles in OpenCode"). GitHub hosts the repository, the CI and the branch protection.
 
 It comes out of the [aes-sandbox-gastos](https://github.com/KeylorBrenes/aes-sandbox-gastos) experiment, an expense-tracking app in .NET 10 + React where AES was applied with real agents on four items (EN-001, US-001, CH-001, US-002), and was hardened in [aes-todo](https://github.com/KeylorBrenes/aes-todo) (Rust + React). What says "tested" was used there; what says "simulation" was tested with test repositories and data when publishing a version, but not yet in a real cycle.
 
@@ -29,7 +29,7 @@ It is a starting point, not a prescriptive profile. The stack-specific parts (.N
 | `.claude/scripts/aes-ocr.sh`, `.opencodereview/rule.json` | — | Open Code Review at a fixed version in delegation mode (2.2): `rules` gives the programmer the checklist of its surface before coding; `plan` gives the verifier the file-by-file review plan of the diff, with coverage. The project's rules (level 1 and conventions) are a seed the orchestrator completes at inception | Delegation mode: tested with OCR 1.14.4 on aes-todo |
 | `.claude/scripts/aes-graph.mjs` | — | The task graph (2.2): which tasks start now, which wait for a merge, whether the surfaces of the ones that would run together overlap | Simulation |
 | `.claude/scripts/aes-semgrep.sh` | — | Semgrep at a fixed version (`AES_SEMGREP_VERSION`) for every role and for CI (2.3): installed once in `.aes/tools/` by `aes-doctor.sh`; `scan` is the task's scan, as in CI | Installed and run on Linux |
-| `.claude/scripts/aes-items.mjs` | — | Experimental (2.3, `AES_PARALLEL_ITEMS=1`): the backlog items that can be taken now, and their reservation, for several orchestrators | Tested with aes-todo's backlog |
+| `.claude/scripts/aes-items.mjs` | — | The backlog items that can be taken now (free, in progress, blocked) and the reservation of each session's item (`claim`, `release`). Always on since 2.6.5: open a second orchestrator whenever an independent item is free | Tested with aes-todo's backlog |
 | `.claude/scripts/aes-lock.sh` | — | A lock shared by every worktree (2.2): commands that start servers take turns for the ports; `with-servers.sh` uses it by itself | Tested on Linux |
 | `.claude/scripts/aes-bind.sh` | — | A role's effective binding for a task: the "Model level" of its specification (`standard`, `high`, or a concrete binding) resolved with `AES_BIND_<ROLE>_<LEVEL>` from `aes.env` | Simulation |
 | `.claude/scripts/aes-doctor.sh` | — | Environment check before delegating: tools, the app's permissions, OpenCode (version, options, that the model answers) and the stack (`AES_DOCTOR_CHECKS`, with minimal builds) | Tested |
@@ -199,7 +199,7 @@ It goes step by step like `aes-doctor.sh`: requirements, the project's version, 
 
 **Projects in another language.** What the update writes into the project goes in its language (`AES_LANG`): the backlog row (following your rows: how you spell "accepted", the release of your last chore), the documents a migration creates, the PR. A seed you translated, such as `CLAUDE.md`, cannot be merged by lines: with Claude Code on the PATH, it applies AES's change in the file's own language, in a temporary folder with only that file and the diff, and the result is checked (no conflict markers, the line count moves as the diff says). Without Claude Code, or with `--no-agent`, it is left to you with only what AES changed (`.aes/update/<version>/<file>.aes-diff`, also in the PR). The version line ("AES 2.5.0") is updated in any language without either.
 
-In a project before 2.6 the script is not there yet: run it once from a copy of AES (`bash scripts/aes-update.sh <project>` from AES 2.6.4 or later).
+In a project before 2.6 the script is not there yet: run it once from a copy of AES (`bash scripts/aes-update.sh <project>` from AES 2.6.5 or later).
 
 ## Branch convention
 

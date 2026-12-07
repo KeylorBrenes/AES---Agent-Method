@@ -2,6 +2,27 @@
 
 Entries from 2.0.0 on are in English; earlier ones are kept in Spanish, as published.
 
+## [2.6.5] — 2026-12-07
+
+Several orchestrators, with nothing to turn on.
+
+### Changed
+- **Several orchestrators are always available** (04 §11). `AES_PARALLEL_ITEMS` is gone, so there is no T0 to turn them on or off. Every session reserves its item (`aes-items.mjs claim`, step 0.2 of `aes-cycle`): with one orchestrator that costs nothing, and the human opens another session whenever an independent item is free.
+  - They are sessions the human opens, not orchestrators launched by a master one. In Claude Code a subagent cannot launch subagents, and a master would carry every item's context.
+  - `claim` fails if another session has the item, and resumes an item in progress that nobody has reserved (after `/clear`, or the next day).
+  - Chore branches count as in progress.
+- **Each item keeps its own notes** (`.aes/items/<ID>/`). With several orchestrators, `consolidate <ID>` took every item's rows.
+  - `aes-note.sh` takes the item from `AES_ITEM`, the branch, an ID in the first field, or the only reserved item. Without any of those, it warns.
+  - `clear <ID>` clears only that item's notes.
+  - Notes already in `.aes/` go to the first item that closes.
+- The close step brings `dev` in, then releases the reservation and clears the item's notes after the merge.
+
+### Fixed
+- `aes-note.sh consolidate` stopped silently when `docs/agent-failure-log.md` had no `FL-` entry yet (a new project).
+
+### Upgrading
+`bash .claude/scripts/aes-update.sh`. The migration removes `AES_PARALLEL_ITEMS` from `.claude/aes.env`.
+
 ## [2.6.4] — 2026-12-07
 
 The tag `v2.6.3` was first created on 2.6.2's commit, before the release PR was merged. The updater downloaded that tag, installed 2.6.2 again and opened a 2.6.3 PR whose only change was its backlog row. Run again, it stopped on the branch the first run had left.
