@@ -253,11 +253,12 @@ pr_rule() { # $1 allowed methods (JSON) or empty
       dismiss_stale_reviews_on_push:false, require_last_push_approval:false,
       required_review_thread_resolution:false} + (if $m then {allowed_merge_methods:$m} else {} end))}]'
 }
-# Not "up to date before merging" (2.7.1): with several PRs, each merge would restart every other PR's
+# aes/verifier (2.7.2): a task merges only with the verifier's PASS, not even by hand; aes-flow.yml marks
+# every other PR "not a task". Not "up to date before merging" (2.7.1): with several PRs, each merge would restart every other PR's
 # CI one after another. aes-flow.yml updates only the PRs whose files overlap what reached the branch.
 ci_rules='[{"type":"deletion"},{"type":"non_fast_forward"},
   {"type":"required_status_checks","parameters":{"strict_required_status_checks_policy":false,
-   "required_status_checks":[{"context":"aes"}]}}]'
+   "required_status_checks":[{"context":"aes"},{"context":"aes/verifier"}]}}]'
 if ! ruleset ci-branches '["refs/heads/main","refs/heads/dev"]' '[]' "$ci_rules"; then
   warn "GitHub did not accept the rulesets: in private repos they need GitHub Pro or Team."
   warn "CI will run anyway, but nothing will prevent merging with CI red. Make the repo public or upgrade the plan, and run again."

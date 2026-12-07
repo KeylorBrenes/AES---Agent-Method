@@ -134,6 +134,9 @@ start() {  # start <nombre> <comando> <url>
 
 start api "$api_cmd" "$api_health"
 [[ $with_web == 1 ]] && start web "$web_cmd" "$web_url"
+# Where they answer, for the command (aes-servers.sh publishes it to aes-probe.sh, 2.7.2).
+export AES_RUN_API_HEALTH="$api_health"
+[[ $with_web == 1 ]] && export AES_RUN_WEB_URL="$web_url"
 
 "$@"
 status=$?

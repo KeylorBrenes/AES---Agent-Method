@@ -20,7 +20,9 @@
 # A task PR merges only with the verifier's PASS (06 §8): the commit status "aes/verifier", which the
 # orchestrator sets with .claude/scripts/aes-verified.sh when it publishes the report. Approved before the
 # PASS, a task waits, and the PASS turns its automatic merge on (the "status" event). An approval does not
-# merge a task the verifier has not passed.
+# merge a task the verifier has not passed. Since 2.7.2 "aes/verifier" is a required check of dev and main
+# (aes-flow-setup.sh), so not even a merge by hand gets past it (aes-todo #73): this workflow marks it
+# "not a task" on every other PR, and carries a PASS over a commit that only brought the target in.
 #
 # Merging and updating need the agents' app (secret AES_APP_PRIVATE_KEY, variable AES_APP_ID; setup-repo.sh
 # sets them): what GitHub Actions' own token pushes or merges does not start other workflows, so dev's CI
@@ -28,6 +30,9 @@
 name: AES flow
 
 on:
+  pull_request:          # aes/verifier on every PR's head (2.7.2): "not a task", the PASS that holds, or pending
+    types: [opened, synchronize, reopened]
+  merge_group:           # with a merge queue: the group's commit carries the PASS its PRs already had
   pull_request_review:
     types: [submitted]
   push:
@@ -39,6 +44,7 @@ permissions:
   contents: read
   pull-requests: write
   issues: write
+  statuses: write
 
 concurrency:
   group: aes-flow-${{ github.event.pull_request.number || github.event.sha || github.ref }}
@@ -65,13 +71,46 @@ jobs:
         id: mode
         env:
           GH_TOKEN: ${{ github.token }}
-          BRANCH: ${{ github.event.pull_request.base.ref || (github.event_name == 'status' && 'dev') || github.ref_name }}
+          BRANCH: ${{ github.event.pull_request.base.ref || github.event.merge_group.base_ref || (github.event_name == 'status' && 'dev') || github.ref_name }}
         run: |
-          queue=false
+          queue=false; BRANCH=${BRANCH#refs/heads/}
           if gh api "repos/$GITHUB_REPOSITORY/rules/branches/$BRANCH" --jq '[.[].type] | index("merge_queue") != null' 2>/dev/null | grep -qx true; then queue=true; fi
           lang=$(git show "origin/dev:.claude/aes.env" 2>/dev/null | sed -nE 's/^AES_LANG="?([a-z]+)"?.*/\1/p' | head -n1)
           echo "queue=$queue" >> "$GITHUB_OUTPUT"; echo "lang=${lang:-en}" >> "$GITHUB_OUTPUT"
           echo "Merge mode of $BRANCH: $([[ $queue == true ]] && echo 'merge queue' || echo 'update branches + automatic merge')."
+
+      # ---------- 0. aes/verifier on the PR's head (2.7.2) ----------
+      - name: aes/verifier on the head
+        if: ${{ github.event_name == 'pull_request' || github.event_name == 'merge_group' }}
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token || github.token }}
+          EVENT: ${{ github.event_name }}
+          PR: ${{ github.event.pull_request.number }}
+          HEAD: ${{ github.event.pull_request.head.sha || github.event.merge_group.head_sha }}
+          REF: ${{ github.event.pull_request.head.ref }}
+          BASE: ${{ github.event.pull_request.base.ref || 'dev' }}
+        run: |
+          set_status() { gh api "repos/$GITHUB_REPOSITORY/statuses/$HEAD" -f state="$1" -f context=aes/verifier -f description="$2" --silent && echo "aes/verifier = $1: $2"; }
+          if [[ $EVENT == merge_group ]]; then
+            # A PR enters the queue only with its PASS (a required check): the group's commit carries it.
+            set_status success "Checked on each PR before the merge queue"; exit 0
+          fi
+          if [[ $REF != task/* ]]; then set_status success "Not a task: no verifier (AES 06 §8)"; exit 0; fi
+          # Already decided on this commit (the orchestrator recorded the PASS or the FAIL): leave it.
+          now=$(gh api "repos/$GITHUB_REPOSITORY/commits/$HEAD/status" --jq '[.statuses[] | select(.context == "aes/verifier")][0].state // ""')
+          [[ -n "$now" && "$now" != pending ]] && { echo "aes/verifier on ${HEAD:0:7} is already $now."; exit 0; }
+          git show "origin/dev:ci/aes-own-diff.sh" > own-diff.sh 2>/dev/null || : > own-diff.sh
+          git fetch -q origin "pull/$PR/head" "$BASE" 2>/dev/null || true
+          for sha in $(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR/commits?per_page=100" --jq '.[].sha' | tac); do
+            [[ $sha == "$HEAD" ]] && continue
+            st=$(gh api "repos/$GITHUB_REPOSITORY/commits/$sha/status" --jq '[.statuses[] | select(.context == "aes/verifier")][0].state // ""')
+            [[ -z "$st" || "$st" == pending ]] && continue
+            if [[ $st == success && -s own-diff.sh ]] && bash own-diff.sh "$sha" "$HEAD" "origin/$BASE"; then
+              set_status success "The PASS of ${sha:0:7} holds: only $BASE came in"; exit 0
+            fi
+            set_status pending "New changes since the verification of ${sha:0:7}: waiting for the verifier"; exit 0
+          done
+          set_status pending "Waiting for the verifier's PASS (AES 06 §8)"
 
       # ---------- 1. Approval (and, for a task, the verifier's PASS) → automatic merge ----------
       - name: Approved → automatic merge
