@@ -2,6 +2,19 @@
 
 Entries from 2.0.0 on are in English; earlier ones are kept in Spanish, as published.
 
+## [2.7.1] — 2026-12-07
+
+From aes-todo's first day with two orchestrators under 2.7.0: each merge made the other PR fall behind, and GitHub required it to be up to date. Someone had to click "Update branch" and wait for its CI to run again. With N open PRs that is N−1 CI runs in a row: 10 PRs of 5 minutes take 45 minutes to merge.
+
+### Changed
+- **"Require branches to be up to date before merging" is off.** `aes-flow-setup.sh` turns it off in the existing CI ruleset, and `setup-repo.sh` no longer turns it on.
+- **`aes-flow.yml` updates a PR only when it matters.** That is when its own files overlap the files that reached the branch since its merge base, or when both sides touch a shared file (migrations, lockfiles, `ci/stack.sh`; `AES_SHARED_RE` extends the list). A PR with disjoint files keeps its green CI and merges as it is, so N PRs merge in parallel instead of in a row.
+- What two disjoint PRs can still break together is caught by `dev`'s own CI, which runs on every merge, with the regression and the audit last (2.6.3). A red `dev` stops everybody (03 §8).
+- With a merge queue (an organization's repository), the queue still tests each PR together with the PRs ahead of it, in parallel groups.
+
+### Upgrading
+`bash .claude/scripts/aes-update.sh`. Then run `bash .claude/scripts/aes-flow-setup.sh` again, which turns off the "up to date" rule.
+
 ## [2.7.0] — 2026-12-07
 
 The flow of PRs without depending on anyone's memory: the human's approval is the acceptance and merges by itself, open PRs stay up to date, and a merge queue replaces the updating where GitHub offers one. Details in `docs/rfc/RFC-011-aes-2.7.0.md`.

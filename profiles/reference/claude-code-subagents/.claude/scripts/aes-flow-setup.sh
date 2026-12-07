@@ -6,7 +6,9 @@
 #
 #   1. the repository allows automatic merge and "Update branch", and deletes merged branches;
 #   2. the approval rulesets keep an approval when only the target moved: AES drops it itself when the PR's
-#      own changes are new (ci/aes-own-diff.sh), instead of GitHub dropping it on every update;
+#      own changes are new (ci/aes-own-diff.sh), instead of GitHub dropping it on every update; and the CI
+#      ruleset does not require "up to date before merging" (2.7.1): aes-flow.yml updates only the PRs
+#      whose files overlap what reached the branch, instead of every PR after every merge;
 #   3. the merge queue: only an organization's repository can have one. If this one is an organization's,
 #      it turns the queue on for dev (if GitHub's plan allows it); if not, aes-flow.yml keeps the branches
 #      up to date. aes-flow.yml detects the queue on each run, so the two never act at once, and moving the
@@ -52,17 +54,20 @@ if run gh api -X PATCH "repos/$repo" -F allow_auto_merge=true -F allow_update_br
   ok "automatic merge, \"Update branch\" and deleting merged branches: on"
 else bad "the settings could not be changed"; fi
 
-step "Approvals that hold while the PR's own changes are the same"
+step "Approvals that hold while the PR's own changes are the same; no \"up to date\" rule"
 changed=0
 while read -r id; do
   [[ -n "$id" ]] || continue
   rs=$(gh api "repos/$repo/rulesets/$id")
-  if jq -e '[.rules[] | select(.type == "pull_request") | .parameters.dismiss_stale_reviews_on_push] | any' <<< "$rs" >/dev/null; then
-    body=$(jq '{name, target, enforcement, conditions, bypass_actors, rules: [.rules[] | if .type == "pull_request" then .parameters.dismiss_stale_reviews_on_push = false else . end]}' <<< "$rs")
+  # "Require branches to be up to date" (strict) is off too (2.7.1): with several PRs open, every merge
+  # restarted the CI of all the others, one after another (10 PRs: 9 CI runs in a row). aes-flow.yml
+  # updates only the PRs whose own files overlap what reached the branch; the rest keep their green CI.
+  if jq -e '[.rules[] | (select(.type == "pull_request") | .parameters.dismiss_stale_reviews_on_push), (select(.type == "required_status_checks") | .parameters.strict_required_status_checks_policy)] | any' <<< "$rs" >/dev/null; then
+    body=$(jq '{name, target, enforcement, conditions, bypass_actors, rules: [.rules[] | if .type == "pull_request" then .parameters.dismiss_stale_reviews_on_push = false elif .type == "required_status_checks" then .parameters.strict_required_status_checks_policy = false else . end]}' <<< "$rs")
     run gh api -X PUT "repos/$repo/rulesets/$id" --input - --silent <<< "$body" && changed=$((changed + 1))
   fi
 done < <(gh api "repos/$repo/rulesets" --jq '.[].id' 2>/dev/null)
-ok "$changed ruleset(s) changed; AES drops an approval when the PR's own changes are new (aes.yml, ci/aes-own-diff.sh)"
+ok "$changed ruleset(s) changed: AES drops an approval when the PR's own changes are new (ci/aes-own-diff.sh), and updates a PR only when its files overlap what reached the branch (aes-flow.yml)"
 
 step "Merge queue"
 has_queue=$(gh api "repos/$repo/rules/branches/dev" --jq '[.[].type] | index("merge_queue") != null' 2>/dev/null || echo false)
