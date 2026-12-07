@@ -93,6 +93,16 @@ For new or modified logic where practical, the programmer SHOULD follow:
 
 Mechanical TDD is not required for changes where it does not yield a useful test (for example, some visual changes, documentation or configuration). In those cases the alternative verification method is documented.
 
+### 3.1 Property-based tests (2.6)
+
+Every function that **normalizes, validates, parses, serializes or compares** data has, besides its examples, a property-based test: the tool generates hundreds of inputs and looks for one that breaks a stated property. Typical properties:
+- what is accepted can be stored and read back unchanged (round trip);
+- two values the comparison considers equal normalize to the same thing;
+- what validation accepts, the next step does not reject;
+- a function never panics or throws on any input of its type.
+
+In aes-todo, comparing a username with Unicode lowercase against ASCII storage let the Kelvin sign through (US-002, F-2). A property test (everything the login accepts, the registration stored the same way) finds that kind of defect in seconds, with no one having to think of the case. The design note names the property, and the stack recipes name the tool for each language.
+
 ## 4. Test layers
 
 The project profile defines tools and commands. In general:
@@ -188,6 +198,8 @@ Valid evidence is the output captured by CI or by a tool that runs the command a
 A green check does not prove that what was expected ran. CI MUST print what it ran (branch type, item, criteria or tags, number of tests), and the orchestrator and the human confirm it in the log before considering the gate passed. In the AES sandbox, a close went green without running a single test of its story.
 
 Claims about the repository are checked at their source (00 §7).
+
+**Evidence to look at (2.6).** The owner's review moves from reading the code to looking at evidence (00 §8). CI records the acceptance tests of the item's criteria with a trace (screenshots of each step, network, console), and the PR gets one comment that maps each criterion to its test and to that evidence. The verifier's report adds what it observed in its manual test. This complements reading the code; it does not replace it. The PRs stay small (04 §3) precisely so that reading them remains possible.
 
 ## 10. CI guard: change surface and cheating detector
 

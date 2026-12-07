@@ -106,6 +106,13 @@ A criterion that describes behaviour the code **already has** cannot show RED. I
 
 A list of tests without links to the requirements does not count as sufficient traceability.
 
+**The feature map (2.6).** `docs/feature-map.md` lists what the user can do in the product, as the user calls it, each feature with:
+- where it lives (screen, route, command);
+- the item that delivered it;
+- its regression tests.
+
+It is the shared vocabulary of the agents, so a story, a manual test or a defect report does not have to guess what "the thing in the sidebar" is. The orchestrator creates it at inception and updates it at each close, from the item's criteria. QA and the verifier use it to find what an item touches and what it could break.
+
 ## 7. Changes to the story
 
 Once the story is `Ready`, changes to scope, expected behaviour or acceptance criteria require change control. Editorial corrections that do not change the meaning can be made without re-approval, leaving history when the tool allows it.

@@ -1,6 +1,6 @@
 # [Project] — project instructions
 
-Project managed with **AES 2.5.0** (https://github.com/KeylorBrenes/AES---Agent-Method).
+Project managed with **AES 2.6.0** (https://github.com/KeylorBrenes/AES---Agent-Method).
 
 ## At the start of each session
 - **If `docs/backlog.md` does not exist, the project has no planning yet:** before anything else, use the `aes-inception` skill and ask the human for the idea (in blocks of concrete questions). Do not write code or create stories without it.
@@ -22,7 +22,7 @@ Project managed with **AES 2.5.0** (https://github.com/KeylorBrenes/AES---Agent-
 - `tests/acceptance/`: acceptance tests (**QA only**).
 - `specs/<ID>/<ID>.md`: the story, in the customer's language; it is kept. `specs/<ID>/plan.md`, `TASK-*`, `acceptance-test-plan.md`: the technical plan, deleted at close. `*.verify`: verification commands, kept (**orchestrator, QA and human**).
 - `docs/backlog.md`: the single source of the backlog; the board `.aes/board.html` is generated from it, by itself, after each `git pull` (local hook; by hand: `node .claude/scripts/aes-board.mjs`).
-- `docs/`: brief, architecture, ADRs, design catalogue, profile, backlog (with defect severity), findings, `docs/aes/` (DoR/DoD).
+- `docs/`: brief, architecture, ADRs, design catalogue, profile, backlog (with defect severity), feature map (`docs/feature-map.md`), findings, `docs/aes/` (DoR/DoD).
 
 ## Commands
 - Validations: `bash ci/validate.sh` (the stack adapter `ci/stack.sh`; its contract: `bash ci/stack-check.sh --tools`. A new ecosystem or language changes the adapter first, in a spec/ PR: the `aes-stack` skill)
@@ -33,6 +33,8 @@ Project managed with **AES 2.5.0** (https://github.com/KeylorBrenes/AES---Agent-
 - Security scan (the project's fixed Semgrep): `bash .claude/scripts/aes-semgrep.sh scan`
 - Stabilization gate: `BASE=origin/dev bash ci/defect-gate.sh start <ID>`
 - Servers for manual tests: `bash .claude/scripts/with-servers.sh [--web] -- <command>`
+- Observed failures and their controls: `bash .claude/scripts/aes-note.sh stats` · track record for earned autonomy: `node .claude/scripts/aes-trust.mjs`
+- Update AES: `bash .claude/scripts/aes-update.sh` (`--check` first to see what it would do; it opens a T0 PR, it does not touch this checkout)
 
 ## Protected paths
 `tests/acceptance/`, `specs/`, `ci/`, `.github/`, `.claude/`, `.opencode/`, `.opencodereview/`, `docs/ci/`, `opencode.json`, `CLAUDE.md`.

@@ -31,6 +31,7 @@ while [[ $# -gt 0 ]]; do
   case "$1" in
     --upgrade) mode=upgrade ;;
     --check)   mode=check ;;
+    --list-owned) mode=list; target=/ ;;   # 2.6: the files AES owns and the seeds, for aes-update.sh
     --vendor)  vendors+=("${2:?--vendor needs a folder}"); shift ;;
     --profile) profile=${2:?--profile needs a name}; shift ;;
     --lang)    lang=${2:?--lang needs en or es}; shift
@@ -85,6 +86,12 @@ add_tree seeds "$ref/.claude/agents" .claude/agents
 for f in .claude/settings.json .claude/aes.env .github/workflows/aes.yml .github/workflows/aes-audit.yml .github/actions/aes-stack/action.yml .github/CODEOWNERS ci/stack.sh ci/validate.sh ci/audit.sh CLAUDE.md opencode.json .opencodereview/rule.json; do
   seeds+=("$ref/$f|$f")
 done
+
+if [[ $mode == list ]]; then
+  for p in "${owned[@]}"; do echo "owned ${p#*|}"; done
+  for p in "${seeds[@]}"; do echo "seed ${p#*|} ${p%%|*}"; done
+  exit 0
+fi
 
 # Equal except for line endings: on Windows, a clone with core.autocrlf leaves CRLF in the working copy.
 same() { [[ -f "$2" ]] && cmp -s <(tr -d '\r' < "$1") <(tr -d '\r' < "$2"); }
