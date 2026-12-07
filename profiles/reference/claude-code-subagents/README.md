@@ -1,6 +1,6 @@
 # Reference implementation — Claude Code with subagents
 
-An implementation of AES 2.7.0 with **Claude Code** as the orchestrator's harness: the main session is the orchestrator (on the most capable model available, because it also decides each task's design) and the `qa`, `programmer`, `mechanic` and `verifier` roles are subagents with their own context, model and permissions, or, according to the binding, they run in **OpenCode** with another provider (section "Roles in OpenCode"). GitHub hosts the repository, the CI and the branch protection.
+An implementation of AES 2.7.1 with **Claude Code** as the orchestrator's harness: the main session is the orchestrator (on the most capable model available, because it also decides each task's design) and the `qa`, `programmer`, `mechanic` and `verifier` roles are subagents with their own context, model and permissions, or, according to the binding, they run in **OpenCode** with another provider (section "Roles in OpenCode"). GitHub hosts the repository, the CI and the branch protection.
 
 It comes out of the [aes-sandbox-gastos](https://github.com/KeylorBrenes/aes-sandbox-gastos) experiment, an expense-tracking app in .NET 10 + React where AES was applied with real agents on four items (EN-001, US-001, CH-001, US-002), and was hardened in [aes-todo](https://github.com/KeylorBrenes/aes-todo) (Rust + React). What says "tested" was used there; what says "simulation" was tested with test repositories and data when publishing a version, but not yet in a real cycle.
 
@@ -33,6 +33,7 @@ It is a starting point, not a prescriptive profile. The stack-specific parts (.N
 | `.github/workflows/aes-queue.yml` | L3 | Every weekday, the issue "AES · queue" with the open PRs and what each waits for; a comment (a notification) when one has waited a day for your approval | — |
 | `.claude/scripts/aes-queue.mjs` | — | Your queue: conflicts, approvals, red CI, dependencies, merging, in the order to act on them. The orchestrator shows it at the start of each session | Tested with aes-todo's PRs |
 | `.claude/scripts/aes-verified.sh` | — | Records the verifier's PASS (or FAIL) on the task's commit, as the status `aes/verifier`: a task merges only with it, even if you approved it first (07 §10) | — |
+| `.claude/scripts/aes-lock.sh` (2.7.1) | — | The `servers` lock now has slots and ports of its own: each run gets `AES_PORT_<default>` (the defaults for the first, free ones for the others) and `AES_SERVER_SLOTS` runs go at once (2 by default). It turns itself on when the acceptance tests read `AES_PORT_`; until then, one run at a time as before. `with-servers.sh` replaces the ports in `AES_API_HEALTH`, `AES_WEB_CMD`, `AES_WEB_URL` and passes `AES_SERVER_ENV` to the servers | Tested: two runs at once with their own ports |
 | `.claude/scripts/aes-flow-setup.sh` | — | Sets up the flow on GitHub (run by you, an admin): automatic merge and "Update branch" allowed, approvals that hold while the PR's own changes are the same, the merge queue if the repository is an organization's, the app's key as a secret (it asks) | `--dry-run` on aes-todo |
 | `ci/aes-own-diff.sh` | L3 | Whether a PR's own changes stayed the same between two commits (patch id against the merge base): bringing `dev` in keeps the approvals, a new change drops them | Tested |
 | `.claude/scripts/aes-items.mjs` | — | The backlog items that can be taken now (free, in progress, blocked) and the reservation of each session's item (`claim`, `release`). Always on since 2.6.5: open a second orchestrator whenever an independent item is free | Tested with aes-todo's backlog |
@@ -197,7 +198,7 @@ It is also the manual for doing it by hand.
 You approve; the rest is mechanical (AES 07 §10):
 
 - **Your approval is the acceptance.** A review "Approve" turns on automatic merge: GitHub merges the PR when `aes` is green and the branch is up to date. In personal mode (you open the PRs, so you cannot approve them), merging is still the acceptance.
-- **Open PRs stay up to date by themselves** when `dev` moves (`aes-flow.yml`), and your approval holds, since the PR's own changes are the same (`ci/aes-own-diff.sh`). A new change of the PR's own drops it.
+- **Open PRs are updated only when it matters** (2.7.1): when `dev` moves, a PR whose files overlap what arrived (or a migration or a lockfile on both sides) is updated and its CI runs again; a PR with disjoint files keeps its green CI and merges as it is. GitHub's "up to date before merging" is off: with 10 PRs it meant 9 CI runs in a row. `dev`'s own CI checks every merge. Your approval holds across updates, since the PR's own changes are the same (`ci/aes-own-diff.sh`); a new change of the PR's own drops it.
 - **A task waits for the verifier's PASS** (`aes/verifier`, which the orchestrator records with `aes-verified.sh`): approved before it, it merges by itself when the PASS comes.
 - **Conflicts are marked** with `aes:conflict` and a comment with the files; the item's orchestrator resolves them.
 - **`Depends on: #N`** in a PR's description keeps it from merging before #N.
@@ -219,7 +220,7 @@ It goes step by step like `aes-doctor.sh`: requirements, the project's version, 
 
 **Projects in another language.** What the update writes into the project goes in its language (`AES_LANG`): the backlog row (following your rows: how you spell "accepted", the release of your last chore), the documents a migration creates, the PR. A seed you translated, such as `CLAUDE.md`, cannot be merged by lines: with Claude Code on the PATH, it applies AES's change in the file's own language, in a temporary folder with only that file and the diff, and the result is checked (no conflict markers, the line count moves as the diff says). Without Claude Code, or with `--no-agent`, it is left to you with only what AES changed (`.aes/update/<version>/<file>.aes-diff`, also in the PR). The version line ("AES 2.5.0") is updated in any language without either.
 
-In a project before 2.6 the script is not there yet: run it once from a copy of AES (`bash scripts/aes-update.sh <project>` from AES 2.7.0 or later).
+In a project before 2.6 the script is not there yet: run it once from a copy of AES (`bash scripts/aes-update.sh <project>` from AES 2.7.1 or later).
 
 ## Branch convention
 

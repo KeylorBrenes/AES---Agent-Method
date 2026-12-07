@@ -2,6 +2,30 @@
 
 Entries from 2.0.0 on are in English; earlier ones are kept in Spanish, as published.
 
+## [2.7.1] — 2026-12-07
+
+Two things from aes-todo's first day with two orchestrators under 2.7.0. The first: each merge made the other PR fall behind, and GitHub required it to be up to date. Someone had to click "Update branch" and wait for its CI to run again. With N open PRs that is N−1 CI runs in a row: 10 PRs of 5 minutes take 45 minutes to merge. The second: the two orchestrators' acceptance tests took turns for the same ports.
+
+### Changed
+- **"Require branches to be up to date before merging" is off.** `aes-flow-setup.sh` turns it off in the existing CI ruleset, and `setup-repo.sh` no longer turns it on.
+- **`aes-flow.yml` updates a PR only when it matters.** That is when its own files overlap the files that reached the branch since its merge base, or when both sides touch a shared file (migrations, lockfiles, `ci/stack.sh`; `AES_SHARED_RE` extends the list). A PR with disjoint files keeps its green CI and merges as it is, so N PRs merge in parallel instead of in a row.
+- What two disjoint PRs can still break together is caught by `dev`'s own CI, which runs on every merge, with the regression and the audit last (2.6.3). A red `dev` stops everybody (03 §8).
+- With a merge queue (an organization's repository), the queue still tests each PR together with the PRs ahead of it, in parallel groups.
+
+### Added
+- **Each run with servers gets its own ports** (04 §5, issue #27). The `servers` lock (`aes-lock.sh`) now has slots: `AES_SERVER_SLOTS` runs at once, 2 by default. Each run gets `AES_PORT_<default>`: the default ports for the first run, free ones for the others. The ports were the reason for taking turns, and a private machine has thousands. What stays shared is the machine (builds, browsers), so the number of runs is limited.
+  - **The database stays one per run**, as it already was. Sharing one would not work, relational or not: each branch can bring migrations that the other branch's server does not know.
+  - **It turns itself on** when the project's acceptance tests read `AES_PORT_`. Until then, one run at a time, as before.
+  - **`with-servers.sh` uses the run's ports.** It replaces them in `AES_API_HEALTH`, `AES_WEB_CMD` and `AES_WEB_URL`, and passes `AES_SERVER_ENV` to the servers (`NAME=value`, with `{port:5080}`).
+  - **The guard rejects a fixed port** in an added line of `tests/acceptance/`, on `qa/` branches too. QA's contract says how to read the port.
+  - **Cookies:** a browser does not separate them by port, so two instances opened by hand in the same browser share their sessions. Playwright's contexts do not.
+
+### Upgrading
+`bash .claude/scripts/aes-update.sh`. Then run `bash .claude/scripts/aes-flow-setup.sh` again, which turns off the "up to date" rule. The ports need a `struct:` chore in the project; until it is done, nothing changes. In it:
+- QA makes the fixtures and the Playwright configuration read `AES_PORT_<default>`;
+- the programmer makes the server's address and the web app's proxy read it;
+- the orchestrator adds `AES_SERVER_ENV` to `.claude/aes.env`.
+
 ## [2.7.0] — 2026-12-07
 
 The flow of PRs without depending on anyone's memory: the human's approval is the acceptance and merges by itself, open PRs stay up to date, and a merge queue replaces the updating where GitHub offers one. Details in `docs/rfc/RFC-011-aes-2.7.0.md`.
