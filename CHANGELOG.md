@@ -2,6 +2,29 @@
 
 Entries from 2.0.0 on are in English; earlier ones are kept in Spanish, as published.
 
+## [2.7.0] — 2026-12-07
+
+The flow of PRs without depending on anyone's memory: the human's approval is the acceptance and merges by itself, open PRs stay up to date, and a merge queue replaces the updating where GitHub offers one. Details in `docs/rfc/RFC-011-aes-2.7.0.md`.
+
+### Added
+- **The flow of PRs** (07 §10, `.github/workflows/aes-flow.yml`):
+  - A review "Approve" turns on automatic merge, so GitHub merges the PR when `aes` is green and the branch is up to date.
+  - Whenever `dev` or `main` moves, the open PRs into it are brought up to date ("Update branch").
+  - A PR that conflicts gets `aes:conflict` and a comment listing the files.
+  - It merges and updates as the agents' app (`AES_APP_ID`, `AES_APP_PRIVATE_KEY`), because what the workflows' own token does starts no CI. Without the app, it only marks conflicts and says what to do.
+- **The merge queue, detected on every run.** `aes-flow.yml` reads the branch's rules, and if the branch has a merge queue it stops updating branches: the queue and the updating never both act. `aes-flow-setup.sh` turns the queue on when the repository belongs to an organization and GitHub's plan allows it. A project that moves to an organization only needs it run again. `aes.yml` also runs on `merge_group`.
+- **Approvals hold for the changes they saw** (`ci/aes-own-diff.sh`). Bringing `dev` into a PR keeps its review approval and its `aes:*` labels; a new change of the PR's own drops them. GitHub's "dismiss stale approvals" is turned off, because it would drop them on every update.
+- **`Depends on: #N`** (or `Depende de: #N`) in a PR's description keeps CI from letting it merge before #N, even when it is approved.
+- **The human's queue.** `aes-queue.mjs` lists the open PRs in the order to act on them: conflicts, approvals, red CI, dependencies, then those already merging. The orchestrator shows it at the start of each session. `aes-queue.yml` keeps the issue "AES · queue" up to date every weekday and comments when a PR has waited a day for approval.
+- **`aes-flow-setup.sh`** sets all of this up on GitHub. It is run once by an admin; `setup-repo.sh` runs it for new projects. It asks before uploading the app's key.
+
+### Changed
+- In app mode, **approving is the acceptance**, not merging (04 §5, `aes-cycle`'s gates). In personal mode, merging still is.
+- `aes-cycle` does not merge `dev` into the other open PRs by hand any more: `aes-flow.yml` does it, and the orchestrator resolves the conflicts it marks.
+
+### Upgrading
+`bash .claude/scripts/aes-update.sh`. After merging its PR, run `bash .claude/scripts/aes-flow-setup.sh` once in the project.
+
 ## [2.6.5] — 2026-12-07
 
 Several orchestrators, with nothing to turn on.

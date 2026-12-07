@@ -28,7 +28,9 @@
 #   7. rulesets: ci-branches (main and dev), approval-dev and approval-main (repositories set up before
 #      2.0.0 keep their Spanish names: ramas-ci, aprobacion-dev, aprobacion-main);
 #   8. aes:* labels and the AES_APPROVERS variable;
-#   9. gives the agents' GitHub App access and checks its token.
+#   9. gives the agents' GitHub App access and checks its token;
+#  10. the flow of PRs (2.7, .claude/scripts/aes-flow-setup.sh): your approval merges by itself, open PRs
+#      stay up to date, the merge queue if the repository is an organization's.
 #
 # The only manual part is, once per account, creating the GitHub App (or using --personal); aes-new creates
 # ~/.config/aes/app.env (see scripts/aes-app.env.example and the reference implementation's README).
@@ -248,7 +250,7 @@ if [[ $personal -eq 1 ]]; then approvals=0; codeowners=false; else approvals=1; 
 pr_rule() { # $1 allowed methods (JSON) or empty
   jq -n --argjson m "${1:-null}" --argjson n "$approvals" --argjson co "$codeowners" '[{type:"pull_request", parameters:({
       required_approving_review_count:$n, require_code_owner_review:$co,
-      dismiss_stale_reviews_on_push:true, require_last_push_approval:false,
+      dismiss_stale_reviews_on_push:false, require_last_push_approval:false,
       required_review_thread_resolution:false} + (if $m then {allowed_merge_methods:$m} else {} end))}]'
 }
 ci_rules='[{"type":"deletion"},{"type":"non_fast_forward"},
@@ -270,7 +272,7 @@ elif ! ruleset approval-dev '["refs/heads/dev"]' "$admin_bypass" "$(pr_rule '["s
   ruleset approval-main '["refs/heads/main"]' "$admin_bypass" "$(pr_rule)"
 fi
 if [[ -z "${no_rulesets:-}" && $personal -eq 1 ]]; then ok "approval-dev and approval-main: PR required (no approval: merging is your approval)"
-elif [[ -z "${no_rulesets:-}" ]]; then ok "approval-dev and approval-main: PR with 1 approval from CODEOWNERS, stale approvals are dismissed; you can merge your own PRs"; fi
+elif [[ -z "${no_rulesets:-}" ]]; then ok "approval-dev and approval-main: PR with 1 approval from CODEOWNERS (your approval is the acceptance and merges by itself, step 10); you can merge your own PRs"; fi
 
 # --- 8. Labels and variables --------------------------------------------------------------------
 step "8. Labels and variables"
@@ -311,6 +313,16 @@ if [[ -n "$dir" && $dry -eq 0 && $dir_check -eq 1 ]]; then
   else
     warn "could not get the app's token: (cd $dir && bash .claude/scripts/gh-app-token.sh)"
   fi
+fi
+
+# --- 10. The flow of PRs (2.7) --------------------------------------------------------------------
+step "10. The flow of PRs: approval merges by itself, branches up to date, merge queue if available"
+if [[ -n "$dir" && -f "$dir/.claude/scripts/aes-flow-setup.sh" ]]; then
+  flow_args=(--repo "$repo"); [[ $dry -eq 1 ]] && flow_args+=(--dry-run)
+  (cd "$dir" && bash .claude/scripts/aes-flow-setup.sh "${flow_args[@]}") \
+    || warn "the flow could not be set up: (cd $dir && bash .claude/scripts/aes-flow-setup.sh)"
+else
+  warn "without a checkout: run bash .claude/scripts/aes-flow-setup.sh in it"
 fi
 
 step "Done."

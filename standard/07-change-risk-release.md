@@ -130,3 +130,18 @@ The **back-merge** brings `main` into `dev`. It MUST be done right after every m
 - it is a PR from `main` to `dev`, merged with a **merge commit**, so that `dev` has exactly the same commits. No *cherry-pick* or second PR with the same fix: they create different commits with the same change and conflicts in the next release;
 - if there are conflicts, they are resolved in that PR, with `dev`'s regression suite as evidence;
 - the hotfix's reproduction check reaches `dev` with the back-merge: if `dev` did not have the fix, its own CI would turn red.
+
+## 10. The flow of PRs: approval, merge and the queue (2.7)
+
+A team does not rely on anyone remembering to click "Merge", to update a branch or to notice a conflict: a machine does what is mechanical and the person decides. AES does the same.
+
+- **The human's approval is the acceptance.** A review "Approve" on a PR is the human's decision; it turns on automatic merge, and the platform merges the PR when its required check is green and its branch is up to date. Where the human cannot approve (personal mode, where the human opens the PRs), merging is still the acceptance, as before.
+- **An approval holds for the changes it saw, not for the base.** Bringing the target branch into a PR changes nothing the human reviewed: the approval and the approval labels hold. A new change of the PR's own drops them. The check compares the PR's own diff against its merge base before and after (`ci/aes-own-diff.sh`). The platform's own rule, which drops an approval on every update of the branch, is off.
+- **Open PRs stay up to date.** Whenever the target branch moves, each open PR into it gets the new commits, so its CI checks what will really be merged. A PR that conflicts is marked (`aes:conflict`) with the files, and the orchestrator of its item resolves it in the item's worktree.
+- **Dependencies between PRs are declared.** A PR that needs another one merged first says so in its description (`Depends on: #N`); CI does not let it merge before, even approved.
+- **A merge queue, where the platform offers one, replaces the updating.** The queue checks each PR together with the ones ahead of it before merging. The tools detect it on each run from the branch's rules, and then do not update branches: never both. A repository that moves to where a queue is available (an organization's, on GitHub) only needs its setup run again.
+- **The queue is visible.** The PRs that wait for the human, in the order to act on them (conflicts, approvals, red CI, dependencies, merging), are shown at the start of each orchestrator session and, once a day, in an issue that notifies the human when something has waited a day.
+- **What merges and updates must start the CI.** On GitHub, what the workflows' own token pushes or merges does not start other workflows, so `dev`'s CI would not run after a merge: the agents' app does it (its key as a repository secret, with no permission over workflows).
+
+In aes-todo, PRs waited for a forgotten merge and conflicted with what was merged in the meantime, and the PRs of two orchestrators at once only make that more likely.
+
