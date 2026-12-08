@@ -2,6 +2,39 @@
 
 Entries from 2.0.0 on are in English; earlier ones are kept in Spanish, as published.
 
+## [2.8.1] — 2026-12-08
+
+2.8.0's `aes-harness` had to be remembered: it ran at inception, and after that only when someone asked for an audit. There are many scripts, and a person forgets one. The checks a program can make now run on their own.
+
+### Added
+- **`.claude/scripts/aes-harness.sh`** checks the 12 items of the checklist that do not need judgement, and prints one line per item (`ok`, `gap`, `n/a` or `?`):
+  - a task's CI time against the budget, with its two slowest steps;
+  - the build cache and the browser cache;
+  - an acceptance fixture that builds on every start;
+  - `workers: 1` and fixed ports;
+  - a formatter in `validate.sh` per language;
+  - the comment width, when a `.verify` checks the code's text;
+  - tests that wait for real time;
+  - the files that 5 or more of the last 15 task PRs touched;
+  - the last migration's version;
+  - the profile's feedback section.
+- **It runs on its own** in three places:
+  - **every AES upgrade:** `aes-update.sh` runs the new version's checks, and each gap is a point for a person in the update PR;
+  - **before every release:** each gap becomes a `CH-NNN` for the next release, which the release PR mentions;
+  - **at an item's close, if a task's CI went over the budget:** the close names the gaps.
+
+  The `aes-harness` skill is left for the six items that need judgement, and for turning gaps into chores.
+
+On aes-todo it finds 5 gaps:
+- 1: 5 min 33 s, with acceptance taking 174 s;
+- 4: `workers: 1` and port 5080;
+- 5: no browser cache;
+- 8: the web has no formatter check;
+- 10: three tests that wait for real time.
+
+### Upgrading
+`bash .claude/scripts/aes-update.sh`. The update PR already lists the gaps.
+
 ## [2.8.0] — 2026-12-08
 
 aes-todo kept finding the same kind of cost late: a fixed port that kept acceptance on one worker, a convention that only CI checked, a test that depended on time, shared files where every story collided. Each one was fixed in aes-todo with a chore, and a new project would find them all again. This version turns them into a checklist that a new project goes through before its first item.

@@ -47,7 +47,7 @@ ref_rel=profiles/reference/claude-code-subagents
 
 # ---------- Output ----------
 if [[ -t 1 ]]; then G=$'\e[32m'; Y=$'\e[33m'; R=$'\e[31m'; B=$'\e[1m'; D=$'\e[2m'; Z=$'\e[0m'; else G=""; Y=""; R=""; B=""; D=""; Z=""; fi
-TOTAL=13; n=0
+TOTAL=14; n=0
 step() { n=$((n + 1)); printf '%s[%2d/%d]%s %s\n' "$B" "$n" "$TOTAL" "$Z" "$1"; }
 ok()   { printf '       %s✓%s %s\n' "$G" "$Z" "$1"; }
 info() { printf '       %s·%s %s\n' "$D" "$Z" "$1"; }
@@ -377,6 +377,18 @@ update_one() {
   fi
   for f in "${hits[@]}"; do warn "$f reads what this update changes: if its regression fails, fix it in its own spec/ PR (# aes: no-red), merged to dev first"; done
   (( bad )) || ok "scripts parse$([[ -f "$wt/ci/stack-check.sh" ]] && echo ', stack contract OK')"
+
+  # The automatic part of the aes-harness checklist (2.8.1), with the new version's checks: each gap is a
+  # point for a person in the PR, so an upgrade never leaves a known lesson unnoticed.
+  step "Harness (aes-harness)"
+  if [[ -f "$wt/.claude/scripts/aes-harness.sh" ]]; then
+    local g ng=0
+    while IFS= read -r g; do
+      [[ -n "$g" ]] || continue; ng=$((ng + 1)); warn "harness ${g#gap }"
+    done < <(cd "$wt" && bash .claude/scripts/aes-harness.sh --gaps 2>/dev/null)
+    if (( ng )); then fix "a chore per gap (several in one if they touch the same files): ask the orchestrator for the aes-harness skill in audit mode"
+    else ok "no gap in the checks a program can make"; fi
+  else info "no aes-harness.sh in this version"; fi
 
   step "Commits"
   # Mode-only changes (the executable bit on Windows checkouts) are not part of the update.
