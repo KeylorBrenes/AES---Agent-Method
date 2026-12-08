@@ -73,7 +73,7 @@ for d in "$ref"/.claude/skills/*/; do
   n=$(basename "$d"); add_tree owned "$d" ".claude/skills/$n"
 done
 owned+=("$ref/.claude/settings.local.example.json|.claude/settings.local.example.json")
-for f in aes-ctx.sh aes-guard.sh aes-own-diff.sh defect-gate.sh ecosystems.tsv label-approver.sh ocr-report.mjs ocr-review.sh red-check.mjs run-verify.sh stack-check.sh; do
+for f in aes-comment-width.sh aes-ctx.sh aes-guard.sh aes-own-diff.sh defect-gate.sh ecosystems.tsv label-approver.sh ocr-report.mjs ocr-review.sh red-check.mjs run-verify.sh stack-check.sh; do
   owned+=("$ref/ci/$f|ci/$f")
 done
 # The flow and the queue (2.7) are not adapted by the projects: they belong to AES.

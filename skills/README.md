@@ -8,6 +8,7 @@ AES's own skills, written for its gates, contracts and roles (`standard/06` §6.
 | [`aes-security-review`](aes-security-review/SKILL.md) | Tool | Programmer; orchestrator when classifying | Before delivering a sensitive task, on a SAST finding in CI |
 | [`aes-inception`](aes-inception/SKILL.md) | Technique | Orchestrator | When starting a project (no backlog) or on an idea that does not fit in the backlog (mini-inception) |
 | [`aes-design-note`](aes-design-note/SKILL.md) | Technique | Orchestrator | When splitting a story into tasks; on a design question |
+| [`aes-harness`](aes-harness/SKILL.md) | Checklist | Orchestrator | At inception, before EN-001's design; as an audit of an existing project (after an upgrade, or when a retrospective finds the feedback budget exceeded) |
 
 The cycle's flow is not here: it is the orchestrator's skill of each reference implementation (for example, `profiles/reference/claude-code-subagents/.claude/skills/aes-cycle/`), because it depends on the harness.
 

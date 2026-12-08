@@ -1,6 +1,6 @@
 # Reference implementation — Claude Code with subagents
 
-An implementation of AES 2.7.4 with **Claude Code** as the orchestrator's harness: the main session is the orchestrator (on the most capable model available, because it also decides each task's design) and the `qa`, `programmer`, `mechanic` and `verifier` roles are subagents with their own context, model and permissions, or, according to the binding, they run in **OpenCode** with another provider (section "Roles in OpenCode"). GitHub hosts the repository, the CI and the branch protection.
+An implementation of AES 2.8.0 with **Claude Code** as the orchestrator's harness: the main session is the orchestrator (on the most capable model available, because it also decides each task's design) and the `qa`, `programmer`, `mechanic` and `verifier` roles are subagents with their own context, model and permissions, or, according to the binding, they run in **OpenCode** with another provider (section "Roles in OpenCode"). GitHub hosts the repository, the CI and the branch protection.
 
 It comes out of the [aes-sandbox-gastos](https://github.com/KeylorBrenes/aes-sandbox-gastos) experiment, an expense-tracking app in .NET 10 + React where AES was applied with real agents on four items (EN-001, US-001, CH-001, US-002), and was hardened in [aes-todo](https://github.com/KeylorBrenes/aes-todo) (Rust + React). What says "tested" was used there; what says "simulation" was tested with test repositories and data when publishing a version, but not yet in a real cycle.
 
@@ -57,6 +57,7 @@ It is a starting point, not a prescriptive profile. The stack-specific parts (.N
 | `ci/label-approver.sh` | L3 | Who put on each approval label (not the agents' identity) | Simulation |
 | The workflow's SAST step | L3 | Semgrep with OWASP rules on what each task adds: `ERROR` fails the task; the rest is recorded as defects | `--baseline-commit` (only new findings) and `--error` by severity: tested with Semgrep 1.184 locally; the workflow step, in simulation |
 | `ci/ocr-review.sh`, `ci/ocr-report.mjs` | L3 | The second review of each task (Open Code Review in native mode, optional): annotates the PR, keeps one summary comment, fails only on a new critical finding unless you dismiss it with `aes:review-dismissed`; without a token it is skipped with a warning | Report: tested with a sample; the workflow step, in simulation |
+| `ci/aes-comment-width.sh` | L3 | No comment line past the project's width (formatters do not wrap comments). The adapter's `stack_validate` calls it, so `validate.sh` catches it locally (2.8.0) | Tested on aes-todo (same result as its BUG-005.verify) |
 | `ci/stack.sh`, `.github/actions/aes-stack/`, `ci/stack.exempt` | — | **The stack adapter** (2.5, the project's seeds): the only place that knows the stack. Declares ecosystems, languages and tools; one audit per ecosystem; `stack_validate`. Both workflows use the same action. Written at inception with the `aes-stack` skill | Tested on aes-todo (npm + cargo) |
 | `ci/stack-check.sh`, `ci/ecosystems.tsv` | L3 | The stack contract (2.5): what the repository contains (18 package ecosystems, 18 languages) against the adapter; fails closed on anything undeclared, an ecosystem without audit or a missing tool | Tested on aes-todo, including a new language mid-project and an exemption |
 | `ci/audit.sh`, `.github/workflows/aes-audit.yml` | L3 | The project's dependency audit (2.4, a seed to adapt): it blocks a PR only when the PR changes dependencies, and a release; weekly on `dev`, it opens an issue | Simulation |
@@ -224,7 +225,7 @@ It goes step by step like `aes-doctor.sh`: requirements, the project's version, 
 
 **Projects in another language.** What the update writes into the project goes in its language (`AES_LANG`): the backlog row (following your rows: how you spell "accepted", the release of your last chore), the documents a migration creates, the PR. A seed you translated, such as `CLAUDE.md`, cannot be merged by lines: with Claude Code on the PATH, it applies AES's change in the file's own language, in a temporary folder with only that file and the diff, and the result is checked (no conflict markers, the line count moves as the diff says). Without Claude Code, or with `--no-agent`, it is left to you with only what AES changed (`.aes/update/<version>/<file>.aes-diff`, also in the PR). The version line ("AES 2.5.0") is updated in any language without either.
 
-In a project before 2.6 the script is not there yet: run it once from a copy of AES (`bash scripts/aes-update.sh <project>` from AES 2.7.4 or later).
+In a project before 2.6 the script is not there yet: run it once from a copy of AES (`bash scripts/aes-update.sh <project>` from AES 2.8.0 or later).
 
 ## Branch convention
 
