@@ -253,11 +253,12 @@ pr_rule() { # $1 allowed methods (JSON) or empty
       dismiss_stale_reviews_on_push:false, require_last_push_approval:false,
       required_review_thread_resolution:false} + (if $m then {allowed_merge_methods:$m} else {} end))}]'
 }
-# Not "up to date before merging" (2.7.1): with several PRs, each merge would restart every other PR's
+# aes/verifier (2.7.2): a task merges only with the verifier's PASS, not even by hand; aes-flow.yml marks
+# every other PR "not a task". Not "up to date before merging" (2.7.1): with several PRs, each merge would restart every other PR's
 # CI one after another. aes-flow.yml updates only the PRs whose files overlap what reached the branch.
 ci_rules='[{"type":"deletion"},{"type":"non_fast_forward"},
   {"type":"required_status_checks","parameters":{"strict_required_status_checks_policy":false,
-   "required_status_checks":[{"context":"aes"}]}}]'
+   "required_status_checks":[{"context":"aes"},{"context":"aes/verifier"}]}}]'
 if ! ruleset ci-branches '["refs/heads/main","refs/heads/dev"]' '[]' "$ci_rules"; then
   warn "GitHub did not accept the rulesets: in private repos they need GitHub Pro or Team."
   warn "CI will run anyway, but nothing will prevent merging with CI red. Make the repo public or upgrade the plan, and run again."
@@ -306,9 +307,9 @@ if [[ -n "$dir" && $dry -eq 0 && $dir_check -eq 1 ]]; then
     if GH_TOKEN=$tok gh api "repos/$repo" --silent 2>/dev/null; then ok "the app's token is valid and has access to the repo"
     else warn "the app's token is valid, but it does not see $repo yet (check the previous step)"; fi
     perms=$(cd "$dir" && bash .claude/scripts/gh-app-token.sh --permissions 2>/dev/null || echo '{}')
-    for p in contents pull_requests; do
+    for p in contents pull_requests statuses; do
       [[ "$(jq -r --arg p "$p" '.[$p] // "none"' <<< "$perms")" == write ]] \
-        || warn "the app does not have $p = write: adjust it in the app (Permissions) and accept the change in the installation"
+        || warn "the app does not have $p = write: adjust it in the app (Permissions; statuses is \"Commit statuses\") and accept the change in the installation"
     done
     [[ "$(jq -r '.workflows // "none"' <<< "$perms")" == none ]] \
       || warn "the app has the Workflows permission: AES leaves it at No access so that the agents cannot change the CI that judges them. You apply workflow changes with .claude/scripts/aes-workflow.sh"

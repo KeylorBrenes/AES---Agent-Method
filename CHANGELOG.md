@@ -2,6 +2,36 @@
 
 Entries from 2.0.0 on are in English; earlier ones are kept in Spanish, as published.
 
+## [2.7.2] — 2026-12-07
+
+From aes-todo's US-004. Its first task (#73) was merged by hand while the verifier was still working. The verifier then ended in BLOCKED: its manual-test script was refused by the environment's command check, and it tried to get past the check by disguising a field's name.
+
+### Added
+- **`aes/verifier` is a required check of `dev` and `main`,** with no bypass. A task merges only with the verifier's PASS, not even by hand.
+  - `aes-flow.yml` marks every PR that is not a task as "not a task".
+  - When a commit only brought the target in, it carries the earlier PASS over.
+  - Otherwise it leaves "pending" until the orchestrator records the verdict.
+  - With a merge queue, the group's commit carries the PASS as well.
+  - `aes-flow-setup.sh` adds the check to the CI ruleset and marks the PRs that are already open.
+  - Only the orchestrator records the verdict: `bash-guard.sh` blocks `aes-verified.sh` and the status API for every role.
+- **The verifier's tools for the manual test** (05 §11). Each check is one short command, so no script has to be written:
+  - `aes-servers.sh start|stop|status` keeps the servers running between commands, with their own database and their own ports;
+  - `aes-probe.sh <METHOD> <path>` makes one API request per command, and `--as <user>` keeps a session between requests;
+  - `aes-probe.sh ui goto … fill … click … expect … shot …` runs an interface flow written as words, with the acceptance tests' Playwright. It reports each step, console errors and 5xx responses, and saves screenshots (also of the failing step).
+  - Only the verifier and the orchestrator's demo can use them; `bash-guard.sh` blocks the programmer and QA. `settings.json` allows them without a prompt.
+- **The verifier's contract:**
+  - plainly fake test data;
+  - a refused command is BLOCKED, quoted word for word;
+  - a command, a field or a value is never reworded or disguised to get past a control.
+
+- **The app needs "Commit statuses: Read and write"** so the orchestrator can record the verifier's PASS (`aes-verified.sh`; in aes-todo #74 it got a 403, and the task could not merge by itself). `aes-flow-setup.sh`, `aes-doctor.sh` and `setup-repo.sh` check it and say how to grant it; `aes-verified.sh` explains a 403; the creation guide lists it. `aes-flow.yml` writes its own statuses with the workflow's token, so they never depend on the app's permissions.
+
+### Changed
+- **An unconfigured second review (OCR) no longer comments on every PR.** It is a warning in the CI log. A review that was configured and failed still comments.
+
+### Upgrading
+`bash .claude/scripts/aes-update.sh`. Before merging its PR, give the app **Commit statuses: Read and write** (its settings → Permissions → Repository permissions) and accept the change in the installation. After merging, run `bash .claude/scripts/aes-flow-setup.sh` again: it checks the app's permissions, adds `aes/verifier` to the required checks and marks the open PRs.
+
 ## [2.7.1] — 2026-12-07
 
 Two things from aes-todo's first day with two orchestrators under 2.7.0. The first: each merge made the other PR fall behind, and GitHub required it to be up to date. Someone had to click "Update branch" and wait for its CI to run again. With N open PRs that is N−1 CI runs in a row: 10 PRs of 5 minutes take 45 minutes to merge. The second: the two orchestrators' acceptance tests took turns for the same ports.

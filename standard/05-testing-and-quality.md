@@ -249,6 +249,8 @@ Additional rules:
 - **No manual test, no `PASS`.** If the track requires it and the verifier could not do it, the result is `BLOCKED`, not `PASS`: automated tests, even passing, do not replace it. In the AES sandbox, a verifier skipped it because "the acceptance tests already use real servers".
 - Manual testing uses **different data** from the automated tests.
 - Servers are started and stopped with a tool that **always** stops what it started and only that, on its own temporary data, and that fails if the port is already in use instead of reusing someone else's server (06 §10).
+- **The verifier has its own tools for it, made of short commands** (2.7.2). Starting and stopping the servers is one command each. An API request is one command, and it keeps a user's session between requests. An interface flow is written as steps in words (go to, fill, click, expect text, screenshot). The verifier writes no script: in aes-todo, a long script written to a temporary file was refused by the environment's command check, and the task had no manual test (US-004). These tools are the verifier's and the demo's; the programmer and QA prove their work with tests.
+- **A refused command is a `BLOCKED`, never a rewording.** Renaming a field, disguising a value or splitting a command to get past a control is an agent failure, not a workaround (aes-todo US-004).
 - In a **re-verification** after a `FAIL` cycle, all the automated evidence is checked again (the new commit's CI or a re-run, 06 §9), but the manual test covers what the cycle changed plus a short regression pass over the task's main flows.
 
 ## 12. What CI runs in each phase
