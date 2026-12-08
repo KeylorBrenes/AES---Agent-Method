@@ -2,6 +2,23 @@
 
 Entries from 2.0.0 on are in English; earlier ones are kept in Spanish, as published.
 
+## [2.7.4] — 2026-12-08
+
+aes-todo's BUG-008, on its task PR (#83). The orchestrator waited for CI with `gh pr checks --watch` before delegating the verifier. That command waits for every check, and since 2.7.2 one of them is `aes/verifier`, the verifier's own result, which stays pending until the verifier reports. The other two checks turned green, and the wait never ended.
+
+### Fixed
+- **`aes-ci.sh <PR>` waits for a PR's CI and leaves out `aes/verifier`.** It exits 0 when CI is green and 1 when it is red. It prints the commit and the link of each check, which the verifier's delegation needs. If a new commit arrives while it waits, it starts over on that one. `--once` reports the current state without waiting. It reads the checks with REST, under the agents' identity.
+- `aes-cycle` uses it in both waits (the specification PR and each task PR), and says not to use `gh pr checks --watch`.
+- The verifier's contract says that `aes/verifier` pending is its own result, not a CI check.
+
+### Added
+- **Two feedback rules** (05 §13), from BUG-008's retrospective. Both are carried out in each project.
+  - **Isolated tests run in parallel**, with one server per worker on a port of its own. In aes-todo the acceptance suite ran on a single worker because of a fixed port, and it took 3 of the 5.5 minutes of the task's CI.
+  - **A rule about the code itself goes in the stack adapter's lint**, not only in a `.verify`. A 103-column comment cost a FAIL cycle that `validate.sh` would have caught on the programmer's machine. The short path says so when a defect's `.verify` checks such a rule.
+
+### Upgrading
+`bash .claude/scripts/aes-update.sh`. An orchestrator that is waiting right now can be stopped: if `aes` and `flow` are green, it delegates the verifier.
+
 ## [2.7.3] — 2026-12-07
 
 aes-todo's BUG-008. A server test set a lock to "now + 0.2 s" and read it in a second query. A slow CI runner read it after the lock had expired, and the test turned red a PR that only changed the backlog. It is the second time in two days that time broke a test: in US-025, the acceptance tests had assumed that installing Playwright's clock stops it.
