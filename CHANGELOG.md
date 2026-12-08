@@ -2,6 +2,34 @@
 
 Entries from 2.0.0 on are in English; earlier ones are kept in Spanish, as published.
 
+## [2.8.0] — 2026-12-08
+
+aes-todo kept finding the same kind of cost late: a fixed port that kept acceptance on one worker, a convention that only CI checked, a test that depended on time, shared files where every story collided. Each one was fixed in aes-todo with a chore, and a new project would find them all again. This version turns them into a checklist that a new project goes through before its first item.
+
+### Added
+- **The `aes-harness` skill.** It is a checklist of 18 items in five groups:
+  - CI under the budget;
+  - what CI would catch, caught on the role's machine;
+  - tests that do not flake;
+  - several items at once without collisions;
+  - the platform set up before the first PR.
+
+  Each item has the rule, the aes-todo case it comes from, and how to check it. It has two modes:
+  - **At inception**, before EN-001's design: each item becomes a rule in the profile's "Feedback speed" section, a piece of EN-001, or "n/a" with a reason. `aes-inception` step 9 calls it.
+  - **As an audit of an existing project**: a table of `ok`/`gap`/`n/a` with measurements, and one chore per gap, ordered by what it costs today.
+- **`ci/aes-comment-width.sh <max> <paths>`** (AES-owned). No comment line goes past the project's width.
+  - Formatters do not wrap comments; rustfmt's `comment_width` is nightly-only.
+  - It knows the comment markers of about 30 extensions, and it ignores markers inside strings.
+  - The adapter's `stack_validate` calls it, so `validate.sh` catches a long comment on the role's machine.
+  - On aes-todo it finds the same lines as its `BUG-005.verify` (31 of 31 at 80 columns).
+- `aes-stack` and 05 §13: a rule about the code is a lint rule in the adapter.
+
+### Fixed
+- The 2.7.3 time check looked for Rust's `#[cfg(test)]` literally. It now uses `AES_INLINE_TESTS_RE`, like the rest of the guard.
+
+### Upgrading
+`bash .claude/scripts/aes-update.sh`, then ask the orchestrator to run `aes-harness` in audit mode. It gives you the table and the chores.
+
 ## [2.7.4] — 2026-12-08
 
 aes-todo's BUG-008, on its task PR (#83). The orchestrator waited for CI with `gh pr checks --watch` before delegating the verifier. That command waits for every check, and since 2.7.2 one of them is `aes/verifier`, the verifier's own result, which stays pending until the verifier reports. The other two checks turned green, and the wait never ended.
