@@ -11,6 +11,11 @@ aes-todo's BUG-008, on its task PR (#83). The orchestrator waited for CI with `g
 - `aes-cycle` uses it in both waits (the specification PR and each task PR), and says not to use `gh pr checks --watch`.
 - The verifier's contract says that `aes/verifier` pending is its own result, not a CI check.
 
+### Added
+- **Two feedback rules** (05 §13), from BUG-008's retrospective. Both are carried out in each project.
+  - **Isolated tests run in parallel**, with one server per worker on a port of its own. In aes-todo the acceptance suite ran on a single worker because of a fixed port, and it took 3 of the 5.5 minutes of the task's CI.
+  - **A rule about the code itself goes in the stack adapter's lint**, not only in a `.verify`. A 103-column comment cost a FAIL cycle that `validate.sh` would have caught on the programmer's machine. The short path says so when a defect's `.verify` checks such a rule.
+
 ### Upgrading
 `bash .claude/scripts/aes-update.sh`. An orchestrator that is waiting right now can be stopped: if `aes` and `flow` are green, it delegates the verifier.
 
