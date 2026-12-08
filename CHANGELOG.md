@@ -2,6 +2,22 @@
 
 Entries from 2.0.0 on are in English; earlier ones are kept in Spanish, as published.
 
+## [2.7.3] — 2026-12-07
+
+aes-todo's BUG-008. A server test set a lock to "now + 0.2 s" and read it in a second query. A slow CI runner read it after the lock had expired, and the test turned red a PR that only changed the backlog. It is the second time in two days that time broke a test: in US-025, the acceptance tests had assumed that installing Playwright's clock stops it.
+
+### Added
+- **No test waits for real time** (05 §2.7). Logic that depends on time takes the clock, or "now", as a parameter, and its tests pass a fixed one. The arithmetic goes in a pure function that is tested without a clock. A browser test uses Playwright's clock: `install` sets it, but only `pauseAt` or `setFixedTime` stop it.
+- **The guard rejects a new test line that waits for real time.** That is a sleep (Rust, Python, Java, .NET, shell), `waitForTimeout`, a `setTimeout` wait, or a sub-second offset from "now". It also checks Rust's `#[cfg(test)]` modules inside the source files, where BUG-008 was.
+  - It runs on `qa/` branches too.
+  - Fixtures, helpers and `.verify` scripts are left out, because polling for a server to come up is a wait on purpose.
+  - `aes:markers-approved` accepts a wait the human has looked at. `AES_TIMING_RE` replaces the pattern.
+- The design note says how a timed piece of logic gets its clock; the contracts of the programmer and QA say the same.
+- The 2.7.3 migration lists the tests that already wait for real time. The guard only rejects new ones.
+
+### Upgrading
+`bash .claude/scripts/aes-update.sh`.
+
 ## [2.7.2] — 2026-12-07
 
 From aes-todo's US-004. Its first task (#73) was merged by hand while the verifier was still working. The verifier then ended in BLOCKED: its manual-test script was refused by the environment's command check, and it tried to get past the check by disguising a field's name.
