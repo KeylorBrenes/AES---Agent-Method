@@ -2,6 +2,26 @@
 
 Entries from 2.0.0 on are in English; earlier ones are kept in Spanish, as published.
 
+## [2.9.2] — 2026-12-08
+
+aes-todo #101. US-026 and US-005 closed within minutes of each other. US-005's close branch was opened before US-026's close merged, and its PR was opened after. Both closes had added a row to `specs/active-stories.txt` and to the metrics table of `docs/harness-findings.md`, so the PR was born in conflict.
+
+GitHub runs no workflow on a PR in conflict. It showed "Checks awaiting conflict resolution", and no `dev` push came after it, so `aes-flow.yml` never marked it `aes:conflict`. The orchestrator waited on `aes` and `aes/verifier` with nothing to tell it why.
+
+### Fixed
+- **`aes-ci.sh` exits 4 at once when the PR conflicts with its base.** It lists the files and says what to run. Before, it waited up to its hour.
+- **`.claude/scripts/aes-sync.sh <branch>`** brings `dev` into a branch, in its worktree, with a merge commit.
+  - **When the conflicts are only in lists every item appends to** (`AES_UNION_RE`: `specs/active-stories.txt`, `docs/harness-findings.md`, `docs/feature-map.md`), it keeps both sides' rows, commits and pushes.
+  - **Any other conflicting file** undoes the merge and is listed with its owner: docs and specs go to the orchestrator, acceptance tests to QA, and the rest to the programmer or the mechanic.
+  - The backlog is never merged this way: two closes that edit one row must not both survive.
+- **The close runs `aes-sync.sh` before opening its PR**, and again on exit 4. Task PRs use it on exit 4 too.
+- **`aes-probe.sh ui` in Git Bash** (a finding of US-005's verifier):
+  - Git Bash turned a step like `/login` into `C:/Program Files/Git/login` before node saw it. The steps now pass untouched, and the script converts its two paths with `cygpath`.
+  - `click <text>` clicked a heading with the button's words, because `.or()` takes whatever comes first in the page. It now tries a button, then a link, then any text.
+
+### Upgrading
+`bash .claude/scripts/aes-update.sh`. To unblock a close PR that is already in conflict: `bash .claude/scripts/aes-sync.sh spec/<ID>-close`.
+
 ## [2.9.1] — 2026-12-08
 
 aes-todo #96 (qa/US-026). The human approved it a few seconds after #95 (qa/US-005) merged. `aes-flow.yml` was bringing #96 up to date with `dev` because both PRs touched the same files. The approval's run tried to turn on auto-merge on the old head, and GitHub refused with "Head branch is out of date". The flow left a comment asking for a manual merge, so the human had to turn auto-merge on by hand.

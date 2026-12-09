@@ -1,6 +1,6 @@
 # Reference implementation — Claude Code with subagents
 
-An implementation of AES 2.9.1 with **Claude Code** as the orchestrator's harness: the main session is the orchestrator (on the most capable model available, because it also decides each task's design) and the `qa`, `programmer`, `mechanic` and `verifier` roles are subagents with their own context, model and permissions, or, according to the binding, they run in **OpenCode** with another provider (section "Roles in OpenCode"). GitHub hosts the repository, the CI and the branch protection.
+An implementation of AES 2.9.2 with **Claude Code** as the orchestrator's harness: the main session is the orchestrator (on the most capable model available, because it also decides each task's design) and the `qa`, `programmer`, `mechanic` and `verifier` roles are subagents with their own context, model and permissions, or, according to the binding, they run in **OpenCode** with another provider (section "Roles in OpenCode"). GitHub hosts the repository, the CI and the branch protection.
 
 It comes out of the [aes-sandbox-gastos](https://github.com/KeylorBrenes/aes-sandbox-gastos) experiment, an expense-tracking app in .NET 10 + React where AES was applied with real agents on four items (EN-001, US-001, CH-001, US-002), and was hardened in [aes-todo](https://github.com/KeylorBrenes/aes-todo) (Rust + React). What says "tested" was used there; what says "simulation" was tested with test repositories and data when publishing a version, but not yet in a real cycle.
 
@@ -34,6 +34,7 @@ It is a starting point, not a prescriptive profile. The stack-specific parts (.N
 | `.claude/scripts/aes-queue.mjs` | — | Your queue: conflicts, approvals, red CI, dependencies, merging, in the order to act on them. The orchestrator shows it at the start of each session | Tested with aes-todo's PRs |
 | `.claude/scripts/aes-servers.sh` | — | The manual test's servers, kept running between commands (`start [--web]`, `stop`, `status`): own database, own ports, they stop by themselves after 30 minutes (2.7.2) | Tested |
 | `.claude/scripts/aes-probe.sh`, `aes-ui.mjs` | — | One check per short command: an API request (`--as <user>` keeps a session, `--json`), or an interface flow as words (`ui goto … fill … click … expect … shot …`, with the acceptance tests' Playwright). The verifier's and the demo's; the programmer and QA cannot use them (`bash-guard.sh`) | Tested: API with a session; a UI flow, a failing step with its screenshot |
+| `.claude/scripts/aes-sync.sh` | — | Brings `dev` into a branch: conflicts only in append-only lists (`AES_UNION_RE`) keep both sides' rows and are pushed; any other is listed with its owner and the merge undone (2.9.2) | Tested on aes-todo #101 (two closes at once) |
 | `.claude/scripts/aes-record.sh` | — | `AES_RECORD` (full or lean, 2.9.0): the mode, the closes since the last failure and a suggestion; `lean`/`full` changes it in one go (a T0 with its backlog row, the app opens the PR, your gh approves it, auto-merge, pull), with no agent | Tested on aes-todo (status) |
 | `.claude/scripts/aes-harness.sh` | — | The `aes-harness` checklist's 12 items a program can check (CI time against the budget and its slowest steps, build and browser caches, fixture, parallel acceptance, formatter, comment width, time in tests, hot files, migrations, the profile). It runs on its own in `aes-update.sh`, before each release and at an over-budget close (2.8.1) | Tested on aes-todo |
 | `.claude/scripts/aes-ci.sh` | — | Waits for a PR's CI and says green or red, leaving out `aes/verifier` (2.7.4: `gh pr checks --watch` waits for it, and it is pending until the verifier reports); prints the commit and the links for the verifier | Tested |
@@ -227,7 +228,7 @@ It goes step by step like `aes-doctor.sh`: requirements, the project's version, 
 
 **Projects in another language.** What the update writes into the project goes in its language (`AES_LANG`): the backlog row (following your rows: how you spell "accepted", the release of your last chore), the documents a migration creates, the PR. A seed you translated, such as `CLAUDE.md`, cannot be merged by lines: with Claude Code on the PATH, it applies AES's change in the file's own language, in a temporary folder with only that file and the diff, and the result is checked (no conflict markers, the line count moves as the diff says). Without Claude Code, or with `--no-agent`, it is left to you with only what AES changed (`.aes/update/<version>/<file>.aes-diff`, also in the PR). The version line ("AES 2.5.0") is updated in any language without either.
 
-In a project before 2.6 the script is not there yet: run it once from a copy of AES (`bash scripts/aes-update.sh <project>` from AES 2.9.1 or later).
+In a project before 2.6 the script is not there yet: run it once from a copy of AES (`bash scripts/aes-update.sh <project>` from AES 2.9.2 or later).
 
 ## Branch convention
 
