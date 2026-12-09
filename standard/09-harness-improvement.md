@@ -51,6 +51,12 @@ A line in the persistent instructions is the weakest control: the agent can igno
 
 The retrospective is brief: patterns, one control per pattern and open decisions. The detail is already in the findings log and the failure log; copying it into the retrospective doubles the orchestrator's writing cost.
 
+**How much to record (2.9.0).** Recording pays while the project and its harness are learning. In a stable build most notes say "it went well", and writing them costs model time and money that teach nobody anything. `AES_RECORD` in `.claude/aes.env` sets the amount:
+- **`full`** (the default) records findings, failures and decisions during the cycle, and the retrospective and the metrics at every close.
+- **`lean`** records by exception. It keeps only what went wrong (a FAIL cycle, a BLOCKED, a human intervention, CI over the budget) with its control, and the product's decisions. The retrospective and the metrics are written only for an item where one of those happened.
+
+`aes-record.sh` suggests `lean` after ten closes in a row that add no failure, and `full` again when two of the last five closes add failures. The human changes the mode with that same script: it is a T0 that needs no agent.
+
 ## 4. Evaluating harness changes
 
 Changes to persistent instructions, skills, hooks or permissions SHOULD be checked with at least one representative task before being considered good. An instruction that does not change the observed behaviour is removed: it takes up context without contributing.
