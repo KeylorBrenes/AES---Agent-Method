@@ -2,6 +2,17 @@
 
 Entries from 2.0.0 on are in English; earlier ones are kept in Spanish, as published.
 
+## [2.9.1] — 2026-12-08
+
+aes-todo #96 (qa/US-026). The human approved it a few seconds after #95 (qa/US-005) merged. `aes-flow.yml` was bringing #96 up to date with `dev` because both PRs touched the same files. The approval's run tried to turn on auto-merge on the old head, and GitHub refused with "Head branch is out of date". The flow left a comment asking for a manual merge, so the human had to turn auto-merge on by hand.
+
+### Fixed
+- **Auto-merge tries again when the branch moves under it.** On "out of date", "was modified" or "head/base branch", `aes-flow.yml` waits 20 s and tries again on the new head, up to five times. Any other error still ends in the comment for the human.
+- Note: the second CI run on #96 was not an error. When two open PRs touch the same files, the one still open is updated and tested again on top of the other (2.7.1). Without that run, the merge could break `dev`.
+
+### Upgrading
+`bash .claude/scripts/aes-update.sh`. This change is in a workflow, so it goes in the update's second commit, under your identity, like every workflow change.
+
 ## [2.9.0] — 2026-12-08
 
 In aes-todo the close reports are useful, but in a stable build the notes and retrospectives mostly say "it went well", and writing them costs model time and money. Recording is now optional. Changing the mode is a tiny change, so it needs no agent either.
