@@ -179,8 +179,10 @@ if [[ -f "$envf" ]]; then
 fi
 
 # Regression and .gitignore (02 §11, the reference's README).
-mkdir -p "$target/specs"
-[[ -f "$target/specs/active-stories.txt" ]] || : > "$target/specs/active-stories.txt"
+# One empty file per item in regression (2.10.0): specs/active/<ID>. A shared list conflicted when two items
+# closed at once (aes-todo #101). A project that already has specs/active-stories.txt keeps it: both are read.
+mkdir -p "$target/specs/active"
+[[ -n "$(ls -A "$target/specs/active" 2>/dev/null)" ]] || : > "$target/specs/active/.gitkeep"
 touch "$target/.gitignore"
 for line in .aes/ .claude/settings.local.json .claude/worktrees/; do
   grep -qxF "$line" "$target/.gitignore" || printf '%s\n' "$line" >> "$target/.gitignore"
