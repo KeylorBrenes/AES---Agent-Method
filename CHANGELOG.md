@@ -2,6 +2,34 @@
 
 Entries from 2.0.0 on are in English; earlier ones are kept in Spanish, as published.
 
+## [2.11.0] — 2026-12-09
+
+Four closes in aes-todo on the same day (BUG-007, US-008, US-006, US-018), with three items in parallel. None had a FAIL cycle, but there were five BLOCKEDs, four red CI runs, and 6 to 9 human interventions per item. Their retrospectives proposed controls that belong in AES, not in the project. This version adds them.
+
+### Added
+- **No role stashes** (BUG-007 P1). The stash stack is shared by every worktree of the repo, so one role's stash could be popped into another role's work. `bash-guard.sh` refuses `git stash` for the programmer, QA and the mechanic, and suggests a commit or a patch file instead.
+- **A note without its item is refused when several items are in progress** (BUG-007 P2). Before, it went to `.aes/`, and the first close took it: BUG-007 swallowed two notes from other sessions. `consolidate` also leaves item-less notes alone while another item is in progress.
+- **`aes-wt.sh delegate` refuses a task branch whose `specs/<ID>/` is older than `origin/dev`'s** (US-008 P2). An amendment had merged and the branch was not brought up to date, so the programmer read the old `.scope` and returned the same BLOCKED twice. The message says to run `aes-sync.sh <branch>`, which now also works on a task branch that exists only locally.
+- **The programmer and QA run the guard before reporting** (US-018 P3, four red runs in #104 and #105):
+  - the programmer runs the full guard;
+  - QA runs it with `--helpers`.
+
+  A repeated helper or a file outside the surface is cheaper to see locally.
+- **QA takes an expected order, normalization or format from the platform's function** (`Intl.Collator`, `Intl.DateTimeFormat`), never writing it by hand (US-018 P1: a wrong order for AC-03 cost an extra PR).
+- **The design note has four new rules:**
+  - **Shared test code goes in the surface.** A new test file next to others of the same kind puts the suite's shared module in its surface; `aes-guard.sh --helpers` shows what is already shared. This comes from US-008 P1 and US-018 P3.
+  - **Check other items' tests before changing a shared piece.** `grep` them for queries that assume today's shape, such as a button without a name (US-006 P3).
+  - **Size by layer.** Tests grew to about twice the estimate whenever the note had full case tables (US-006, US-008, US-018). Estimate the CSS and each interface state on their own lines. More than two case tables, or more than one component with loading states, means splitting the work by layer or by component.
+  - **Commits that build.** A commit that changes a component's props includes the code that passes them (US-006 P5).
+- **`aes-cycle` has four changes:**
+  - `aes-items.mjs overlap` runs as soon as the plan's `.scope` files are written (US-006 P1).
+  - A split task starts on new branches from `origin/dev`, and nobody rewrites the old branch (US-018 P4).
+  - When another item changes what this item's tests use, bring `dev` in and run this item's acceptance tests against the real code before the last task's PR (US-006 P4).
+  - The retrospective no longer copies the metrics table, which is already in the record.
+
+### Upgrading
+`bash .claude/scripts/aes-update.sh`.
+
 ## [2.10.0] — 2026-12-09
 
 With several items in flight, aes-todo met conflicts every day: #101 (two closes appended to the same lists) and #105 (two items changed the same test helper). Teams avoid most of them by organizing the work, not by resolving them faster. Two practices from teams are now part of AES.
