@@ -2,6 +2,35 @@
 
 Entries from 2.0.0 on are in English; earlier ones are kept in Spanish, as published.
 
+## [2.9.0] — 2026-12-08
+
+In aes-todo the close reports are useful, but in a stable build the notes and retrospectives mostly say "it went well", and writing them costs model time and money. Recording is now optional. Changing the mode is a tiny change, so it needs no agent either.
+
+### Added
+- **`AES_RECORD` in `.claude/aes.env`: `full` (the default) or `lean`** (09 §1).
+  - `lean` records by exception. During the cycle it notes only what went wrong (a FAIL cycle, a BLOCKED, a human intervention, a denied action) and the product's decisions.
+  - At close it still does what the product needs: the status, the feature map, the decisions in the story, deleting the plan, the deferred defects, and consolidating the notes (a script).
+  - The retrospective, the metrics row and the review of the controls' layers are written only for an item where something went wrong.
+  - In `lean`, `aes-note.sh finding` does not record a confirmation, a friction or an idea, even if a role calls it.
+- **`.claude/scripts/aes-record.sh`**:
+  - **With no argument**, it prints the mode, the closes since the last failure, and a suggestion. It suggests `lean` after `AES_RECORD_LEAN_AFTER` (10) closes in a row with no new FL entry, and `full` again when 2 of the last 5 closes added failures. Every close runs it, and the orchestrator passes the suggestion to the human.
+  - **`lean` or `full`** changes the mode in one go, with no agent and no model tokens:
+    1. a `chore/CH-NNN` T0 with its backlog row;
+    2. the agents' app opens the PR, and your own gh approves it;
+    3. auto-merge merges it when CI is green, and your checkout pulls dev.
+
+    If CI turns red or 20 minutes pass, it stops and says where.
+
+### Fixed
+- **A T0 that touched code could not be done** (aes-todo CH-016). The short path sends a T0 to the mechanic on `chore/CH-NNN-…`, but `role-guard.sh` only let the mechanic write on `task/` branches, and the orchestrator cannot write `src/`. The mechanic may now write on `chore/<ID>-…`:
+  - outside protected paths;
+  - inside `specs/<ID>/<ID>.scope`, if the orchestrator publishes one. The short path asks for one for a split or a rename across many files.
+
+  The orchestrator still writes only a T0 that touches no code or tests. The mechanic's contract says so.
+
+### Upgrading
+`bash .claude/scripts/aes-update.sh` adds `AES_RECORD="full"` to your `aes.env`. When you want to switch: `bash .claude/scripts/aes-record.sh lean`.
+
 ## [2.8.1] — 2026-12-08
 
 2.8.0's `aes-harness` had to be remembered: it ran at inception, and after that only when someone asked for an audit. There are many scripts, and a person forgets one. The checks a program can make now run on their own.
