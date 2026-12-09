@@ -2,6 +2,34 @@
 
 Entries from 2.0.0 on are in English; earlier ones are kept in Spanish, as published.
 
+## [2.10.0] — 2026-12-09
+
+With several items in flight, aes-todo met conflicts every day: #101 (two closes appended to the same lists) and #105 (two items changed the same test helper). Teams avoid most of them by organizing the work, not by resolving them faster. Two practices from teams are now part of AES.
+
+### Changed
+- **One file per item instead of shared lists.** Each item now writes only its own files at close:
+  - `docs/records/<ID>.md` is the item's record, with three parts:
+    - its findings;
+    - its failures, numbered `FL-<ID>-N`, so two closes can no longer both take FL-024;
+    - its metrics row.
+
+    `aes-note.sh consolidate` and `aes-metrics.mjs --write` write it.
+  - `specs/active/<ID>` is an empty file that puts the item in regression.
+
+  Two items that close at once never touch the same file, so the kind of conflict in #101 cannot happen. Nothing is moved: `docs/harness-findings.md`, `docs/agent-failure-log.md` and `specs/active-stories.txt` keep what they had. The board, `aes-note.sh stats`, `aes-record.sh` and `aes-ctx.sh` (the regression) read the old files and the new ones. `aes-sync.sh` stays as a backup for the old lists and the feature map.
+
+### Added
+- **`aes-items.mjs overlap <ID>`** lists the files this item touches, or plans to, that another item in progress is changing. It compares:
+  - the open branches' changes against `origin/dev`;
+  - the tasks' `.scope` files.
+
+  `docs/` and `specs/` are left out. The command exits 1 if it finds an overlap.
+- **`aes-cycle` runs it** before delegating QA, each task and a T0. A file another item is changing goes in the brief as "do not edit it; add a function or a file of your own". If the overlap cannot be avoided, the PR says `Depends on: #N` so it merges after the other one.
+  - On a copy of the #105 case (two `qa/` branches that both change `tests/acceptance/support/tasks.ts`), it finds the file before any conflict exists.
+
+### Upgrading
+`bash .claude/scripts/aes-update.sh`. Nothing to move: the next close writes `docs/records/<ID>.md` and `specs/active/<ID>`.
+
 ## [2.9.3] — 2026-12-09
 
 aes-todo #105 (qa/US-006). Another session merged US-008 into `dev`, and both had changed `readItems` in `tests/acceptance/support/tasks.ts`. That file is QA's, so the conflict had no owner who could act:
