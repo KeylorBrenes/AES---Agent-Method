@@ -21,6 +21,9 @@ Four closes in aes-todo on the same day (BUG-007, US-008, US-006, US-018), with 
   - **Check other items' tests before changing a shared piece.** `grep` them for queries that assume today's shape, such as a button without a name (US-006 P3).
   - **Size by layer.** Tests grew to about twice the estimate whenever the note had full case tables (US-006, US-008, US-018). Estimate the CSS and each interface state on their own lines. More than two case tables, or more than one component with loading states, means splitting the work by layer or by component.
   - **Commits that build.** A commit that changes a component's props includes the code that passes them (US-006 P5).
+- **Technical amendments can merge without you** (opt-in, `bash .claude/scripts/aes-flow-setup.sh --plan`). A `spec/` PR that changes **only** an item's technical plan (`plan.md`, `TASK-*.md`, `*.scope`) is approved by `aes-flow.yml` (github-actions), and it merges when CI is green. Its review tells you about it. In US-006 these were 3 of your 9 interventions.
+  - The story, its criteria, the `.verify` files and the acceptance tests are still yours. If a later commit adds any of them, the flow dismisses its approval and turns auto-merge off.
+  - `--plan` does three things: it sets `AES_AUTOMERGE_PLAN=1`, lets GitHub Actions approve PRs, and checks `CODEOWNERS`. The template now leaves those three kinds of file without an owner; an existing project adds three lines itself, because `.github/` is yours. `--no-plan` turns the feature off.
 - **`aes-cycle` has four changes:**
   - `aes-items.mjs overlap` runs as soon as the plan's `.scope` files are written (US-006 P1).
   - A split task starts on new branches from `origin/dev`, and nobody rewrites the old branch (US-018 P4).
@@ -28,7 +31,9 @@ Four closes in aes-todo on the same day (BUG-007, US-008, US-006, US-018), with 
   - The retrospective no longer copies the metrics table, which is already in the record.
 
 ### Upgrading
-`bash .claude/scripts/aes-update.sh`.
+`bash .claude/scripts/aes-update.sh`. For technical amendments without your approval:
+1. Add the three lines to the end of `.github/CODEOWNERS` (`/specs/*/plan.md`, `/specs/*/TASK-*.md`, `/specs/*/TASK-*.scope`).
+2. Run `bash .claude/scripts/aes-flow-setup.sh --plan`.
 
 ## [2.10.0] — 2026-12-09
 
