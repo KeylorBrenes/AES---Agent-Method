@@ -1,6 +1,6 @@
 # [Project] — project instructions
 
-Project managed with **AES 2.9.2** (https://github.com/KeylorBrenes/AES---Agent-Method).
+Project managed with **AES 2.9.3** (https://github.com/KeylorBrenes/AES---Agent-Method).
 
 ## At the start of each session
 - **If `docs/backlog.md` does not exist, the project has no planning yet:** before anything else, use the `aes-inception` skill and ask the human for the idea (in blocks of concrete questions). Do not write code or create stories without it.
@@ -28,7 +28,7 @@ Project managed with **AES 2.9.2** (https://github.com/KeylorBrenes/AES---Agent-
 - Validations: `bash ci/validate.sh` (the stack adapter `ci/stack.sh`; its contract: `bash ci/stack-check.sh --tools`. A new ecosystem or language changes the adapter first, in a spec/ PR: the `aes-stack` skill)
 - Dependency audit: `bash ci/audit.sh` (one audit per declared ecosystem; it blocks a PR only if the PR changes dependencies; a T0 `chore/` PR fixes it, AES 04 §10)
 - Acceptance of an item: `bash .claude/scripts/aes-lock.sh servers -- npm --prefix tests/acceptance test -- --grep "@US-001(?![\w-])"` (the lock gives each run its own ports, `AES_PORT_<default>`: several can run at once)
-- A PR's CI: `bash .claude/scripts/aes-ci.sh <n>` (it waits and says green or red; it leaves out `aes/verifier`, the verifier's own result. Not `gh pr checks --watch`, which waits for it forever). Exit 4: the PR conflicts, and GitHub runs no CI on it: `bash .claude/scripts/aes-sync.sh <branch>` (it keeps both sides' rows in the lists every item appends to; the rest goes to its owner)
+- A PR's CI: `bash .claude/scripts/aes-ci.sh <n>` (it waits and says green or red; it leaves out `aes/verifier`, the verifier's own result. Not `gh pr checks --watch`, which waits for it forever). `--merged` keeps waiting until it merges (in the background after asking for an approval). Exit 4: the PR conflicts, and GitHub runs no CI on it: `bash .claude/scripts/aes-sync.sh <branch>` (it keeps both sides' rows in the lists every item appends to; the rest goes to its owner)
 - The harness checklist (CI speed, local checks, flaky tests, collisions): `bash .claude/scripts/aes-harness.sh` (it also runs on each upgrade, release and over-budget close; the `aes-harness` skill for the rest)
 - Task graph: `node .claude/scripts/aes-graph.mjs <ID>` · review checklist: `bash .claude/scripts/aes-ocr.sh rules|plan …`
 - Guard: `BASE_REF=origin/dev TASK_SCOPE_FILE=specs/<ID>/<TASK>.scope bash ci/aes-guard.sh` (an integration group: several `.scope` separated by spaces)

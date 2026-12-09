@@ -2,6 +2,28 @@
 
 Entries from 2.0.0 on are in English; earlier ones are kept in Spanish, as published.
 
+## [2.9.3] — 2026-12-09
+
+aes-todo #105 (qa/US-006). Another session merged US-008 into `dev`, and both had changed `readItems` in `tests/acceptance/support/tasks.ts`. That file is QA's, so the conflict had no owner who could act:
+- QA could not merge, because the hook blocks `git merge` for every subagent;
+- the orchestrator could not write the tests;
+- `aes-wt.sh` could not hand QA a half-done merge.
+
+The orchestrator stopped, correctly, and looked for a way around the conflict. With several items in flight, conflicts are normal, so resolving them has to be part of the cycle. Also, since 2.7.4 the orchestrator stopped watching a PR once its CI was green, so after the human approved, nothing moved until the human wrote again.
+
+### Fixed
+- **The owner of a conflicting file resolves it.** The programmer, QA and the mechanic may now run exactly `git merge [--no-edit] origin/dev|main` and `git merge --abort` in their worktree, in both `bash-guard.sh` and `opencode.json`. Any other merge and any push are still refused. Their contracts say how:
+  1. merge;
+  2. resolve their own files, keeping what both sides meant;
+  3. run their checks and commit (QA's merge is committed by the orchestrator, like the rest of QA's work);
+  4. never push, and never touch another role's file.
+
+  The orchestrator pushes. `aes-sync.sh` lists each file's owner and the exact brief, plus the two-step recipe for a conflict that spans two owners. `aes-cycle` says a conflict is part of the cycle, not a BLOCKED.
+- **`aes-ci.sh <n> --merged`** waits past a green CI until the PR merges, for up to 3 hours. `aes-cycle` asks the orchestrator to run it in the background every time it asks for an approval. The cycle then goes on by itself after the merge, as it did before 2.7.4. It exits 1 on red, 4 on a conflict, and 2 if the PR is closed or the wait times out.
+
+### Upgrading
+`bash .claude/scripts/aes-update.sh`. `opencode.json` changes too: the three roles gain the base merge.
+
 ## [2.9.2] — 2026-12-08
 
 aes-todo #101. US-026 and US-005 closed within minutes of each other. US-005's close branch was opened before US-026's close merged, and its PR was opened after. Both closes had added a row to `specs/active-stories.txt` and to the metrics table of `docs/harness-findings.md`, so the PR was born in conflict.
