@@ -21,6 +21,13 @@ In aes-todo the close reports are useful, but in a stable build the notes and re
 
     If CI turns red or 20 minutes pass, it stops and says where.
 
+### Fixed
+- **A T0 that touched code could not be done** (aes-todo CH-016). The short path sends a T0 to the mechanic on `chore/CH-NNN-…`, but `role-guard.sh` only let the mechanic write on `task/` branches, and the orchestrator cannot write `src/`. The mechanic may now write on `chore/<ID>-…`:
+  - outside protected paths;
+  - inside `specs/<ID>/<ID>.scope`, if the orchestrator publishes one. The short path asks for one for a split or a rename across many files.
+
+  The orchestrator still writes only a T0 that touches no code or tests. The mechanic's contract says so.
+
 ### Upgrading
 `bash .claude/scripts/aes-update.sh` adds `AES_RECORD="full"` to your `aes.env`. When you want to switch: `bash .claude/scripts/aes-record.sh lean`.
 
