@@ -2,6 +2,31 @@
 
 Entries from 2.0.0 on are in English; earlier ones are kept in Spanish, as published.
 
+## [2.12.0] — 2026-12-10
+
+Three closes in aes-todo before its first release: BUG-009, US-009 and US-027. The technical-amendment auto-merge of 2.11.0 worked for the first time (#132: approved by the flow, merged when green). Their retrospectives proposed six changes to AES. Four are here; two are not, and they are explained below.
+
+### Added
+- **`aes-guard.sh --helpers` sees uncommitted work** (US-009 P3). QA delivers without committing, so the local check missed a copied helper that CI then found. Run by hand with a dirty tree, it now compares the working tree, untracked files included, against the merge base. In CI nothing changes.
+- **A `qa/` PR runs the regression's verification commands** (US-027 P1). A QA PR moved a shared constant and left `CH-009.verify` red on `dev`, and only the next task's CI saw it. `aes-ctx.sh` now gives `qa/` the same regression as a task.
+- **`ci/aes-each-commit.sh`: each commit builds on its own** (US-009 P6, US-027 P2). AES merges with merge commits, so every commit reaches `dev`, and the verifier kept finding commits that did not pass lint or typecheck by themselves. The script runs the adapter's new optional **`stack_quick`** (format, lint, typecheck, comment width; seconds, no tests):
+  - `--now` before each commit;
+  - over the branch, each commit checked out in place, before the report.
+
+  The programmer and the mechanic run it. The `stack.sh` seed has a commented `stack_quick` and a `quick` command, and `aes-stack` says when to add it. CI does not run it per commit, because that would multiply its time.
+- **`.claude/scripts/aes-integrate.sh <ID>`: the item's tasks together** (US-009 P2). Tasks that depend only on the contract run at the same time, and no programmer sees the whole item pass. The script merges `dev` and all of the item's `task/<ID>/*` branches in a temporary worktree and runs `@<ID>` there, before the last task's PR. It exits 3 if the task branches conflict with each other. `aes-cycle` asks for it; US-027 did it by hand and passed at the first try.
+- **`aes-design-note` §4 has two new checks:**
+  - each line of "what is not done" is compared with the plan's API table (US-009 P1);
+  - each state type is compared with the rows of "dynamic behaviour" that show two things at once (US-027 P3).
+- **Estimates:** tests at about 1.5 lines per row of the note's case tables (US-027 P4).
+
+### Not done
+- **US-009 P4** (a copied helper under another name that builds the same route literal): the guard already catches a copy whose text matches under another name (2.6.3). Matching by route literals would flag every test that calls the same endpoint.
+- **US-009 P5** (a script that warns when a note has too many case tables): every note in aes-todo has three tables, including the ones that came out the right size, so a count cannot tell them apart. The rule stays in the design note's review, which now says to check it against the budget.
+
+### Upgrading
+`bash .claude/scripts/aes-update.sh`. For `aes-each-commit.sh` to do anything, add `stack_quick` to `ci/stack.sh` and `quick) …` to its dispatch: a `spec/` PR with the `aes-stack` skill.
+
 ## [2.11.0] — 2026-12-09
 
 Four closes in aes-todo on the same day (BUG-007, US-008, US-006, US-018), with three items in parallel. None had a FAIL cycle, but there were five BLOCKEDs, four red CI runs, and 6 to 9 human interventions per item. Their retrospectives proposed controls that belong in AES, not in the project. This version adds them.
