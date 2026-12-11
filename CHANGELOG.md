@@ -2,6 +2,26 @@
 
 Entries from 2.0.0 on are in English; earlier ones are kept in Spanish, as published.
 
+## [2.12.1] — 2026-12-11
+
+The closes of US-007, BUG-010 and BUG-012 in aes-todo proposed four fixes to AES's hooks and scripts, and three rules.
+
+### Fixed
+- **`bash-guard.sh` refuses a `cd` to a path held in a variable** (BUG-012 P1, FL-BUG-012-1). `cd "$p" && …` into a worktree went through, because only a literal `.aes/worktrees` path was checked. The orchestrator's `cd` to `"$x"`, `$(…)` or `` `…` `` is now refused, with the same message: use `aes-wt.sh run` or `git -C`. A literal `cd`, `git -C "$p"`, and the roles' own `cd` are unaffected.
+- **The guard's checks of tests leave out `specs/` and Markdown** (US-007 P7). `specs/` matched `TESTS_RE`, so a design note that quoted `setTimeout(onExpired, 8000)` was a `[timing]` FAIL. The helpers, ports and timing checks now skip plans and notes.
+- **The production budget ignores reindentation and renames** (US-007 P5). It now counts with `-w -M40%`. A block that lost a level and a component renamed with many changes had counted 258 lines against 170. A test with a renamed, reindented 40-line file now counts 2 lines instead of 12.
+- **`aes-ctx.sh` reads the item at the start of a `qa/` or `spec/` branch** (US-007 P8). Before, `qa/US-007-fix` was taken for an item called "US-007-fix".
+- **`aes-update.sh` runs the `.verify` files that read what the update changes**, on the updated tree, before opening its PR (US-007 P6). `EN-001.verify` had turned `dev` red after 2.12.0 merged. Before, the update only warned that they read those files.
+
+### Added
+- **Three rules:**
+  - The design note looks for two breakages that RED cannot show: a new field in an entity's JSON (grep `toEqual({` on that entity) and a text that is shown and also announced (helpers leave out `[aria-live]`). From US-007 P1.
+  - Criteria go to tasks by what their tests assert, not by their title. From US-007 P2.
+  - The part of a defect's criterion that already holds is covered by its story's regression. From BUG-012 P2.
+
+### Upgrading
+`bash .claude/scripts/aes-update.sh`. CH-027 in aes-todo, the `cd` hook, is now in AES.
+
 ## [2.12.0] — 2026-12-10
 
 Three closes in aes-todo before its first release: BUG-009, US-009 and US-027. The technical-amendment auto-merge of 2.11.0 worked for the first time (#132: approved by the flow, merged when green). Their retrospectives proposed six changes to AES. Four are here; two are not, and they are explained below.

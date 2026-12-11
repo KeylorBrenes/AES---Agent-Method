@@ -375,7 +375,16 @@ update_one() {
       while IFS= read -r l; do warn "stack: ${l#::error::AES stack: }"; done < <(grep '^::error::' <<< "$sc")
       fix "the aes-stack skill (in the PR's branch, before merging)"; bad=1; }
   fi
-  for f in "${hits[@]}"; do warn "$f reads what this update changes: if its regression fails, fix it in its own spec/ PR (# aes: no-red), merged to dev first"; done
+  # Run them on the updated tree (2.12.1): a .verify that reads what changed turned dev red after the
+  # update was merged (aes-todo US-007 P6, EN-001.verify after 2.12.0). Better to see it in the update's PR.
+  for f in "${hits[@]}"; do
+    [[ -f "$wt/$f" ]] || continue
+    if (cd "$wt" && AES_VERIFY_TIMEOUT=${AES_VERIFY_TIMEOUT:-180} bash ci/run-verify.sh green HEAD "$f" >/dev/null 2>&1); then
+      ok "$f passes on the updated tree"
+    else
+      warn "$f fails on the updated tree (it reads what this update changes): fix it before merging, in a spec/ PR with # aes: no-red merged to dev first"; bad=1
+    fi
+  done
   (( bad )) || ok "scripts parse$([[ -f "$wt/ci/stack-check.sh" ]] && echo ', stack contract OK')"
 
   # The automatic part of the aes-harness checklist (2.8.1), with the new version's checks: each gap is a
