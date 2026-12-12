@@ -2,6 +2,27 @@
 
 Entries from 2.0.0 on are in English; earlier ones are kept in Spanish, as published.
 
+## [2.13.0] — 2026-12-11
+
+AES compared with [Karpathy's guidelines for LLM coding](https://github.com/multica-ai/andrej-karpathy-skills), which propose four principles. Three were already enforced, mostly by programs rather than prose:
+- **Think before coding:** roles stop with BLOCKED on a design question, and QA lists its assumptions instead of choosing.
+- **Simplicity:** per-task production budgets checked by the guard, and no abstractions without a requirement.
+- **Goal-driven execution:** acceptance tests in RED first, verification commands, and the verifier.
+
+The fourth, **surgical changes**, was only half there. The guard keeps a role inside its surface, but nothing covered edits inside the surface that the task does not need.
+
+### Added
+- **The programmer has two new rules:**
+  - **Surgical changes.** Every changed line traces to the task. Inside the surface too, do not reword comments, rename, reformat or "improve" code the task does not need, and follow the file's style. Remove the imports, variables and functions your change left unused; report dead code that was already there instead of deleting it.
+  - **Simplicity, made concrete.** No option, flag, parameter or error handling for a case the note does not have. If 200 lines could be 50, write the 50.
+- **The mechanic** follows the same surgical rule.
+- **The verifier's checklist (item 8)** now looks for drive-by edits and for speculative options.
+- **Standard 04 §5** names the rule.
+
+### Not done
+- **A guard warning for hunks that only change comments.** Tried on aes-todo's last 12 task PRs, every hunk it found was a legitimate doc comment updated for what the task changed. It would have been noise for the verifier, so the rule stays with the people and roles who can judge it.
+- **Installing the guidelines as a skill alongside AES.** Their "if uncertain, ask" does not fit roles that cannot talk to the human: in AES they report BLOCKED to the orchestrator. The useful part is now in the contracts.
+
 ## [2.12.2] — 2026-12-11
 
 ### Fixed
