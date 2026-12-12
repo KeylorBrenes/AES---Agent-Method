@@ -36,7 +36,7 @@ The first item exposed real problems. The diagnosis showed they were **not the c
 
 ## How it works
 
-Diagrams of the whole cycle and of the control layers, with you and the agents' bot in them: [docs/diagrams](docs/diagrams/README.md) (in Spanish).
+Diagrams of the whole cycle and of the control layers, with you and the agents' bot in them: [docs/diagrams](docs/diagrams/README.md).
 
 ```
 0. Stabilization gate: open defects?                        [CI]

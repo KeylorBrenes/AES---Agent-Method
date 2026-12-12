@@ -2,7 +2,7 @@
   "schema_version": 1,
   "diagram_type": "sequence",
   "meta": {
-    "title": "AES · Un ítem de punta a punta",
+    "title": "AES · One item, end to end",
     "quality_profile": "showcase",
     "column_fit": "spread",
     "viewBox": [
@@ -11,8 +11,8 @@
     ],
     "views": [
       {
-        "id": "contrato",
-        "label": "Firmar el contrato",
+        "id": "contract",
+        "label": "Sign the contract",
         "focus": [
           "persona",
           "orq",
@@ -20,11 +20,11 @@
           "bot",
           "ci"
         ],
-        "note": "QA escribe los tests sin ver código; tú los apruebas antes de programar."
+        "note": "QA writes the tests without seeing code; you approve them before anything is built."
       },
       {
-        "id": "tarea",
-        "label": "Construir y verificar",
+        "id": "task",
+        "label": "Build and verify",
         "focus": [
           "orq",
           "prog",
@@ -32,62 +32,63 @@
           "ci",
           "verif"
         ],
-        "note": "Programador, CI y un verificador independiente; cada uno con su evidencia."
+        "note": "Programmer, CI and an independent verifier, each with its own evidence."
       },
       {
         "id": "bot",
-        "label": "El bot de git",
+        "label": "The agents' bot",
         "focus": [
           "orq",
           "bot",
           "ci",
           "repo"
         ],
-        "note": "Los agentes publican como aes-agent[bot]; la app no tiene permiso de workflows."
+        "note": "Agents publish as aes-agent[bot]; the app has no workflows permission."
       },
       {
-        "id": "humano",
-        "label": "Tus decisiones",
+        "id": "human",
+        "label": "Your decisions",
         "focus": [
           "persona",
           "orq",
           "repo"
         ],
-        "note": "Tú refinas, apruebas el contrato, cada tarea, la demo y el release."
+        "note": "You refine, approve the contract, each task, the demo and the release."
       }
     ],
     "legend": {
       "entries": {
         "default": {
-          "label": "Acción"
+          "label": "Action"
         },
         "emphasis": {
-          "label": "Paso principal"
+          "label": "Main step"
         },
         "security": {
-          "label": "Firma o control"
+          "label": "Approval or control"
         },
         "dashed": {
-          "label": "Aviso al humano"
+          "label": "To the human"
         },
         "return": {
-          "label": "Respuesta"
+          "label": "Reply"
         }
       }
-    }
+    },
+    "locale": "en"
   },
   "participants": [
     {
       "id": "persona",
       "type": "external",
-      "label": "Tú",
+      "label": "You",
       "sublabel": "product owner"
     },
     {
       "id": "orq",
       "type": "backend",
-      "label": "Orquestador",
-      "sublabel": "sesión principal"
+      "label": "Orchestrator",
+      "sublabel": "main session"
     },
     {
       "id": "qa",
@@ -98,19 +99,19 @@
     {
       "id": "prog",
       "type": "frontend",
-      "label": "Programador",
-      "sublabel": "una tarea"
+      "label": "Programmer",
+      "sublabel": "one task"
     },
     {
       "id": "verif",
       "type": "security",
-      "label": "Verificador",
-      "sublabel": "solo lectura"
+      "label": "Verifier",
+      "sublabel": "read-only"
     },
     {
       "id": "bot",
       "type": "messagebus",
-      "label": "Bot de git",
+      "label": "Agents' bot",
       "sublabel": "aes-agent[bot]"
     },
     {
@@ -130,27 +131,27 @@
     {
       "from": 160,
       "to": 288,
-      "label": "Inicio y refinamiento"
+      "label": "Start and refinement"
     },
     {
       "from": 302,
       "to": 526,
-      "label": "Contrato · PR qa/<ID>"
+      "label": "Contract · PR qa/<ID>"
     },
     {
       "from": 540,
       "to": 860,
-      "label": "Cada tarea · máx. 3"
+      "label": "Each task · 3 at most"
     },
     {
       "from": 874,
       "to": 1002,
-      "label": "Cierre del ítem"
+      "label": "Closing the item"
     },
     {
       "from": 1016,
       "to": 1080,
-      "label": "Release · cuando tú decidas"
+      "label": "Release · when you decide"
     }
   ],
   "messages": [
@@ -159,25 +160,25 @@
       "from": "persona",
       "to": "orq",
       "y": 180,
-      "label": "“Avanza US-001 con aes-cycle”",
+      "label": "“Advance US-001 with aes-cycle”",
       "variant": "emphasis",
-      "note": "una sesión = un ítem (aes-items claim)"
+      "note": "one session = one item (aes-items claim)"
     },
     {
       "id": "m02",
       "from": "orq",
       "to": "repo",
       "y": 212,
-      "label": "doctor + gate de estabilización",
+      "label": "doctor + stabilization gate",
       "variant": "default",
-      "note": "¿defectos Critical/High/Medium abiertos?"
+      "note": "open Critical/High/Medium defects?"
     },
     {
       "id": "m03",
       "from": "orq",
       "to": "persona",
       "y": 244,
-      "label": "preguntas en una ronda",
+      "label": "questions in one round",
       "variant": "dashed"
     },
     {
@@ -185,7 +186,7 @@
       "from": "persona",
       "to": "orq",
       "y": 276,
-      "label": "respuestas → decisiones D-NN",
+      "label": "answers → D-NN decisions",
       "variant": "return"
     },
     {
@@ -193,7 +194,7 @@
       "from": "orq",
       "to": "qa",
       "y": 322,
-      "label": "Q1: historia + plan, sin código",
+      "label": "Q1: story + plan, no code",
       "variant": "emphasis"
     },
     {
@@ -201,9 +202,9 @@
       "from": "qa",
       "to": "orq",
       "y": 354,
-      "label": "tests visibles + holdout · RED",
+      "label": "visible + holdout tests · RED",
       "variant": "return",
-      "note": "red-check.mjs, igual que CI"
+      "note": "red-check.mjs, the same as CI"
     },
     {
       "id": "m07",
@@ -212,7 +213,7 @@
       "y": 386,
       "label": "push + PR qa/<ID>",
       "variant": "default",
-      "note": "agent-gh.sh · credencial de la app"
+      "note": "agent-gh.sh · the app's credential"
     },
     {
       "id": "m08",
@@ -227,7 +228,7 @@
       "from": "ci",
       "to": "orq",
       "y": 450,
-      "label": "RED + trazabilidad + regresión",
+      "label": "RED + traceability + regression",
       "variant": "return"
     },
     {
@@ -235,7 +236,7 @@
       "from": "orq",
       "to": "persona",
       "y": 482,
-      "label": "“revisa las aserciones: son el contrato”",
+      "label": "“review the assertions: they are the contract”",
       "variant": "dashed"
     },
     {
@@ -243,25 +244,25 @@
       "from": "persona",
       "to": "repo",
       "y": 514,
-      "label": "Approve = aceptas → auto-merge",
+      "label": "Approve = accept → auto-merge",
       "variant": "security",
-      "note": "aes-flow.yml mergea con la app"
+      "note": "aes-flow.yml merges with the app"
     },
     {
       "id": "m12",
       "from": "orq",
       "to": "prog",
       "y": 560,
-      "label": "P1: tarea + .scope + nota de diseño",
+      "label": "P1: task + .scope + design note",
       "variant": "emphasis",
-      "note": "worktree propio, sesión nueva"
+      "note": "own worktree, fresh session"
     },
     {
       "id": "m13",
       "from": "prog",
       "to": "orq",
       "y": 592,
-      "label": "commits struct:/feat: + reporte",
+      "label": "struct:/feat: commits + report",
       "variant": "return",
       "note": "subagent-gate: guard + validate.sh"
     },
@@ -280,16 +281,16 @@
       "y": 656,
       "label": "PR → aes.yml",
       "variant": "default",
-      "note": "suite y ci/ tomados de dev"
+      "note": "suite and ci/ taken from dev"
     },
     {
       "id": "m16",
       "from": "ci",
       "to": "orq",
       "y": 688,
-      "label": "guard · SAST · 2ª revisión · criterios",
+      "label": "guard · SAST · 2nd review · criteria",
       "variant": "return",
-      "note": "rojo = ciclo R2"
+      "note": "red = R2 cycle"
     },
     {
       "id": "m17",
@@ -298,16 +299,16 @@
       "y": 720,
       "label": "V1: spec + diff + CI",
       "variant": "emphasis",
-      "note": "nunca el razonamiento del programador"
+      "note": "never the programmer's reasoning"
     },
     {
       "id": "m18",
       "from": "verif",
       "to": "orq",
       "y": 752,
-      "label": "PASS / FAIL / BLOCKED + evidencia",
+      "label": "PASS / FAIL / BLOCKED + evidence",
       "variant": "return",
-      "note": "FAIL → R2; 3 FAIL = circuit breaker"
+      "note": "FAIL → R2; 3 FAILs = circuit breaker"
     },
     {
       "id": "m19",
@@ -316,14 +317,14 @@
       "y": 784,
       "label": "aes-verified.sh → aes/verifier",
       "variant": "security",
-      "note": "sin este estado no hay merge"
+      "note": "no merge without this status"
     },
     {
       "id": "m20",
       "from": "orq",
       "to": "persona",
       "y": 816,
-      "label": "G1: reporte publicado en el PR",
+      "label": "G1: report published on the PR",
       "variant": "dashed"
     },
     {
@@ -331,7 +332,7 @@
       "from": "persona",
       "to": "repo",
       "y": 848,
-      "label": "Approve → merge commit a dev",
+      "label": "Approve → merge commit into dev",
       "variant": "security"
     },
     {
@@ -339,7 +340,7 @@
       "from": "orq",
       "to": "persona",
       "y": 894,
-      "label": "demo en la app real",
+      "label": "demo on the real app",
       "variant": "default",
       "note": "aes-servers + aes-probe"
     },
@@ -358,14 +359,14 @@
       "y": 958,
       "label": "PR spec/<ID>-close",
       "variant": "default",
-      "note": "notas, métricas, retro, feature-map"
+      "note": "notes, metrics, retro, feature map"
     },
     {
       "id": "m25",
       "from": "persona",
       "to": "repo",
       "y": 990,
-      "label": "Approve → cierre en dev",
+      "label": "Approve → close lands in dev",
       "variant": "security"
     },
     {
@@ -375,43 +376,43 @@
       "y": 1036,
       "label": "PR release dev → main",
       "variant": "default",
-      "note": "gate sin exenciones + regresión total"
+      "note": "gate with no exemptions + full regression"
     },
     {
       "id": "m27",
       "from": "persona",
       "to": "repo",
       "y": 1068,
-      "label": "merge commit + back-merge a dev",
+      "label": "merge commit + back-merge into dev",
       "variant": "security"
     }
   ],
   "cards": [
     {
       "dot": "emerald",
-      "title": "Tus cuatro firmas",
+      "title": "Your four approvals",
       "items": [
-        "El contrato: criterios, tests y decisiones D-NN",
-        "Cada tarea, solo después del PASS del verificador",
-        "La demo (Accepted / Rejected) y el release a main"
+        "The contract: criteria, tests and D-NN decisions",
+        "Each task, only after the verifier's PASS",
+        "The demo (Accepted / Rejected) and the release to main"
       ]
     },
     {
       "dot": "orange",
-      "title": "El bot de git",
+      "title": "The agents' bot",
       "items": [
-        "Una GitHub App: los PR aparecen como aes-agent[bot] y tú los apruebas",
-        "Token de 1 h vía gh-app-token.sh; los subagentes no tienen credenciales",
-        "Sin permiso de workflows: ningún agente cambia el CI que lo juzga"
+        "A GitHub App: PRs appear as aes-agent[bot] and you approve them",
+        "1-hour token via gh-app-token.sh; subagents get no credentials",
+        "No workflows permission: no agent can change the CI that judges it"
       ]
     },
     {
       "dot": "rose",
-      "title": "Cuando algo falla",
+      "title": "When something fails",
       "items": [
-        "CI rojo o FAIL = ciclo R2 con la evidencia literal",
-        "3 FAIL en la misma tarea disparan el circuit breaker",
-        "BLOCKED se reporta al humano; nunca se rodea un hook"
+        "Red CI or a FAIL = an R2 cycle with the literal evidence",
+        "3 FAILs on the same task trigger the circuit breaker",
+        "BLOCKED goes to the human; a hook is never worked around"
       ]
     }
   ]
