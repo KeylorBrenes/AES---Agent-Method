@@ -7,11 +7,14 @@ Two diagrams of how AES 2.13 works, drawn from the reference implementation (`pr
 | [One item, end to end](aes-item-end-to-end.html) | The cycle of one backlog item as a sequence: you (the product owner), the orchestrator, QA, programmer, verifier, the agents' bot (`aes-agent[bot]`), CI and the repository, from the request to the release. |
 | [Control layers](aes-control-layers.html) | The three layers that keep agents honest (L1 permissions, L2 hooks, L3 CI) and where the bot, `aes.yml` and `aes-flow.yml` sit. |
 
-**How to view them.** The `.html` files are interactive (guided views, search, focus on a participant, light and dark mode, export to PNG/SVG): download them and open them in a browser. GitHub shows the code of an `.html` file, not the page, so the PNGs below are the quick look.
+**How to view them.** The `.html` files are interactive (guided views, search, focus on a participant, light and dark mode, export to PNG/SVG): download them and open them in a browser. GitHub shows the code of an `.html` file, not the page, so the images below (light or dark, following your GitHub theme) are the quick look. The main README shows them too.
 
 ## One item, end to end
 
-![Sequence of one backlog item: request and refinement, the contract in the qa/<ID> PR, each task with CI and the independent verifier, the close and the release](aes-item-end-to-end.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="aes-item-end-to-end-dark.png">
+  <img alt="Sequence of one backlog item: request and refinement, the contract in the qa/&lt;ID&gt; PR, each task with CI and the independent verifier, the close and the release" src="aes-item-end-to-end-light.png">
+</picture>
 
 What to read in it:
 
@@ -22,7 +25,10 @@ What to read in it:
 
 ## Control layers
 
-![The three control layers: L1 permissions and L2 hooks on your machine, L3 CI and aes-flow on GitHub, and the agents' bot between them](aes-control-layers.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="aes-control-layers-dark.png">
+  <img alt="The three control layers: L1 permissions and L2 hooks on your machine, L3 CI and aes-flow on GitHub, and the agents' bot between them" src="aes-control-layers-light.png">
+</picture>
 
 | Layer | Where | What it enforces |
 |---|---|---|
@@ -41,5 +47,7 @@ The sources are in `src/` and are rendered with [archify](https://github.com/tt-
 node bin/archify.mjs deliver sequence docs/diagrams/src/aes-item-end-to-end.sequence.json docs/diagrams/aes-item-end-to-end.html --quality showcase
 node bin/archify.mjs deliver architecture docs/diagrams/src/aes-control-layers.architecture.json docs/diagrams/aes-control-layers.html --quality showcase
 ```
+
+The images are screenshots of each page's diagram panel at 2x, once with the system in light mode and once in dark, with the viewer's controls hidden (`.no-print`).
 
 Update them when the cycle, the roles or the controls they show change.
