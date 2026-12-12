@@ -28,6 +28,12 @@ Adapt each one to the project: the folder, the scripts it really has, its versio
 
 If there is honestly nothing to check (a handful of SQL migrations that the server's tests apply), say so in a comment in `stack_validate`, naming the step that covers it.
 
+**Desktop apps** (2.14.0, 05 §11). The language's recipe covers validate and audit; the interface needs a driver for the manual test and the acceptance tests, named in the stack's ADR and wrapped as `AES_UI_DRIVER`:
+- **A web view (Tauri, Electron):** WebDriver. Tauri uses `tauri-driver` (Windows and Linux; on Linux with `webkit2gtk-driver`). Electron uses Playwright's Electron support. The page inside is tested like a web page.
+- **A native Rust toolkit:** egui uses `egui_kittest` (AccessKit, with screenshots through its snapshot feature). Slint has its testing backend. iced has its own simulator. The tests drive the real app's view, without a window.
+- **Any other toolkit:** the platform's accessibility API (AT-SPI on Linux, UI Automation on Windows, Accessibility on macOS). The app has to expose names and roles; that is also what accessibility needs.
+- **CI on Linux:** `xvfb-run` (package `xvfb`) when the driver needs a display. A screenshot is evidence only on a real or virtual display.
+
 **React Native / Expo:**
 - JavaScript side: `npm`/`yarn`/`pnpm` + `typescript`, with `expo lint`, `tsc --noEmit`, `jest`.
 - If `ios/` and `android/` are committed (bare workflow): `cocoapods` and `gradle`, with their own setup on `macos-latest` and `ubuntu-latest`.

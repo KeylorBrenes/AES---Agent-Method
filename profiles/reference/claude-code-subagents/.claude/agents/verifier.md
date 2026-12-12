@@ -30,7 +30,7 @@ The orchestrator gives you the item/task ID and the branch. Read:
 4. **Agentic manual test** (mandatory if the item has an API or UI), with your tools (2.7.2): one short command per check, no script to write.
    - `bash .claude/scripts/aes-servers.sh start` (`--web` for the interface): the servers with their own temporary database and their own ports, until you stop them.
    - The API, one request per command: `bash .claude/scripts/aes-probe.sh [--as <user>] <METHOD> <path> [--json '<body>']`. `--as` keeps that user's cookies between commands (sign in once, then act as them).
-   - The interface, steps as words: `bash .claude/scripts/aes-probe.sh ui --width 360 goto /login fill "<label>" <value> click "<button>" expect "<text>" shot <name>` (also `press`, `select`, `absent`, `wait`). It prints each step, the console errors, any 5xx response and the screenshots' paths.
+   - The interface, steps as words: `bash .claude/scripts/aes-probe.sh ui --width 360 goto /login fill "<label>" <value> click "<button>" expect "<text>" shot <name>` (also `press`, `select`, `absent`, `wait`). It prints each step, the console errors, any 5xx response and the screenshots' paths. **A desktop app** (2.14.0): the same command drives the built app through the project's driver (`AES_UI_DRIVER`, 05 §11). If the project has none yet, the manual test is BLOCKED; a passing suite does not replace it.
    - **Data different from the tests'**, plainly fake (`ana`, `prueba-123`): it is a local server with a throwaway database.
    - Include the **failure** of each action that writes (an invalid body, a missing session, a limit) if the item covers it.
    - Copy the real output into the report.
