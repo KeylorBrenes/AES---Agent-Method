@@ -2,6 +2,11 @@
 
 Entries from 2.0.0 on are in English; earlier ones are kept in Spanish, as published.
 
+## [2.12.2] — 2026-12-11
+
+### Fixed
+- **`aes-harness.sh` item 8 found a gap that was not there** (aes-todo REL-001, CH-029). The web's Prettier runs inside `npm run lint` (`eslint . && prettier --check .`), but the check only looked for a formatter's name in `ci/stack.sh`. It now also reads the `package.json` scripts the adapter runs.
+
 ## [2.12.1] — 2026-12-11
 
 The closes of US-007, BUG-010 and BUG-012 in aes-todo proposed four fixes to AES's hooks and scripts, and three rules.
