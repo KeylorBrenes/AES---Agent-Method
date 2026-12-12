@@ -1,0 +1,418 @@
+{
+  "schema_version": 1,
+  "diagram_type": "sequence",
+  "meta": {
+    "title": "AES · Un ítem de punta a punta",
+    "quality_profile": "showcase",
+    "column_fit": "spread",
+    "viewBox": [
+      980,
+      1160
+    ],
+    "views": [
+      {
+        "id": "contrato",
+        "label": "Firmar el contrato",
+        "focus": [
+          "persona",
+          "orq",
+          "qa",
+          "bot",
+          "ci"
+        ],
+        "note": "QA escribe los tests sin ver código; tú los apruebas antes de programar."
+      },
+      {
+        "id": "tarea",
+        "label": "Construir y verificar",
+        "focus": [
+          "orq",
+          "prog",
+          "bot",
+          "ci",
+          "verif"
+        ],
+        "note": "Programador, CI y un verificador independiente; cada uno con su evidencia."
+      },
+      {
+        "id": "bot",
+        "label": "El bot de git",
+        "focus": [
+          "orq",
+          "bot",
+          "ci",
+          "repo"
+        ],
+        "note": "Los agentes publican como aes-agent[bot]; la app no tiene permiso de workflows."
+      },
+      {
+        "id": "humano",
+        "label": "Tus decisiones",
+        "focus": [
+          "persona",
+          "orq",
+          "repo"
+        ],
+        "note": "Tú refinas, apruebas el contrato, cada tarea, la demo y el release."
+      }
+    ],
+    "legend": {
+      "entries": {
+        "default": {
+          "label": "Acción"
+        },
+        "emphasis": {
+          "label": "Paso principal"
+        },
+        "security": {
+          "label": "Firma o control"
+        },
+        "dashed": {
+          "label": "Aviso al humano"
+        },
+        "return": {
+          "label": "Respuesta"
+        }
+      }
+    }
+  },
+  "participants": [
+    {
+      "id": "persona",
+      "type": "external",
+      "label": "Tú",
+      "sublabel": "product owner"
+    },
+    {
+      "id": "orq",
+      "type": "backend",
+      "label": "Orquestador",
+      "sublabel": "sesión principal"
+    },
+    {
+      "id": "qa",
+      "type": "frontend",
+      "label": "QA",
+      "sublabel": "tests"
+    },
+    {
+      "id": "prog",
+      "type": "frontend",
+      "label": "Programador",
+      "sublabel": "una tarea"
+    },
+    {
+      "id": "verif",
+      "type": "security",
+      "label": "Verificador",
+      "sublabel": "solo lectura"
+    },
+    {
+      "id": "bot",
+      "type": "messagebus",
+      "label": "Bot de git",
+      "sublabel": "aes-agent[bot]"
+    },
+    {
+      "id": "ci",
+      "type": "cloud",
+      "label": "CI",
+      "sublabel": "GitHub Actions"
+    },
+    {
+      "id": "repo",
+      "type": "database",
+      "label": "Repo",
+      "sublabel": "dev · main"
+    }
+  ],
+  "segments": [
+    {
+      "from": 160,
+      "to": 288,
+      "label": "Inicio y refinamiento"
+    },
+    {
+      "from": 302,
+      "to": 526,
+      "label": "Contrato · PR qa/<ID>"
+    },
+    {
+      "from": 540,
+      "to": 860,
+      "label": "Cada tarea · máx. 3"
+    },
+    {
+      "from": 874,
+      "to": 1002,
+      "label": "Cierre del ítem"
+    },
+    {
+      "from": 1016,
+      "to": 1080,
+      "label": "Release · cuando tú decidas"
+    }
+  ],
+  "messages": [
+    {
+      "id": "m01",
+      "from": "persona",
+      "to": "orq",
+      "y": 180,
+      "label": "“Avanza US-001 con aes-cycle”",
+      "variant": "emphasis",
+      "note": "una sesión = un ítem (aes-items claim)"
+    },
+    {
+      "id": "m02",
+      "from": "orq",
+      "to": "repo",
+      "y": 212,
+      "label": "doctor + gate de estabilización",
+      "variant": "default",
+      "note": "¿defectos Critical/High/Medium abiertos?"
+    },
+    {
+      "id": "m03",
+      "from": "orq",
+      "to": "persona",
+      "y": 244,
+      "label": "preguntas en una ronda",
+      "variant": "dashed"
+    },
+    {
+      "id": "m04",
+      "from": "persona",
+      "to": "orq",
+      "y": 276,
+      "label": "respuestas → decisiones D-NN",
+      "variant": "return"
+    },
+    {
+      "id": "m05",
+      "from": "orq",
+      "to": "qa",
+      "y": 322,
+      "label": "Q1: historia + plan, sin código",
+      "variant": "emphasis"
+    },
+    {
+      "id": "m06",
+      "from": "qa",
+      "to": "orq",
+      "y": 354,
+      "label": "tests visibles + holdout · RED",
+      "variant": "return",
+      "note": "red-check.mjs, igual que CI"
+    },
+    {
+      "id": "m07",
+      "from": "orq",
+      "to": "bot",
+      "y": 386,
+      "label": "push + PR qa/<ID>",
+      "variant": "default",
+      "note": "agent-gh.sh · credencial de la app"
+    },
+    {
+      "id": "m08",
+      "from": "bot",
+      "to": "ci",
+      "y": 418,
+      "label": "PR → aes.yml",
+      "variant": "default"
+    },
+    {
+      "id": "m09",
+      "from": "ci",
+      "to": "orq",
+      "y": 450,
+      "label": "RED + trazabilidad + regresión",
+      "variant": "return"
+    },
+    {
+      "id": "m10",
+      "from": "orq",
+      "to": "persona",
+      "y": 482,
+      "label": "“revisa las aserciones: son el contrato”",
+      "variant": "dashed"
+    },
+    {
+      "id": "m11",
+      "from": "persona",
+      "to": "repo",
+      "y": 514,
+      "label": "Approve = aceptas → auto-merge",
+      "variant": "security",
+      "note": "aes-flow.yml mergea con la app"
+    },
+    {
+      "id": "m12",
+      "from": "orq",
+      "to": "prog",
+      "y": 560,
+      "label": "P1: tarea + .scope + nota de diseño",
+      "variant": "emphasis",
+      "note": "worktree propio, sesión nueva"
+    },
+    {
+      "id": "m13",
+      "from": "prog",
+      "to": "orq",
+      "y": 592,
+      "label": "commits struct:/feat: + reporte",
+      "variant": "return",
+      "note": "subagent-gate: guard + validate.sh"
+    },
+    {
+      "id": "m14",
+      "from": "orq",
+      "to": "bot",
+      "y": 624,
+      "label": "push + PR task/<ID>/<TASK>",
+      "variant": "default"
+    },
+    {
+      "id": "m15",
+      "from": "bot",
+      "to": "ci",
+      "y": 656,
+      "label": "PR → aes.yml",
+      "variant": "default",
+      "note": "suite y ci/ tomados de dev"
+    },
+    {
+      "id": "m16",
+      "from": "ci",
+      "to": "orq",
+      "y": 688,
+      "label": "guard · SAST · 2ª revisión · criterios",
+      "variant": "return",
+      "note": "rojo = ciclo R2"
+    },
+    {
+      "id": "m17",
+      "from": "orq",
+      "to": "verif",
+      "y": 720,
+      "label": "V1: spec + diff + CI",
+      "variant": "emphasis",
+      "note": "nunca el razonamiento del programador"
+    },
+    {
+      "id": "m18",
+      "from": "verif",
+      "to": "orq",
+      "y": 752,
+      "label": "PASS / FAIL / BLOCKED + evidencia",
+      "variant": "return",
+      "note": "FAIL → R2; 3 FAIL = circuit breaker"
+    },
+    {
+      "id": "m19",
+      "from": "orq",
+      "to": "bot",
+      "y": 784,
+      "label": "aes-verified.sh → aes/verifier",
+      "variant": "security",
+      "note": "sin este estado no hay merge"
+    },
+    {
+      "id": "m20",
+      "from": "orq",
+      "to": "persona",
+      "y": 816,
+      "label": "G1: reporte publicado en el PR",
+      "variant": "dashed"
+    },
+    {
+      "id": "m21",
+      "from": "persona",
+      "to": "repo",
+      "y": 848,
+      "label": "Approve → merge commit a dev",
+      "variant": "security"
+    },
+    {
+      "id": "m22",
+      "from": "orq",
+      "to": "persona",
+      "y": 894,
+      "label": "demo en la app real",
+      "variant": "default",
+      "note": "aes-servers + aes-probe"
+    },
+    {
+      "id": "m23",
+      "from": "persona",
+      "to": "orq",
+      "y": 926,
+      "label": "Accepted / Rejected",
+      "variant": "return"
+    },
+    {
+      "id": "m24",
+      "from": "orq",
+      "to": "bot",
+      "y": 958,
+      "label": "PR spec/<ID>-close",
+      "variant": "default",
+      "note": "notas, métricas, retro, feature-map"
+    },
+    {
+      "id": "m25",
+      "from": "persona",
+      "to": "repo",
+      "y": 990,
+      "label": "Approve → cierre en dev",
+      "variant": "security"
+    },
+    {
+      "id": "m26",
+      "from": "orq",
+      "to": "bot",
+      "y": 1036,
+      "label": "PR release dev → main",
+      "variant": "default",
+      "note": "gate sin exenciones + regresión total"
+    },
+    {
+      "id": "m27",
+      "from": "persona",
+      "to": "repo",
+      "y": 1068,
+      "label": "merge commit + back-merge a dev",
+      "variant": "security"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "emerald",
+      "title": "Tus cuatro firmas",
+      "items": [
+        "El contrato: criterios, tests y decisiones D-NN",
+        "Cada tarea, solo después del PASS del verificador",
+        "La demo (Accepted / Rejected) y el release a main"
+      ]
+    },
+    {
+      "dot": "orange",
+      "title": "El bot de git",
+      "items": [
+        "Una GitHub App: los PR aparecen como aes-agent[bot] y tú los apruebas",
+        "Token de 1 h vía gh-app-token.sh; los subagentes no tienen credenciales",
+        "Sin permiso de workflows: ningún agente cambia el CI que lo juzga"
+      ]
+    },
+    {
+      "dot": "rose",
+      "title": "Cuando algo falla",
+      "items": [
+        "CI rojo o FAIL = ciclo R2 con la evidencia literal",
+        "3 FAIL en la misma tarea disparan el circuit breaker",
+        "BLOCKED se reporta al humano; nunca se rodea un hook"
+      ]
+    }
+  ]
+}

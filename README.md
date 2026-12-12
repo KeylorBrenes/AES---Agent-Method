@@ -36,6 +36,8 @@ The first item exposed real problems. The diagnosis showed they were **not the c
 
 ## How it works
 
+Diagrams of the whole cycle and of the control layers, with you and the agents' bot in them: [docs/diagrams](docs/diagrams/README.md) (in Spanish).
+
 ```
 0. Stabilization gate: open defects?                        [CI]
    └─ an open Critical, High or Medium defect → stabilization batch first
@@ -141,7 +143,7 @@ It goes step by step, shows its progress and, when a step fails, says why and th
 | `agent-contracts/` | Responsibilities, permissions and limits of each role: orchestrator, architect, QA, programmer, mechanic, verifier. |
 | `profiles/reference/claude-code-subagents/` | The reference implementation: Claude Code subagents, OpenCode delegation, hooks, CI workflow, guard, stabilization gate, scripts and the board. |
 | `scripts/` | `aes-new.sh` (new project), `setup-repo.sh`, `install-aes.sh` (install, `--upgrade`, `--check`), `aes-update.sh` (update a project step by step, with a PR), `migrations/` (one per version) and `release-aes.sh` (publish a version of AES: the tag on main's merge of that version and its release). |
-| `docs/` | RFCs and the [case study](docs/case-study.md). |
+| `docs/` | RFCs, the [case study](docs/case-study.md) and the [diagrams](docs/diagrams/README.md) of the cycle and the control layers. |
 
 ## Normative words
 

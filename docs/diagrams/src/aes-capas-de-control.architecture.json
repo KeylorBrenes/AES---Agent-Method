@@ -1,0 +1,392 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "AES · Capas de control",
+    "quality_profile": "showcase",
+    "views": [
+      {
+        "id": "local",
+        "label": "Tu máquina: L1 + L2",
+        "focus": [
+          "orq",
+          "roles",
+          "l1",
+          "l2",
+          "scripts"
+        ],
+        "note": "Permisos y hooks deciden qué puede leer, ejecutar y escribir cada rol."
+      },
+      {
+        "id": "github",
+        "label": "GitHub: bot + L3",
+        "focus": [
+          "bot",
+          "repo",
+          "ci",
+          "flow"
+        ],
+        "note": "El bot publica; CI y aes-flow juzgan y mergean con reglas que ningún agente puede cambiar."
+      },
+      {
+        "id": "humano",
+        "label": "Dónde decides tú",
+        "focus": [
+          "persona",
+          "board",
+          "orq",
+          "flow"
+        ],
+        "note": "Lees el tablero, conversas con el orquestador y apruebas en GitHub."
+      }
+    ],
+    "legend": {
+      "entries": {
+        "frontend": {
+          "label": "Rol delegado"
+        },
+        "backend": {
+          "label": "Orquestación"
+        },
+        "database": {
+          "label": "Estado en git"
+        },
+        "cloud": {
+          "label": "GitHub Actions"
+        },
+        "security": {
+          "label": "Control"
+        },
+        "messagebus": {
+          "label": "Bot de git"
+        },
+        "external": {
+          "label": "Persona"
+        }
+      }
+    }
+  },
+  "components": [
+    {
+      "id": "board",
+      "type": "database",
+      "label": "Backlog + tablero",
+      "sublabel": "docs/backlog.md",
+      "pos": [
+        220,
+        110
+      ],
+      "size": [
+        140,
+        62
+      ]
+    },
+    {
+      "id": "scripts",
+      "type": "backend",
+      "label": "Scripts AES",
+      "sublabel": ".claude/scripts",
+      "pos": [
+        420,
+        110
+      ],
+      "size": [
+        140,
+        62
+      ]
+    },
+    {
+      "id": "persona",
+      "type": "external",
+      "label": "Tú",
+      "sublabel": "product owner",
+      "pos": [
+        30,
+        300
+      ],
+      "size": [
+        140,
+        62
+      ]
+    },
+    {
+      "id": "orq",
+      "type": "backend",
+      "label": "Orquestador",
+      "sublabel": "Claude Code · Opus",
+      "pos": [
+        220,
+        300
+      ],
+      "size": [
+        140,
+        62
+      ]
+    },
+    {
+      "id": "bot",
+      "type": "messagebus",
+      "label": "Bot de git",
+      "sublabel": "GitHub App",
+      "pos": [
+        840,
+        300
+      ],
+      "size": [
+        140,
+        62
+      ]
+    },
+    {
+      "id": "repo",
+      "type": "database",
+      "label": "Repo dev · main",
+      "sublabel": "rulesets",
+      "pos": [
+        1050,
+        300
+      ],
+      "size": [
+        140,
+        62
+      ]
+    },
+    {
+      "id": "ci",
+      "type": "cloud",
+      "label": "CI aes.yml",
+      "sublabel": "L3 · ci/ desde dev",
+      "pos": [
+        1050,
+        490
+      ],
+      "size": [
+        140,
+        62
+      ]
+    },
+    {
+      "id": "flow",
+      "type": "cloud",
+      "label": "aes-flow.yml",
+      "sublabel": "auto-merge",
+      "pos": [
+        1050,
+        110
+      ],
+      "size": [
+        140,
+        62
+      ]
+    },
+    {
+      "id": "l1",
+      "type": "security",
+      "label": "L1 · Permisos",
+      "sublabel": "settings.json",
+      "pos": [
+        220,
+        490
+      ],
+      "size": [
+        140,
+        62
+      ]
+    },
+    {
+      "id": "roles",
+      "type": "frontend",
+      "label": "Roles delegados",
+      "sublabel": "QA · Prog · Verif",
+      "pos": [
+        420,
+        490
+      ],
+      "size": [
+        140,
+        62
+      ]
+    },
+    {
+      "id": "l2",
+      "type": "security",
+      "label": "L2 · Hooks",
+      "sublabel": "role / bash guard",
+      "pos": [
+        620,
+        490
+      ],
+      "size": [
+        140,
+        62
+      ]
+    }
+  ],
+  "boundaries": [
+    {
+      "kind": "region",
+      "label": "Tu máquina · Claude Code u OpenCode",
+      "wraps": [
+        "board",
+        "scripts",
+        "orq",
+        "l1",
+        "roles",
+        "l2"
+      ],
+      "pad": 20
+    },
+    {
+      "kind": "region",
+      "label": "GitHub",
+      "wraps": [
+        "bot",
+        "repo",
+        "ci",
+        "flow"
+      ],
+      "pad": 20
+    }
+  ],
+  "connections": [
+    {
+      "id": "pide",
+      "from": "persona",
+      "to": "orq",
+      "label": "conversa",
+      "variant": "emphasis"
+    },
+    {
+      "id": "tablero",
+      "from": "board",
+      "to": "persona",
+      "label": "board.html",
+      "variant": "dashed",
+      "fromSide": "left",
+      "toSide": "top"
+    },
+    {
+      "id": "usa",
+      "from": "orq",
+      "to": "scripts",
+      "label": "usa"
+    },
+    {
+      "id": "delega",
+      "from": "orq",
+      "to": "roles",
+      "label": "delega",
+      "variant": "emphasis",
+      "fromSide": "bottom",
+      "toSide": "top"
+    },
+    {
+      "id": "permisos",
+      "from": "l1",
+      "to": "roles",
+      "label": "limita",
+      "variant": "security"
+    },
+    {
+      "id": "hooks",
+      "from": "l2",
+      "to": "roles",
+      "label": "bloquea",
+      "variant": "security"
+    },
+    {
+      "id": "publica",
+      "from": "orq",
+      "to": "bot",
+      "label": "push + PR",
+      "variant": "emphasis"
+    },
+    {
+      "id": "pr",
+      "from": "bot",
+      "to": "repo",
+      "label": "PRs"
+    },
+    {
+      "id": "dispara",
+      "from": "repo",
+      "to": "ci",
+      "label": "check aes",
+      "fromSide": "bottom",
+      "toSide": "top",
+      "labelAt": [
+        1120,
+        426
+      ]
+    },
+    {
+      "id": "merge",
+      "from": "flow",
+      "to": "repo",
+      "label": "merge",
+      "variant": "dashed",
+      "fromSide": "bottom",
+      "toSide": "top",
+      "labelAt": [
+        1120,
+        236
+      ]
+    },
+    {
+      "id": "aprueba",
+      "from": "persona",
+      "to": "flow",
+      "label": "Approve",
+      "variant": "security",
+      "fromSide": "left",
+      "toSide": "top",
+      "via": [
+        [
+          12,
+          331
+        ],
+        [
+          12,
+          50
+        ],
+        [
+          1120,
+          50
+        ]
+      ],
+      "labelAt": [
+        640,
+        50
+      ]
+    }
+  ],
+  "cards": [
+    {
+      "dot": "rose",
+      "title": "L1 + L2 · en tu máquina",
+      "items": [
+        "L1 permisos: sin force-push, sin .env/*.pem, sin credenciales de GitHub",
+        "role-guard: QA solo tests; programador solo su .scope; orquestador sin código",
+        "bash-guard y subagent-gate: sin push ni --no-verify; guard + validate.sh al terminar"
+      ]
+    },
+    {
+      "dot": "cyan",
+      "title": "L3 · en GitHub",
+      "items": [
+        "aes-guard.sh: surface, presupuesto, tests borrados, marcadores",
+        "ci/ y la suite de aceptación salen de dev, no de la rama del agente",
+        "aes/verifier es check requerido: sin PASS no hay merge"
+      ]
+    },
+    {
+      "dot": "orange",
+      "title": "El bot de git",
+      "items": [
+        "GitHub App aes-agent[bot]: contents, PRs y statuses; nunca workflows",
+        "Los cambios de CI los aplicas tú con aes-workflow.sh",
+        "Las etiquetas aes:*-approved solo valen si las pone un humano"
+      ]
+    }
+  ]
+}
