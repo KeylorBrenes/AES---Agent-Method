@@ -68,11 +68,25 @@ The first item exposed real problems. The diagnosis showed they were **not the c
 | T2 | New functionality | Full cycle |
 | T3 | Auth, data, payments, migrations, architecture | Full cycle + ADR + holdout + human review of risky code |
 
+The same cycle with who does what, including you and the agents' bot:
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/diagrams/aes-item-end-to-end-dark.png">
+  <img alt="One backlog item end to end: you, the orchestrator, QA, programmer, verifier, the agents' bot, CI and the repository, from the request through the contract, each task, the close and the release" src="docs/diagrams/aes-item-end-to-end-light.png">
+</picture>
+
 **Three layers of control** keep agents honest regardless of the model:
 
 - **L1, permissions:** what each role may run or read (no network, no publishing credentials for agents).
 - **L2, hooks:** what each role may write. The programmer cannot touch acceptance tests, specs or CI; violations are blocked, not just discouraged.
 - **L3, CI:** the guard checks the change surface, the production budget, RED-before-GREEN, holdout tests, approvals by label (`aes:deps-approved`, `aes:budget-approved`) and the stabilization gate. Agents publish through a GitHub App **without** workflow permissions, so no agent can change the CI that judges it.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/diagrams/aes-control-layers-dark.png">
+  <img alt="The three control layers: L1 permissions and L2 hooks on your machine, L3 CI and aes-flow on GitHub, and the agents' bot that publishes between them" src="docs/diagrams/aes-control-layers-light.png">
+</picture>
+
+The interactive versions of both diagrams (guided views, search, focus, light and dark mode, export) and what to read in each are in [docs/diagrams](docs/diagrams/README.md).
 
 **Multi-model by design.** Each role has a binding (`claude`, `claude:<model>` or `opencode:<provider>/<model>`), and each task can request a higher model level with a stated reason, for example "read this whole legacy database schema". Every OpenCode run is costed per task, peak-hour pricing included.
 
@@ -141,7 +155,7 @@ It goes step by step, shows its progress and, when a step fails, says why and th
 | `agent-contracts/` | Responsibilities, permissions and limits of each role: orchestrator, architect, QA, programmer, mechanic, verifier. |
 | `profiles/reference/claude-code-subagents/` | The reference implementation: Claude Code subagents, OpenCode delegation, hooks, CI workflow, guard, stabilization gate, scripts and the board. |
 | `scripts/` | `aes-new.sh` (new project), `setup-repo.sh`, `install-aes.sh` (install, `--upgrade`, `--check`), `aes-update.sh` (update a project step by step, with a PR), `migrations/` (one per version) and `release-aes.sh` (publish a version of AES: the tag on main's merge of that version and its release). |
-| `docs/` | RFCs and the [case study](docs/case-study.md). |
+| `docs/` | RFCs, the [case study](docs/case-study.md) and the [diagrams](docs/diagrams/README.md) of the cycle and the control layers. |
 
 ## Normative words
 
