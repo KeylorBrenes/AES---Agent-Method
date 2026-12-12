@@ -15,6 +15,8 @@
 #   steps: goto <path> · fill <label> <value> · click <button, link or text> · press <key> · select <label> <option>
 #          expect <text> · absent <text> · wait <ms> · shot <name> (a PNG outside the repo; its path is printed)
 #   The browser is the acceptance tests' Playwright (tests/acceptance/node_modules).
+#   A desktop app (2.14.0, 05 §11): AES_UI_DRIVER in .claude/aes.env names the project's driver (a command
+#   that takes the same steps, `goto` being a screen or a route of the app); aes-probe.sh ui runs it instead.
 #
 # Test data: plainly fake (ana, prueba-123), different from the tests'. If the environment refuses a
 # command, the result is BLOCKED with that reason: a check is never reworded to get around a control.
@@ -22,7 +24,19 @@ set -uo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 wt=$(git rev-parse --show-toplevel)
 main=$(cd "$(git rev-parse --git-common-dir)/.." && pwd)
+# A desktop app's driver (2.14.0): it starts and drives the built app itself, in this worktree, with or
+# without the servers (their addresses go in the environment when they are running).
+drv=$(sed -nE 's/^AES_UI_DRIVER="?([^"]*)"?.*/\1/p' "$main/.claude/aes.env" 2>/dev/null | tail -n1)
 key=$(printf '%s' "$wt" | cksum | cut -d' ' -f1)
+if [[ "${1:-}" == ui && -n "$drv" ]]; then
+  shift
+  if [[ -f "$main/.aes/servers/$key.env" ]]; then
+    AES_RUN_API=$(sed -nE 's/^API=//p' "$main/.aes/servers/$key.env"); AES_RUN_WEB=$(sed -nE 's/^WEB=//p' "$main/.aes/servers/$key.env")
+    export AES_RUN_API AES_RUN_WEB
+  fi
+  read -r -a drv_cmd <<< "$drv"
+  cd "$wt" && exec "${drv_cmd[@]}" "$@"
+fi
 state="$main/.aes/servers/$key.env"
 [[ -f "$state" ]] || { echo "aes-probe: no servers for this worktree. First: bash .claude/scripts/aes-servers.sh start [--web]" >&2; exit 3; }
 api=$(sed -nE 's/^API=//p' "$state"); web=$(sed -nE 's/^WEB=//p' "$state")

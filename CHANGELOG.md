@@ -2,6 +2,22 @@
 
 Entries from 2.0.0 on are in English; earlier ones are kept in Spanish, as published.
 
+## [2.14.0] — 2026-12-12
+
+The manual test in 05 §11 covered APIs, web interfaces and CLIs. The verifier's contract named the API, the browser and the CLI. Nothing covered a native desktop app, so a T2/T3 task with a desktop interface had no way to get its manual test.
+
+### Added
+- **05 §11 covers desktop apps.** The verifier drives the real, built app through its accessibility tree or its framework's driver, and takes screenshots:
+  - **a web view** (Tauri, Electron): WebDriver, with `tauri-driver` on Windows and Linux, or Playwright for Electron;
+  - **a native toolkit:** the framework's own harness (egui's `egui_kittest` on AccessKit, Slint's testing backend, Qt Test), or the platform's accessibility API (AT-SPI, UI Automation, macOS Accessibility);
+  - **CI on Linux:** `xvfb-run`.
+- **The driver is chosen at inception** (`aes-inception` step 9b, in the stack's ADR), and EN-001 proves it with one flow. Until it exists, a desktop task's manual test is `BLOCKED`, as with any task that has no manual test.
+- **`AES_UI_DRIVER` in `aes.env`.** `aes-probe.sh ui` runs the project's driver with the same steps (`goto`, `fill`, `click`, `expect`, `shot`…), so the verifier's commands are the same for a desktop app as for the web. The driver runs in the worktree, with or without the servers; when they are running, their addresses are passed in.
+- **`aes-stack`'s ecosystem recipes** have a desktop section, and the verifier's contract says how the manual test works for a desktop app.
+
+### Upgrading
+`bash .claude/scripts/aes-update.sh`. A web project changes nothing: with no `AES_UI_DRIVER`, `aes-probe.sh ui` drives a browser as before.
+
 ## [2.13.0] — 2026-12-11
 
 AES compared with [Karpathy's guidelines for LLM coding](https://github.com/multica-ai/andrej-karpathy-skills), which propose four principles. Three were already enforced, mostly by programs rather than prose:
