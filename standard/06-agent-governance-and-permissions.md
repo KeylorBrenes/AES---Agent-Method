@@ -248,7 +248,7 @@ The profile declares which harness and which model each role uses. The **orchest
 
 ## 12. Roles in another harness
 
-A role MAY run in a different harness from the orchestrator's (for example, the orchestrator in Claude Code and the programmer in OpenCode with another provider), as long as the profile declares it in its role table (§11) and the following hold:
+A role MAY run in a different harness from the orchestrator's (for example, the orchestrator in Claude Code and the programmer in OpenCode with another provider, or in Codex CLI on a ChatGPT plan), as long as the profile declares it in its role table (§11) and the following hold:
 
 1. **The same contract.** The role receives the same instructions as in the main harness, from the same file; there is no second version that drifts.
 2. **Equivalent L1** (§9): harness permissions that deny the protected paths, publishing (push, PR), the network the role does not need and interactive questions. In a headless run, an action that would ask for confirmation MUST be rejected, never approved on its own.
@@ -259,6 +259,7 @@ A role MAY run in a different harness from the orchestrator's (for example, the 
 7. **Tested version and checked environment:** the profile records which versions of the other harness the delegation was tested with, and before delegating it is checked that the harness accepts what the delegation uses and that the model responds. A harness version change must not be discovered as a role that never ran.
 8. **A provider plan suited to the task:** a free plan, or one with a short usage window, MUST NOT be used for tasks that compile or last longer than its window; a cut halfway through a task leaves work without a gate. The cost row is recorded even when the provider fails.
 9. **Data outside the main provider:** the profile records which provider receives each role's code and context, and its retention and training terms. A project with sensitive data does not delegate to a provider that retains or trains on it.
+10. **Proof that L2 ran** (2.15.0): when the harness can skip its hooks without failing (Codex runs a project's hooks only once they are trusted), each run shows that they ran. A role that ran commands or edited files with no sign of the hooks is a failed gate, never a pass.
 
 ### 12.1 Model level per task
 

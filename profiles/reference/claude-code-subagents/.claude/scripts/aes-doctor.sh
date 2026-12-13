@@ -155,7 +155,8 @@ for v in $(compgen -v AES_BIND_); do
   b=${!v}
   case "$b" in
     claude|claude:sonnet|claude:opus|claude:haiku|opencode:*/*) ;;
-    *) bad "$v=\"$b\" is not a valid binding (claude, claude:<sonnet|opus|haiku> or opencode:<provider>/<model>)" ;;
+    codex|codex:*) codex_used=1 ;;
+    *) bad "$v=\"$b\" is not a valid binding (claude, claude:<sonnet|opus|haiku>, opencode:<provider>/<model> or codex[:<model>])" ;;
   esac
   if [[ "$b" == opencode:* ]]; then
     m=${b#opencode:}; seen=0
@@ -189,6 +190,12 @@ if (( ${#models[@]} > 0 )) && section opencode "OpenCode (${models[*]})"; then
       rm -f "$log"
     done
   fi
+fi
+
+# --- 3b. Codex CLI (2.15.0) ------------------------------------------------------------------------
+if (( ${codex_used:-0} )) && section opencode "Codex CLI"; then
+  if out=$(bash .claude/scripts/aes-codex.sh check 2>&1); then ok "$out"; else bad "$out"; fi
+  if [[ -f .codex/hooks.json ]]; then ok ".codex/hooks.json routes Codex's tools to AES's hooks"; else bad "no .codex/hooks.json: Codex's writes would not be checked"; fi
 fi
 
 # --- 4. Stack --------------------------------------------------------------------------------------
