@@ -205,8 +205,8 @@ echo "  The orchestrator is Claude Code with the most capable model; the verifie
 choose "QA, programmer and mechanic:" "${AES_HARNESS_CHOICE:-1}" \
   "Claude Code (subagents)" \
   "OpenCode (another provider, cheaper)" \
-  "Codex (not available in AES yet)"
-harness=$REPLY; oc_model=claude
+  "Codex CLI for the programmer and the mechanic (your ChatGPT plan; QA in Claude)"
+harness=$REPLY; oc_model=claude; codex_arg=()
 case "$harness" in
   2)
     command -v opencode >/dev/null || die "I cannot find opencode. Install it (https://opencode.ai) and run again."
@@ -220,7 +220,8 @@ case "$harness" in
       2) oc_model=opencode/deepseek-v4.1-flash-free ;;
       3) while :; do ask_req "provider/model" "${AES_OPENCODE_MODEL:-}"; [[ "$REPLY" == */* ]] && break; done; oc_model=$REPLY ;;
     esac ;;
-  3) die "Codex is not integrated in AES yet. Run again and choose Claude Code or OpenCode." ;;
+  3) command -v codex >/dev/null || die "I cannot find codex. Install it (npm install -g @openai/codex), sign in with codex login, and run again."
+     codex_arg=(--codex) ;;
 esac
 
 # --- 5. Third-party skills -----------------------------------------------------------------------
@@ -242,7 +243,8 @@ echo "  Folder:      $dir"
 echo "  Repository:  $owner/$name$vis"
 echo "  Language:    $lang"
 if [[ $personal -eq 1 ]]; then echo "  Identity:    personal ($me)"; else echo "  Identity:    GitHub App"; fi
-if [[ $oc_model == claude ]]; then echo "  Roles:       Claude Code"
+if [[ ${#codex_arg[@]} -gt 0 ]]; then echo "  Roles:       programmer and mechanic in Codex CLI; QA and verifier in Claude"
+elif [[ $oc_model == claude ]]; then echo "  Roles:       Claude Code"
 else echo "  Roles:       QA, programmer and mechanic in OpenCode ($oc_model); verifier in Claude"; fi
 echo "  Skills:      ${skills_txt:-none}"
 echo "  AES:         $ref"
@@ -293,7 +295,7 @@ if [[ $want_imp == y ]]; then skill impeccable https://github.com/pbakaus/impecc
 if [[ "$(dirname "$self")" == "$dir" ]]; then
   mkdir -p "$dir/.aes"; mv "$self" "$dir/.aes/aes-new.sh"; self="$dir/.aes/aes-new.sh"
 fi
-args=("$owner/$name" --dir "$dir" --opencode "$oc_model" ${lang_arg[@]+"${lang_arg[@]}"})
+args=("$owner/$name" --dir "$dir" --opencode "$oc_model" ${lang_arg[@]+"${lang_arg[@]}"} ${codex_arg[@]+"${codex_arg[@]}"})
 [[ -n "$create" ]] && args+=(--create "$create")
 [[ $personal -eq 1 ]] && args+=(--personal)
 [[ -f "$app_env" ]] && args+=(--config "$app_env")

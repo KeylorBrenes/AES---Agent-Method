@@ -2,6 +2,33 @@
 
 Entries from 2.0.0 on are in English; earlier ones are kept in Spanish, as published.
 
+## [2.15.0] — 2026-12-12
+
+Roles can now run in Codex CLI, using the human's ChatGPT plan. Claude stays the orchestrator and the verifier; Codex programs.
+
+### Added
+- **Binding `codex` or `codex:<model>`** for the programmer, the mechanic and QA (`AES_BIND_*`, or a task's model level). The verifier stays Claude (06 §12).
+- **`.claude/scripts/aes-codex.sh run <role> <branch>`** is the counterpart of `aes-oc.sh`. It does five things:
+  1. puts the role's contract in the prompt, because Codex has no agent files;
+  2. runs `codex exec` in the role's worktree, without publishing credentials, under Codex's `workspace-write` sandbox. The sandbox covers the worktree, the repository's git directory (to commit), `AES_CODEX_ADD_DIRS`, and network for downloads;
+  3. applies the end-of-role gate and resumes the session once (`codex exec resume`);
+  4. records tokens in `.aes/costs.csv`, at USD 0 on a plan;
+  5. returns the role's report.
+
+  `aes-codex.sh check` shows whether Codex is installed and signed in, and whether it accepts the options used.
+- **AES's hooks in Codex.** `.codex/hooks.json` routes Codex's `PreToolUse` for `Bash` and `apply_patch` to `.claude/hooks/codex-guard.sh`. That script translates each call into the format `bash-guard.sh` and `role-guard.sh` already use, reading the edited files from the patch. Codex runs a project's hooks only once they are trusted, so it can skip them without failing. For that reason, every run proves they ran (`.aes/codex-hook-seen`): a role that ran commands or edited files with no hook ends in `hooks-missing`, a failed gate (06 §12 item 10). `.codex/` is a protected path.
+- **Setup:** `setup-repo.sh --codex` binds the programmer and the mechanic to Codex, and `aes-new.sh` offers it (option 3). `aes-doctor.sh` checks Codex when a role uses it. `aes-cycle` has `references/codex.md`.
+
+### Not yet tested
+- **No run against the real Codex.** It was tested with a stand-in that emits Codex's events: with the hooks seen, the gate passes; without them, the result is `hooks-missing`. Separately, `codex-guard.sh` was run on a real aes-todo worktree: it refuses a patch to the acceptance tests or `.claude/`, and a `git push`, and lets `cargo test` through.
+- **The first real use should be a small item.** If the sandbox gets in the way of the build, `AES_CODEX_SANDBOX=danger-full-access` leaves only AES's hooks, as with a Claude Code subagent.
+
+### Upgrading
+1. Run `bash .claude/scripts/aes-update.sh`.
+2. Install Codex (`npm install -g @openai/codex`) and sign in with `codex login`.
+3. Set `AES_BIND_PROGRAMMER="codex"` and `AES_BIND_MECHANIC="codex"` in `.claude/aes.env`.
+4. Run `bash .claude/scripts/aes-doctor.sh`.
+
 ## [2.14.0] — 2026-12-12
 
 The manual test in 05 §11 covered APIs, web interfaces and CLIs. The verifier's contract named the API, the browser and the CLI. Nothing covered a native desktop app, so a T2/T3 task with a desktop interface had no way to get its manual test.

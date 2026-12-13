@@ -3,7 +3,7 @@
 
 # Paths no implementation role can touch (used in role-guard.sh).
 # shellcheck disable=SC2034
-AES_PROTECTED_RE='^(tests/acceptance/|specs/|ci/|\.github/|\.claude/|\.opencode/|\.opencodereview/|docs/ci/|opencode\.json$|AGENTS\.md$|CLAUDE\.md$)'
+AES_PROTECTED_RE='^(tests/acceptance/|specs/|ci/|\.github/|\.claude/|\.opencode/|\.codex/|\.opencodereview/|docs/ci/|opencode\.json$|AGENTS\.md$|CLAUDE\.md$)'
 
 # Reads the hook's JSON input once.
 aes_read_input() { AES_INPUT=$(cat); }

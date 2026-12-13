@@ -69,6 +69,7 @@ add_tree() { # $1 list, $2 source folder, $3 relative destination
 add_tree owned "$ref/.claude/hooks"   .claude/hooks
 add_tree owned "$ref/.claude/scripts" .claude/scripts
 add_tree owned "$ref/.opencode/plugin" .opencode/plugin
+add_tree owned "$ref/.codex" .codex
 for d in "$ref"/.claude/skills/*/; do
   n=$(basename "$d"); add_tree owned "$d" ".claude/skills/$n"
 done

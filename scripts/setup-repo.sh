@@ -10,6 +10,8 @@
 #   --opencode <prov/model>   QA, programmer and mechanic in OpenCode with that model (06 §12); the
 #                             verifier stays in Claude. By default, AES_OPENCODE_MODEL from app.env;
 #                             --opencode claude leaves them all in Claude
+#   --codex                   the programmer and the mechanic in Codex CLI (2.15.0), on your ChatGPT plan
+#                             (codex login); QA follows --opencode or stays in Claude
 #   --personal                no GitHub App: the agents publish with your gh session and the rules
 #                             require a PR and green CI, without approval (merging is your approval)
 #   --dir <folder>            local checkout; if it exists and is not a git repo, it is initialized there (by default
@@ -37,7 +39,7 @@
 set -euo pipefail
 
 aes_root=$(cd "$(dirname "$0")/.." && pwd)
-repo=""; create=""; dir=""; dry=0; oc_model=""; personal=0; lang=""
+repo=""; create=""; dir=""; dry=0; oc_model=""; personal=0; lang=""; codex=0
 config="${XDG_CONFIG_HOME:-$HOME/.config}/aes/app.env"
 [[ -f "$config" || ! -f "$HOME/.aes/app.env" ]] || config="$HOME/.aes/app.env"   # 1.3.0's location
 while [[ $# -gt 0 ]]; do
@@ -46,6 +48,7 @@ while [[ $# -gt 0 ]]; do
     --lang)    lang=${2:?--lang needs en or es}; shift ;;
     --dir)     dir=${2:?--dir needs a folder}; shift ;;
     --opencode) oc_model=${2:?--opencode needs provider/model or claude}; shift ;;
+    --codex) codex=1 ;;
     --config)  config=${2:?--config needs a file}; shift ;;
     --personal) personal=1 ;;
     --dry-run) dry=1 ;;
@@ -161,6 +164,13 @@ if [[ -n "$dir" && -f "$dir/.claude/aes.env" ]]; then
   done
   run rm -f "$dir/.claude/aes.env.bak"
   ok "QA, programmer and mechanic: $bind; verifier: claude"
+  if (( codex )); then
+    for role in PROGRAMMER MECHANIC; do run sed -i.bak "s#^AES_BIND_${role}=.*#AES_BIND_${role}=\"codex\"#" "$dir/.claude/aes.env"; done
+    run rm -f "$dir/.claude/aes.env.bak"
+    ok "programmer and mechanic: codex (Codex CLI)"
+    if command -v codex >/dev/null && codex login status >/dev/null 2>&1; then ok "Codex is signed in"
+    else warn "Codex is not installed or not signed in: npm install -g @openai/codex, then codex login (your ChatGPT account)."; fi
+  fi
   if [[ $personal -eq 1 ]]; then ident=personal; else ident=app; fi
   run sed -i.bak "s#^AES_IDENTITY=.*#AES_IDENTITY=\"${ident}\"#" "$dir/.claude/aes.env"; run rm -f "$dir/.claude/aes.env.bak"
   ok "agents' identity: $ident"
