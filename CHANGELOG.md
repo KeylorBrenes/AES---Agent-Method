@@ -2,6 +2,39 @@
 
 Entries from 2.0.0 on are in English; earlier ones are kept in Spanish, as published.
 
+## [2.18.1] — 2026-12-15
+
+Fixes from the closes of Akashic_finance's BUG-001 to BUG-004, the first items with roles in Codex.
+
+### Fixed
+- **`aes-ci.sh` said "CI green" while the `aes` workflow was still queued** (FL in BUG-003, PR #22). A queued workflow may have no check run yet, so only `aes-flow` was listed. Now:
+  - every workflow run of the commit that a push or the PR started (`push`, `pull_request`) and that has not completed counts as running;
+  - every check the branch requires (its rules) counts as running until it appears, except `aes/verifier`.
+
+  It does not wait for workflows that wait on something after CI: a review, a status such as the verifier's, or an environment's approval (`waiting`, `action_required`). Otherwise the verifier would never be launched. `AES_CI_IGNORE` in `.claude/aes.env` (a regex of workflow names) leaves out any other one.
+- **An item checked criterion by criterion** (`specs/<ID>/<ID>-AC-NN.verify`, with no Playwright tests and no `<ID>.verify`) turned the acceptance step red at its last task and at its close (BUG-004; Akashic applied it by hand). Now any `.verify` of `specs/<ID>/` counts for the whole item, in trains as well.
+- **QA could not confirm RED on its own uncommitted `.verify`** (FL-BUG-002-1). `run-verify.sh` read the copy from `HEAD`, where QA's work is not yet committed, and QA ended BLOCKED. `run-verify.sh red . …` now reads the working tree. The QA contract and aes-cycle use it.
+- **The guard's production budget counted lines from `dev`** (FL-BUG-004-3). Locally, the guard compared the task with the tip of `origin/dev` (a two-dot diff). When `dev` moved while the task worked, the lines that BUG-003 and BUG-001 changed counted as the task's: `FAIL [budget] 5`, then `6`, against a budget of 3. Its real count was 3. The budget now counts from the merge base. In CI nothing changes, because HEAD is the PR's merge with the base. `--keep-budget` (keeping `aes:budget-approved` after new commits) counts only the PR's own production too, not the `dev` it brings in.
+- **The end-of-role gate showed the wrong output.** With one shared log, a failing guard showed the last lines of `validate.sh`, which had passed, so `*.gate.log` did not say why. Each check now writes its own output, and the message shows, for each failed check, its `FAIL`/`WARN` lines and then its last lines.
+- **The metrics showed Codex roles as "opencode codex:…"** and put them inside the OpenCode cost. `aes-metrics.mjs` now lists them as Codex, with a separate "Codex: plan quota" line.
+- **The verifier could not read CI** (FL-BUG-001-4). `gh pr checks 24; gh pr view 24` was refused with "subagents do not publish…", so the verifier re-ran everything. It is still refused, because the verifier reads one command per call, but the message now says exactly that.
+
+### Added
+- **`ci/aes-bom.sh`: no UTF-8 BOM in what a change adds or edits** (FL-BUG-001-2: Codex on Windows saved a test with a BOM, and prettier and tsc accepted it).
+  - It runs in CI on every PR (step "Text files without a BOM") and in the end-of-role gate of QA, programmer and mechanic.
+  - `--fix` removes the BOM. The roles can run it, so nobody needs an inline script that a hook would refuse (FL-BUG-001-3).
+- **`probe:docker` for `AES_DOCTOR_CHECKS`.** It runs `docker info`. If the engine is not running and Docker Desktop is installed, it starts it and waits up to `AES_DOCKER_WAIT` seconds (90). Every item began with the human opening Docker Desktop.
+- **Proposals for AES no longer go to the project's backlog** (09 §2). Akashic's backlog had CH-009 to CH-015 to change AES's own scripts and workflows. A project chore cannot change files that the next AES update overwrites, and it mixes the methodology's work with the product's.
+  - A control whose fix lives in AES is written `[aes][<layer>] …` in the item's record.
+  - `aes-note.sh proposals` lists those controls from every record and retrospective, for the human to take to AES's repository.
+  - aes-cycle (close, retrospective), aes-harness and 09 say so.
+- **`run-verify.sh` flags a slow command** (over `AES_VERIFY_WARN`, 60 s): it will run on every PR once its item closes (FL-BUG-004-2).
+- **The prompt of a Codex role** says how the hooks judge it: one simple command per call, no inline scripts (`python -c`, `node -e`), no commands joined with `;` or `&&`, and edits only with its edit tool. Two avoidable BLOCKEDs had this cause (FL-BUG-001-3, FL-BUG-004-1).
+- **A `.verify` stays cheap** (QA contract and Q1). It runs on every PR from its close on: a few seconds, with no image build and no full build (BUG-003: the first `.verify` built the release image).
+
+### Upgrading
+- Run `bash .claude/scripts/aes-update.sh`. Then, in `.claude/aes.env`, replace a `docker info` check with `probe:docker` (for example `Docker (Postgres and the image)|probe:docker`).
+
 ## [2.18.0] — 2026-12-15
 
 ### Added — the integration train (07 §10.1, opt-in: `AES_TRAIN=1`)
