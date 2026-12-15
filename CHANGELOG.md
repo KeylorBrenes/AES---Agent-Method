@@ -2,6 +2,18 @@
 
 Entries from 2.0.0 on are in English; earlier ones are kept in Spanish, as published.
 
+## [2.15.1] — 2026-12-14
+
+### Added
+- **Reasoning effort in Codex bindings.** A binding can now be `codex[:<model>][@<effort>]`, for example `codex:gpt-6.3-astra@low` for the standard level and `codex:gpt-6.3-astra@high` for the high level. With this, a task's high level can raise the reasoning effort with the same model, change the model, or both.
+  - The same syntax works in the task's **Model level:** field, in `aes-codex.sh run … --effort <effort>`, and in `AES_CODEX_EFFORT` (the default when the binding names no effort).
+  - The effort reaches Codex as `model_reasoning_effort`, and also when the session is resumed after a red gate.
+  - `costs.csv` records it in the model column (`codex:<model>@<effort>`).
+  - `aes-doctor.sh` checks it. The values are `minimal`, `low`, `medium`, `high` and `xhigh`; which ones are available depends on the model.
+
+### Upgrading
+- Run `bash .claude/scripts/aes-update.sh`. To use it, add `@<effort>` to the Codex bindings in `.claude/aes.env`.
+
 ## [2.15.0] — 2026-12-12
 
 Roles can now run in Codex CLI, using the human's ChatGPT plan. Claude stays the orchestrator and the verifier; Codex programs.
