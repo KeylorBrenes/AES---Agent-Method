@@ -26,7 +26,13 @@ Then register them in the project profile (origin, version, who reviewed them, w
 
 ## Recommended third-party skills
 
-They are not part of AES and do not travel in this repository. If the project uses them, the installer copies them from a local folder at the version you have (`--vendor <folder>`) and records their version in `docs/aes/skills.lock`.
+They are not part of AES and do not travel in this repository. If the project uses them, the installer installs them from a local folder at the version you have (`--vendor <folder>`), and records that version in `docs/aes/skills.lock`.
+
+They are installed at user level (2.16.0), not in the project's repository:
+- `~/.claude/skills` for Claude Code and OpenCode;
+- `~/.agents/skills` for Codex, if a role uses it.
+
+This way they reach every worktree without filling git. `.claude/scripts/aes-skills.sh` installs them and checks them, and `aes-doctor.sh` runs that check.
 
 | Skill | Type | License | What for in AES | Mandatory adjustment |
 |---|---|---|---|---|

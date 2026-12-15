@@ -5,7 +5,8 @@
 #   ./scripts/install-aes.sh <project>                      new installation
 #   ./scripts/install-aes.sh <project> --upgrade            upgrade to this version
 #   ./scripts/install-aes.sh <project> --check              does what is installed match this version?
-#   ... --vendor <skill-folder>  (repeatable)               copies a third-party skill and records its version
+#   ... --vendor <skill-folder>  (repeatable)               installs a third-party skill at user level (2.16.0)
+#                                                            and records its version in docs/aes/skills.lock
 #   ... --profile <name>                                     reference implementation (by default
 #                                                            claude-code-subagents)
 #   ... --lang en|es                                         project language (AES_LANG in .claude/aes.env).
@@ -19,8 +20,10 @@
 #     CLAUDE.md. The project adapts them. They are only copied if they do not exist; on upgrade, if the
 #     project adapted one and AES changed it, the new one is left beside it as <file>.aes-new for you to
 #     compare by hand (docs/aes/seeds.sha256 keeps the checksum of the seeds delivered).
-#   - Third-party skills (--vendor): copied to the skills folder and recorded in
-#     docs/aes/skills.lock (version, origin and checksum), without downloading anything.
+#   - Third-party skills (--vendor, 2.16.0): installed in the user's skills folders (~/.claude/skills and,
+#     if a role uses Codex, ~/.agents/skills), NOT in the repository, and recorded in docs/aes/skills.lock
+#     (version and checksum), without downloading anything (.claude/scripts/aes-skills.sh). On upgrade, the
+#     ones an older AES committed in .claude/skills/ move there and leave the repository.
 #
 # The installer does not commit or touch GitHub's configuration: when it finishes, it lists what is left.
 set -euo pipefail
@@ -99,7 +102,7 @@ fi
 # Equal except for line endings: on Windows, a clone with core.autocrlf leaves CRLF in the working copy.
 same() { [[ -f "$2" ]] && cmp -s <(tr -d '\r' < "$1") <(tr -d '\r' < "$2"); }
 # sha256sum does not exist on macOS; shasum does.
-sha256() { if command -v sha256sum >/dev/null; then sha256sum "$@"; else shasum -a 256 "$@"; fi; }
+sha256() { if command -v sha256sum >/dev/null; then sha256sum; else shasum -a 256; fi; }   # reads stdin
 
 # --- Check ---------------------------------------------------------------------------------------
 if [[ $mode == check ]]; then
@@ -201,51 +204,15 @@ for line in '*.sh text eol=lf' '*.mjs text eol=lf'; do
   grep -qxF "$line" "$target/.gitattributes" || printf '%s\n' "$line" >> "$target/.gitattributes"
 done
 
-# --- Third-party skills --------------------------------------------------------------------------
-lock="$target/docs/aes/skills.lock"
-hash_tree() { (cd "$1" && find . -type f ! -path './.git/*' ! -path './node_modules/*' | LC_ALL=C sort | while IFS= read -r f; do sha256 "$f"; done) | sha256 | cut -c1-16; }
-for v in "${vendors[@]}"; do
-  [[ -f "$v/SKILL.md" ]] || { echo "No SKILL.md in $v: it is not a skill." >&2; exit 1; }
-  v=$(cd "$v" && pwd); name=$(basename "$v")
-  [[ "$name" == aes-* ]] && { echo "$name: the aes-* names belong to the AES core." >&2; exit 1; }
-  ver=$(sed -n '1,/^---$/{s/^version: *"\{0,1\}\([^"]*\)"\{0,1\} *$/\1/p}' "$v/SKILL.md" | head -n1)
-  [[ -z "$ver" && -f "$v/package.json" ]] && ver=$(sed -n 's/^ *"version": *"\([^"]*\)".*/\1/p' "$v/package.json" | head -n1)
-  [[ -z "$ver" ]] && ver=$(git -C "$v" describe --tags --always 2>/dev/null || true)
-  [[ -z "$ver" ]] && ver="no-version"
-  dst="$target/.claude/skills/$name"
-  rm -rf "$dst"; mkdir -p "$dst"
-  (cd "$v" && tar --exclude=.git --exclude=node_modules -cf - .) | (cd "$dst" && tar -xf -)
-  # License and notices: if the skill's folder does not bring them, they are copied from its repository's root
-  # (Apache-2.0, for example, requires keeping LICENSE and NOTICE when redistributing).
-  if ! compgen -G "$dst/LICENSE*" >/dev/null; then
-    vroot=$(git -C "$v" rev-parse --show-toplevel 2>/dev/null || true)
-    if [[ -n "$vroot" ]]; then
-      for f in "$vroot"/LICENSE* "$vroot"/NOTICE*; do [[ -f "$f" ]] && cp "$f" "$dst/"; done
-    fi
-    compgen -G "$dst/LICENSE*" >/dev/null || echo "Warning: $name brings no license; review it before versioning it." >&2
-  fi
-  # 06 §6.2 adjustments per known skill: no telemetry, no update notices, no hook of its own.
-  case "$name" in
-    impeccable)
-      cfg="$target/.impeccable/config.json"
-      if [[ ! -f "$cfg" ]]; then
-        mkdir -p "$target/.impeccable"
-        printf '%s\n' '{' '  "telemetry": false,' '  "updateCheck": false,' '  "hook": { "enabled": false }' '}' > "$cfg"
-        echo "  .impeccable/config.json: telemetry, update notice and hook turned off."
-      else
-        echo "  Check .impeccable/config.json: telemetry false, updateCheck false, hook.enabled false (06 §6.2)."
-      fi
-      for line in .impeccable/config.local.json .impeccable/questions/ .impeccable/mocks/ .impeccable/live/; do
-        grep -qxF "$line" "$target/.gitignore" || printf '%s\n' "$line" >> "$target/.gitignore"
-      done ;;
-  esac
-  touch "$lock"
-  grep -v "^$name " "$lock" > "$lock.tmp" || true; mv "$lock.tmp" "$lock"
-  printf '%s %s sha256:%s %s\n' "$name" "$ver" "$(hash_tree "$dst")" "$(date -u +%Y-%m-%d)" >> "$lock"
-  echo "Third-party skill: $name $ver → .claude/skills/$name (recorded in docs/aes/skills.lock)"
-done
-if [[ -f "$lock" ]] && ! head -n1 "$lock" | grep -q '^#'; then
-  { echo "# name version checksum date — third-party skills installed with install-aes.sh (06 §6.2)"; cat "$lock"; } > "$lock.tmp" && mv "$lock.tmp" "$lock"
+# --- Third-party skills (2.16.0: at user level, 06 §6.2) -----------------------------------------
+# Every role works on a worktree: a skill out of git would not reach them, and one in git fills the
+# repository. They go to the user's skills folders, which every worktree and harness reads; the lock
+# (in git) pins the approved version, and aes-doctor.sh checks it.
+if [[ $mode == upgrade ]]; then
+  AES_PROJECT_ROOT="$target" bash "$target/.claude/scripts/aes-skills.sh" adopt "$target"
+fi
+if [[ ${#vendors[@]} -gt 0 ]]; then
+  AES_PROJECT_ROOT="$target" bash "$target/.claude/scripts/aes-skills.sh" install "${vendors[@]}"
 fi
 
 echo "$stamp" > "$target/docs/aes/VERSION"
