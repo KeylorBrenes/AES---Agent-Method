@@ -2,6 +2,36 @@
 
 Entries from 2.0.0 on are in English; earlier ones are kept in Spanish, as published.
 
+## [2.18.0] — 2026-12-15
+
+### Added — the integration train (07 §10.1, opt-in: `AES_TRAIN=1`)
+With several items in parallel, every merge into `dev` left the other PRs behind it. Each of those PRs then needed `dev` brought in, its CI run again, and an agent session for each conflict, one PR at a time. The train integrates PRs in small batches instead, like a merge queue but with no dependence on GitHub's plans, and it resolves conflicts too.
+
+- **An approved PR into `dev` boards** (label `aes:train`) instead of merging, and nobody brings `dev` into it. `aes-flow.yml` does this when `AES_TRAIN=1`, and stops updating and marking conflicts on PRs that are not trains.
+- **`.claude/scripts/aes-train.sh`** has these commands:
+
+  | Command | What it does |
+  |---|---|
+  | `status` | Lists boarded PRs and whether each is ready |
+  | `board` | Boards a PR by hand |
+  | `build [--max 4] [--exclude N,…]` | Builds `train/<stamp>` from `dev`, merging the ready cars in order as merge commits `aes-train: <branch> (#N)` |
+  | `continue` | Resumes after a hand resolution |
+  | `drop <N>` | Takes a red car off and rebuilds without it |
+  | `land` | After the merge, removes labels and deletes branches |
+  | `abandon` | Drops the train |
+
+  A car is ready when it is approved, its CI is green, and, for a task, the verifier's PASS is on its head.
+- **Automatic resolutions** live in the new `.claude/scripts/aes-resolve.sh`, which `aes-sync.sh` also uses: the backlog row by row, the append-only lists, and `git rerere`, which `build` turns on and which replays any resolution made once.
+- **When `build` cannot resolve a file,** it stops with each file and its owner. Each owner resolves in one session, with the T1 brief in `references/train.md`. On a `train/*` branch, `role-guard.sh` lets the programmer write only the listed files, and `subagent-gate.sh` checks that no markers are left plus `validate.sh`. `aes-wt.sh delegate` accepts the train's open worktree.
+- **CI `kind=train`** (`ci/aes-ctx.sh`) runs the union of what each car's own CI asked for (criteria and `.verify`, computed per car on the result) plus the full regression of the result. A train goes only to `dev`.
+- **Approving the train** (`aes-flow.yml`, step 1t). The flow approves a train only if every merge commit is an open, approved PR at the same head (a task with its PASS), and the merge changed nothing beyond git's own merge except the backlog and the lists. It checks this with `git merge-tree`. Then the train merges when CI is green. Anything resolved by hand, including a resolution replayed by `rerere`, is the human's to approve. CODEOWNERS can still ask the human for files they own: one click per train.
+- **Turning it on:** `aes-flow-setup.sh --train` sets `AES_TRAIN=1`, lets Actions approve PRs, and creates the `aes:train` label.
+- **Docs:** aes-cycle (`references/train.md`, sections 2.9 and 3.8, parallel), 07 §10.1, and the CLAUDE.md template.
+
+### Upgrading
+1. Run `bash .claude/scripts/aes-update.sh`. Nothing changes until you turn the train on.
+2. To use it, run `bash .claude/scripts/aes-flow-setup.sh --train` with your own gh. The PRs approved after that board the train. To turn it off, use `--no-train`.
+
 ## [2.17.0] — 2026-12-15
 
 Items in parallel no longer collide in the backlog.

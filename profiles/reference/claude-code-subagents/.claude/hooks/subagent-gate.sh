@@ -66,8 +66,16 @@ if [[ -n "$scope" ]]; then
   fi
 fi
 
+# 1b. A train (2.18.0): the files in conflict without markers, and the project's validations; the merge is
+#     committed by the orchestrator (aes-train.sh continue), so it is not "uncommitted changes".
+if [[ "$branch" == train/* ]]; then
+  main=$(dirname "$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null)")
+  while IFS= read -r f; do
+    [[ -n "$f" ]] && grep -qE '^(<<<<<<<|=======|>>>>>>>)( |$)' "$f" 2>/dev/null && failures+=("$f still has conflict markers")
+  done < "$main/.aes/train/scope" 2>/dev/null
+  if [[ -f ci/validate.sh ]]; then bash ci/validate.sh >>"$log" 2>&1 || failures+=("the project's validations (ci/validate.sh)"); fi
 # 2. Uncommitted changes: the work must end up in commits.
-if [[ -n "$(git status --porcelain --untracked-files=normal -- . ':!**/bin/**' ':!**/obj/**')" ]]; then
+elif [[ -n "$(git status --porcelain --untracked-files=normal -- . ':!**/bin/**' ':!**/obj/**')" ]]; then
   failures+=("there are uncommitted changes (git status is not clean)")
 fi
 
