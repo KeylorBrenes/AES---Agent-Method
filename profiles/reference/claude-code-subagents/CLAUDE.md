@@ -1,6 +1,6 @@
 # [Project] — project instructions
 
-Project managed with **AES 2.16.1** (https://github.com/KeylorBrenes/AES---Agent-Method).
+Project managed with **AES 2.17.0** (https://github.com/KeylorBrenes/AES---Agent-Method).
 
 ## At the start of each session
 - **If `docs/backlog.md` does not exist, the project has no planning yet:** before anything else, use the `aes-inception` skill and ask the human for the idea (in blocks of concrete questions). Do not write code or create stories without it.
@@ -21,7 +21,7 @@ Project managed with **AES 2.16.1** (https://github.com/KeylorBrenes/AES---Agent
 - `src/`: [application]. `tests/[unit]/`: technical tests (programmer).
 - `tests/acceptance/`: acceptance tests (**QA only**).
 - `specs/<ID>/<ID>.md`: the story, in the customer's language; it is kept. `specs/<ID>/plan.md`, `TASK-*`, `acceptance-test-plan.md`: the technical plan, deleted at close. `*.verify`: verification commands, kept (**orchestrator, QA and human**).
-- `docs/backlog.md`: the single source of the backlog; the board `.aes/board.html` is generated from it, by itself, after each `git pull` (local hook; by hand: `node .claude/scripts/aes-board.mjs`).
+- `docs/backlog.md`: the single source of the backlog. An item's status lives in its story (`specs/<ID>/<ID>.md`) from Ready on, and only `Released` goes back in its row (`node .claude/scripts/aes-backlog.mjs set|status|sync`, 2.17.0); the board `.aes/board.html` is generated from it, by itself, after each `git pull` (local hook; by hand: `node .claude/scripts/aes-board.mjs`).
 - `docs/`: brief, architecture, ADRs, design catalogue, profile, backlog (with defect severity), feature map (`docs/feature-map.md`), findings, `docs/aes/` (DoR/DoD).
 
 ## Commands

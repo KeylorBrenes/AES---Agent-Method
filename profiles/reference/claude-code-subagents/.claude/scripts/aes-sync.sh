@@ -9,6 +9,9 @@
 # This merges origin/<base> into the branch, in its worktree, with a merge commit:
 #   - a conflict only in files that match AES_UNION_RE: both sides' lines are kept (git merge-file --union),
 #     the merge is committed and pushed;
+#   - a conflict in docs/backlog.md (2.17.0): merged row by row (aes-backlog.mjs merge): items that changed
+#     different rows, or added rows or notes at the same place, are not a conflict; only the same row
+#     changed differently on both sides is left to the orchestrator;
 #   - a conflict anywhere else: the merge is undone and the files are listed, with who resolves each one
 #     (docs/ and specs/: the orchestrator; tests/acceptance/: QA; the rest: the programmer that owns it).
 #
@@ -39,7 +42,15 @@ else
   (( ${#files[@]} )) || { g merge --abort 2>/dev/null; echo "✗ The merge failed without conflicts: run it by hand to see why." >&2; exit 2; }
   left=()
   for f in "${files[@]}"; do
-    if [[ "$f" =~ $union_re ]]; then
+    if [[ "$f" == docs/backlog.md ]]; then
+      tmp=$(mktemp -d)
+      g show ":1:$f" > "$tmp/base" 2>/dev/null || : > "$tmp/base"
+      g show ":2:$f" > "$tmp/ours"; g show ":3:$f" > "$tmp/theirs"
+      if node "$root/.claude/scripts/aes-backlog.mjs" merge "$tmp/base" "$tmp/ours" "$tmp/theirs"; then
+        cp "$tmp/ours" "$wt/$f"; g add -- "$f"; echo "✓ $f: merged row by row"
+      else left+=("$f"); fi
+      rm -rf "$tmp"
+    elif [[ "$f" =~ $union_re ]]; then
       tmp=$(mktemp -d)
       g show ":1:$f" > "$tmp/base" 2>/dev/null || : > "$tmp/base"
       g show ":2:$f" > "$tmp/ours"; g show ":3:$f" > "$tmp/theirs"

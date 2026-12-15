@@ -2,6 +2,34 @@
 
 Entries from 2.0.0 on are in English; earlier ones are kept in Spanish, as published.
 
+## [2.17.0] — 2026-12-15
+
+Items in parallel no longer collide in the backlog.
+
+### Why
+Every item marked its status in its row of `docs/backlog.md`: `Ready` at the start, `Accepted` at the close. Git treats changes to adjacent lines as a conflict. Four defects in parallel (BUG-001…BUG-004, rows one under another) collided on every `Ready`. Each collision cost a merge, a push and a new CI run (Akashic_finance #20, #22).
+
+### Changed
+- **An item's status lives in its story file from `Ready` on** (`specs/<ID>/<ID>.md`, the "Status"/"Estado" line of its header). The item's PRs do not touch its backlog row, and each item writes its own file.
+  - The `Status` column holds the status of items without a story file: Draft, a new defect, a short-path chore.
+  - `Released` is the one status a release writes in the column.
+  - The effective status is `Released` if the column says so; otherwise the story's; otherwise the column's.
+  - The board, `aes-items.mjs` and `ci/defect-gate.sh` read the effective status. 02 §11 says so.
+- **aes-cycle.** `Ready` and `Accepted` go in the story through `aes-backlog.mjs set`. The release PR writes `Released` in the rows, then runs `aes-backlog.mjs sync`, which copies the stories' status into the column so the file reads right on GitHub.
+
+### Added
+- **`.claude/scripts/aes-backlog.mjs`** with four commands: `status [<ID>…]`, `set <ID> <status>`, `sync [--check]` and `merge <base> <ours> <theirs>`.
+- **`aes-sync.sh` merges `docs/backlog.md` row by row, keyed by ID.** Changes to different rows, or rows and notes ("- US-001: …") added by both sides at the same place, are not a conflict. Only the same row changed differently on both sides, or a conflict in the text around the tables, is left to the orchestrator.
+  - On Akashic_finance #22 (BUG-003 against `dev` with BUG-001 and BUG-002 Ready), git conflicts and `merge` resolves it. The result equals `dev` plus BUG-003's row.
+
+### Compatibility
+- Projects that marked both the row and the story read the same; the stories' status is the one in effect.
+- A story whose status carries a note ("Accepted (fixed in ST-001)") counts as its first word.
+- On aes-todo, the board's counts and the gate's result are the same as before.
+
+### Upgrading
+- Run `bash .claude/scripts/aes-update.sh`. Nothing to migrate.
+
 ## [2.16.1] — 2026-12-14
 
 ### Fixed
