@@ -146,3 +146,26 @@ A team does not rely on anyone remembering to click "Merge", to update a branch 
 
 In aes-todo, PRs waited for a forgotten merge and conflicted with what was merged in the meantime, and the PRs of two orchestrators at once only make that more likely.
 
+### 10.1 The integration train (2.18.0, optional)
+
+Several people working at once is the normal case, and keeping all but one idle so that their work does not collide wastes everybody's time. What costs time is integrating one PR at a time. Each merge leaves the other PRs behind. Bringing the target branch into a PR and running its CI again happens once per PR and per merge. Each conflict costs a separate resolution, and with agents, a separate session.
+
+With the train, PRs are integrated in small batches:
+
+- **Each PR is worked, checked and approved on its own branch**, as before: its own CI, the verifier for a task, and the human's approval. The approval no longer merges it. It **boards** the next train, and nobody brings the target branch into it while it waits.
+- **A train is the target branch plus the ready PRs, merged in order on a branch of its own.** A PR is ready when it is approved, its CI is green, and, for a task, its `PASS` holds on its head. A conflict with one right answer resolves itself:
+  - the backlog, row by row;
+  - the lists every item appends to;
+  - a conflict that has already been resolved once (it is recorded).
+
+  The rest stops the train, and the files go to their owners, one session per owner for all of them. Each owner keeps what both approved PRs meant. If keeping both needs a design decision, the owner reports it to the human instead of choosing.
+- **One PR and one CI per train.** The CI runs the acceptance that each PR's own CI asked for, plus the full regression of the result. Who approves the train:
+  - only automatic resolutions: the flow approves it, and it merges when CI is green;
+  - a resolution made by hand: the human approves it.
+
+  When the train merges, each PR counts as merged.
+- **A red train:** the failing tests carry their item's tag, which names the PR. That PR leaves the train, the train is rebuilt without it, and the PR goes back to its owner.
+- **Small and often:** 2 to 4 PRs per train, as soon as two are ready. A big train piles up conflicts nobody understands, which is the integration hell that continuous integration exists to avoid.
+
+It needs no platform feature. Where a merge queue exists, the train does the same job and resolves conflicts too. Use one or the other, not both.
+

@@ -29,4 +29,6 @@ Like several developers, each on what does not depend on the others. Each orches
    - **The human:** two items mean twice the PRs and questions. Put the item ID at the start of every message to them.
 4. The stabilization gate stays per item; an open Medium defect from one item does not stop the other one's tasks, but it does stop both from starting a new item.
 
+With several orchestrators, the **integration train** (`AES_TRAIN=1`, `references/train.md`) merges their approved PRs into `dev` together: one CI run and one resolution session instead of one per PR and per merge.
+
 Start with two, on items whose surfaces do not overlap (a server story and an interface one, say). What to watch: wall-clock per item and for the pair, merge conflicts in shared documents, contradictory decisions, and the human's waiting queue.
