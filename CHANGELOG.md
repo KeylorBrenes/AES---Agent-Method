@@ -2,6 +2,21 @@
 
 Entries from 2.0.0 on are in English; earlier ones are kept in Spanish, as published.
 
+## [2.16.1] — 2026-12-14
+
+### Fixed
+- **Skills removed from the repository before upgrading.** In a project that had already removed its third-party skills from the repository before upgrading to 2.16.0, the lock kept checksums in the old format, which counted line endings. No copy matched them, so `aes-doctor` marked every skill (Akashic_finance #4/#6).
+  - `aes-skills.sh adopt`, which `aes-update` runs, now takes the copy git last had (the parent of the commit that removed it) and writes its checksum to the lock in the current format.
+  - The user copies are not touched. A Windows copy with CRLF line endings matches.
+  - In a shallow clone without that history, it says so and leaves the lock as it is.
+
+### Added
+- **`for=` in the lock**, set with `aes-skills.sh for <name> claude|codex|claude,codex|all`, or with `install --for …`. It limits which harnesses get a skill. For example, impeccable can stay only with Claude when the programmer works in Codex. Without it, the skill goes to every harness the bindings use. `sync` and `check` (and therefore `aes-doctor`) follow it.
+
+### Upgrading
+- Run `bash .claude/scripts/aes-update.sh`.
+- To keep a skill away from Codex, run `bash .claude/scripts/aes-skills.sh for <name> claude` and commit the lock. You can delete its copy in `~/.agents/skills/` by hand.
+
 ## [2.16.0] — 2026-12-14
 
 Third-party skills now live at user level, not in the project's repository.
