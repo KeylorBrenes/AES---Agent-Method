@@ -2,6 +2,39 @@
 
 Entries from 2.0.0 on are in English; earlier ones are kept in Spanish, as published.
 
+## [2.16.0] — 2026-12-14
+
+Third-party skills now live at user level, not in the project's repository.
+
+### Why
+Every role works on a git worktree. A skill kept out of git does not reach the roles, and one kept in git fills the repository with every skill installed.
+
+### Changed
+- **Where `--vendor` installs.** The installer's `--vendor` (and `AES_VENDOR` in setup-repo and aes-new) installs each skill in the user's folders:
+  - `~/.claude/skills/<name>` for Claude Code and the orchestrator; OpenCode reads it too;
+  - `~/.agents/skills/<name>` when a role is bound to Codex.
+
+  `docs/aes/skills.lock` stays in git as the record of the approved version (version and checksum; the format does not change). `.gitignore` keeps `/.claude/skills/<name>/` and `/.agents/skills/<name>/` out of git, so a tool that copies them into the project does not bring them back.
+- **Existing projects.** On upgrade (`aes-update.sh`), the skills an older AES committed in `.claude/skills/` are copied to the user folders, if they are missing there, and removed from the repository in the update's own PR.
+- **06 §6.2.** A third-party skill is pinned by the lock and checked on every machine. It is not copied into the repository; the AES core still is.
+
+### Added
+- **`.claude/scripts/aes-skills.sh`** with four commands:
+  - `install <folder>…` installs a skill, records it in the lock, and applies its adjustments (impeccable: no telemetry, no update notice, no hook);
+  - `sync` copies the locked versions to the folders that lack them, for example after binding a role to Codex;
+  - `adopt` moves skills out of the repository;
+  - `check`.
+- **`aes-doctor.sh` "Third-party skills".** It checks that each skill of the lock is in the folder of each harness that uses it, at the locked version, and that none is still committed.
+- **CI.** When impeccable is in the lock but not in the runner, the detector step is skipped with a warning. The verifier's `audit` still covers the interface.
+
+### Known limit
+- **One version per machine.** A user folder holds one version of each skill. Two projects that lock different versions of the same skill conflict on one machine, and `aes-doctor` marks the project whose version is not installed.
+
+### Upgrading
+1. `bash .claude/scripts/aes-update.sh`. Its PR removes the committed third-party skills, and they stay in your user folders.
+2. `bash .claude/scripts/aes-doctor.sh`.
+3. If a role uses Codex: `bash .claude/scripts/aes-skills.sh sync`.
+
 ## [2.15.1] — 2026-12-14
 
 ### Added
