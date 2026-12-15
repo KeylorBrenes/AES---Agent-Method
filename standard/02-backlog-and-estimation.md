@@ -224,6 +224,20 @@ The format MUST be a table with these columns, in any order:
 | `Severity` | Defects only (§9.1); the rest, `—` |
 | `Status` | 00 §6 |
 
+**Where an item's status is written (2.17.0).**
+- **Before the item has a story file:** the `Status` column holds it.
+- **From `Ready` on:** the item has its story file, and its status lives in that file's header. The item's PRs do not touch its backlog row.
+- **`Released`:** this one status goes back in the row. Only the release PR (or a hotfix) writes it, and releases happen one at a time.
+
+The views read the effective status:
+1. `Released` if the column says so;
+2. otherwise the story's status;
+3. otherwise the column's.
+
+The release PR also copies the stories' status into the column, so the file reads right on its own.
+
+The reason: git treats changes to adjacent lines as one conflict. If items in parallel each marked their status in rows that sit one under another, they would collide on every `Ready` and every close, and each collision would cost a merge and a new CI run. Rows that are added (new defects, chores) or edited by two items at once are merged row by row, keyed by ID. Only the same row changed differently on both sides is a real conflict.
+
 Two columns are optional and SHOULD be used from inception: `Epic`, the user action the story belongs to (§2), and `Release` (for example, `REL-001`), the release it targets (§12). With them, the backlog is also the story map: Epics on one axis, releases on the other.
 
 A project written in Spanish may use the Spanish column names (`Tipo`, `Título`, `Requiere`, `Puntos`, `Prioridad`, `Severidad`, `Estado`); the tools accept both. The status values are always the ones in 00 §6.

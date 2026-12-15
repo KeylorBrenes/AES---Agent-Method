@@ -256,7 +256,7 @@ jobs:
             if (( rc == 1 )); then
               files=$(tail -n +2 <<< "$out" | sed '/^$/d' | sort -u)
               list=$(sed 's/^/- `/; s/$/`/' <<< "$files")
-              body="$mark"$'\n'"$(say "### AES · this PR conflicts with \`$BRANCH\`" "### AES · este PR choca con \`$BRANCH\`")"$'\n\n'"$list"$'\n\n'"$(say "Its orchestrator resolves it in the item's worktree: bring \`$BRANCH\` in (merge), resolve, run the checks and push. Until then it does not merge." "Lo resuelve el orquestador de su elemento, en el worktree del elemento: traer \`$BRANCH\` (merge), resolver, correr las validaciones y hacer push. Hasta entonces no se combina.")"
+              body="$mark"$'\n'"$(say "### AES · this PR conflicts with \`$BRANCH\`" "### AES · este PR choca con \`$BRANCH\`")"$'\n\n'"$list"$'\n\n'"$(say "Its orchestrator runs \`bash .claude/scripts/aes-sync.sh $head\`: it brings \`$BRANCH\` in and resolves by itself the backlog (row by row) and the lists every item appends to; whatever is left goes to its owner, in the item's worktree. Until then it does not merge." "Su orquestador corre \`bash .claude/scripts/aes-sync.sh $head\`: trae \`$BRANCH\` y resuelve solo el backlog (fila por fila) y las listas a las que cada elemento agrega; lo que quede va a su dueño, en el worktree del elemento. Hasta entonces no se combina.")"
               gh issue edit "$n" --add-label aes:conflict >/dev/null 2>&1 || true
               id=$(gh api "repos/$GITHUB_REPOSITORY/issues/$n/comments" --jq ".[] | select(.body | startswith(\"$mark\")) | .id" | head -n1)
               if [[ -n "$id" ]]; then gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$id" -f body="$body" --silent
