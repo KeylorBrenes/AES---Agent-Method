@@ -46,6 +46,13 @@ elif [[ -n "$listening" ]]; then
   failures+=("servers are still listening on the ports:$listening. Use .claude/scripts/with-servers.sh, which stops them by itself; if you cannot stop them, report BLOCKED for the human (do not ask another agent to do it)")
 fi
 
+# 0b. No UTF-8 BOM in what the role wrote (2.18.1, Akashic_finance FL-BUG-001-2: Codex on Windows saved a test
+#     with one, and only a person noticed). The role removes it itself: bash ci/aes-bom.sh --fix.
+if [[ "$AES_ROLE" =~ ^(qa|programmer|mechanic)$ && -f ci/aes-bom.sh ]]; then
+  bash ci/aes-bom.sh "$(bash .claude/scripts/aes-base.sh 2>/dev/null || echo origin/dev)" >>"$log" 2>&1 \
+    || failures+=("files with a UTF-8 BOM (bash ci/aes-bom.sh lists them; bash ci/aes-bom.sh --fix removes it)")
+fi
+
 if [[ "$AES_ROLE" == "qa" || "$AES_ROLE" == "verifier" ]]; then
   if (( ${#failures[@]} > 0 )); then
     printf 'AES [%s]: you cannot finish yet. %s\n' "$AES_ROLE" "${failures[*]}" >&2

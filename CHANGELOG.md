@@ -2,6 +2,29 @@
 
 Entries from 2.0.0 on are in English; earlier ones are kept in Spanish, as published.
 
+## [2.18.1] — 2026-12-15
+
+Fixes from the closes of Akashic_finance's BUG-001, BUG-002 and BUG-003, the first items with roles in Codex.
+
+### Fixed
+- **`aes-ci.sh` said "CI green" while the `aes` workflow was still queued** (FL in BUG-003, PR #22). A queued workflow may have no check run yet, so only `aes-flow` was listed. Now:
+  - every workflow run of the commit that has not completed counts as running;
+  - every check the branch requires (its rules) counts as running until it appears.
+- **An item checked criterion by criterion** (`specs/<ID>/<ID>-AC-NN.verify`, with no Playwright tests and no `<ID>.verify`) turned the acceptance step red at its last task and at its close (BUG-004; Akashic applied it by hand). Now any `.verify` of `specs/<ID>/` counts for the whole item, in trains as well.
+- **QA could not confirm RED on its own uncommitted `.verify`** (FL-BUG-002-1). `run-verify.sh` read the copy from `HEAD`, where QA's work is not yet committed, and QA ended BLOCKED. `run-verify.sh red . …` now reads the working tree. The QA contract and aes-cycle use it.
+- **The metrics showed Codex roles as "opencode codex:…"** and put them inside the OpenCode cost. `aes-metrics.mjs` now lists them as Codex, with a separate "Codex: plan quota" line.
+- **The verifier could not read CI** (FL-BUG-001-4). `gh pr checks 24; gh pr view 24` was refused with "subagents do not publish…", so the verifier re-ran everything. It is still refused, because the verifier reads one command per call, but the message now says exactly that.
+
+### Added
+- **`ci/aes-bom.sh`: no UTF-8 BOM in what a change adds or edits** (FL-BUG-001-2: Codex on Windows saved a test with a BOM, and prettier and tsc accepted it).
+  - It runs in CI on every PR (step "Text files without a BOM") and in the end-of-role gate of QA, programmer and mechanic.
+  - `--fix` removes the BOM. The roles can run it, so nobody needs an inline script that a hook would refuse (FL-BUG-001-3).
+- **`probe:docker` for `AES_DOCTOR_CHECKS`.** It runs `docker info`. If the engine is not running and Docker Desktop is installed, it starts it and waits up to `AES_DOCKER_WAIT` seconds (90). Every item began with the human opening Docker Desktop.
+- **A `.verify` stays cheap** (QA contract and Q1). It runs on every PR from its close on: a few seconds, with no image build and no full build (BUG-003: the first `.verify` built the release image).
+
+### Upgrading
+- Run `bash .claude/scripts/aes-update.sh`. Then, in `.claude/aes.env`, replace a `docker info` check with `probe:docker` (for example `Docker (Postgres and the image)|probe:docker`).
+
 ## [2.18.0] — 2026-12-15
 
 ### Added — the integration train (07 §10.1, opt-in: `AES_TRAIN=1`)

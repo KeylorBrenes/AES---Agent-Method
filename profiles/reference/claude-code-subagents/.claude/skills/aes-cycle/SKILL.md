@@ -69,7 +69,7 @@ One PR with everything the human signs (03 §8).
 2. Delegate to **qa** with **Q1** (with `AES_PARALLEL_QA` above 1, experimental: one agent per group of criteria, `references/parallel.md`), **in the background**, and meanwhile draft the design notes and tasks (steps 4 and 5) in `.aes/drafts/<ID>/` of the main checkout: QA holds the branch's worktree until it finishes. Move them into `specs/<ID>/` in step 3.
 3. When QA finishes, open the worktree again (`aes-wt.sh open qa/<ID>`: the same one, with QA's uncommitted changes), copy in the drafts, and check RED with the same tools as CI:
    `PLAYWRIGHT_JSON_OUTPUT_NAME="$TEMP/red.json" npm --prefix tests/acceptance test -- --grep "@<ID>(?![\w-])" --reporter=list,json; node ci/red-check.mjs "$TEMP/red.json" <ID> 0 specs/<ID>/<ID>.md`
-   (and `bash ci/run-verify.sh red HEAD specs/<ID>/*.verify` if there are verification commands). Without `RED confirmed`, **Q2**.
+   (and `bash ci/run-verify.sh red . specs/<ID>/*.verify` if there are verification commands: `.` reads QA's uncommitted files). Without `RED confirmed`, **Q2**.
    - **QA's assumptions** (03 §5): decide the **internal** ones yourself with the proposed option and record them as `D-NN` "orchestrator, by 03 §5"; take the **visible** ones to the human in one message. None stays open.
    - **Characterization tests** go in the owning story's suite with its tag; the criterion says "Checked with: regression of <ID>".
    - **Tests of accepted items** (03 §8): if QA's diff touches another item's tests, review them line by line and run that regression on the branch (`npm --prefix tests/acceptance test -- --grep "@<other>(?![\w-])"`): it must stay **green**. A test changed to expect this story's behaviour would leave `dev` red when merged, and with `dev` red nothing is merged (aes-todo FL-018). The fix is QA's: the old assertion neutral, the new one in this story's suite (**Q2**). Never decide that the old test "will turn green with the last task".
@@ -134,7 +134,7 @@ For each task:
 Copy them as they are and fill in only what is between `<>`; write them in the project's language, keeping the first line.
 
 **Q1 — QA writes the checks**
-> Project language: `<AES_LANG>`. Item `<ID>`. Read `specs/<ID>/<ID>.md` and `specs/<ID>/plan.md` and follow your contract: write the acceptance tests (or verification commands) with their tags, confirm RED with `ci/red-check.mjs` (and `ci/run-verify.sh`), and leave the plan in `specs/<ID>/acceptance-test-plan.md` with each assumption marked visible or internal.
+> Project language: `<AES_LANG>`. Item `<ID>`. Read `specs/<ID>/<ID>.md` and `specs/<ID>/plan.md` and follow your contract: write the acceptance tests (or verification commands) with their tags, confirm RED with `ci/red-check.mjs` (and `ci/run-verify.sh`), and leave the plan in `specs/<ID>/acceptance-test-plan.md` with each assumption marked visible or internal. A `.verify` runs on every PR from close on: a few seconds, no image or full build.
 
 **Q2 — Returning work to QA**
 > Project language: `<AES_LANG>`. Item `<ID>`: your delivery does not meet `<rule>`. Evidence: `<verbatim tool output>`. Fix it following your contract and run the checks again.

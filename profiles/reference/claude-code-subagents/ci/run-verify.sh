@@ -6,6 +6,9 @@
 #
 # Usage: run-verify.sh red|green <ref> <path.verify>...
 #   green  each command must PASS. The copy from <ref> (the protected base) is run.
+#   <ref> "." (2.18.1): the files as they are in the working tree, committed or not. That is what QA and the
+#          orchestrator check before committing QA's work; with HEAD, an uncommitted .verify "did not exist"
+#          and QA ended BLOCKED (Akashic_finance FL-BUG-002-1). CI always passes a real ref.
 #   red    each command must FAIL against the current code (RED). The copy from <ref>
 #          (the branch that proposes it) is run. A command that declares "# aes: no-red <reason>" in its
 #          first 5 lines is exempt, and the reason is printed for human review.
@@ -30,7 +33,9 @@ fail=0
 
 for path in "$@"; do
   copy="$tmp/$(tr '/' '_' <<< "$path")"
-  if ! git show "$ref:$path" > "$copy" 2>/dev/null; then
+  if [[ "$ref" == . ]]; then
+    cp "$path" "$copy" 2>/dev/null || { echo "FAIL [verify] $path does not exist in the working tree."; fail=1; continue; }
+  elif ! git show "$ref:$path" > "$copy" 2>/dev/null; then
     echo "FAIL [verify] $path does not exist in $ref."; fail=1; continue
   fi
   if [[ "$mode" == "red" ]]; then

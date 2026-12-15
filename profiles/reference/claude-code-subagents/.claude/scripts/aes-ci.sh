@@ -42,6 +42,19 @@ checks() {  # checks <sha>
   gh api "repos/$slug/commits/$1/status" --jq '.statuses[] | select(.context != "'"$skip"'") |
     [(if .state == "success" then "ok" elif .state == "pending" then "running" else "red" end),
      .context, (.target_url // "")] | @tsv'
+  # 2.18.1 (Akashic_finance #22): a workflow that is queued or running may have no check run yet, and the
+  # checks above then said "green" with only aes-flow listed. Every workflow run of the commit counts…
+  gh api "repos/$slug/actions/runs?head_sha=$1&per_page=100" --jq '.workflow_runs[] | select(.status != "completed") |
+    ["running", ("workflow " + .name), .html_url] | @tsv'
+  # …and so does every check the branch requires, while it has not appeared.
+  local need c
+  need=$(gh api "repos/$slug/rules/branches/$base" --jq '.[] | select(.type == "required_status_checks") | .parameters.required_status_checks[].context' 2>/dev/null)
+  while IFS= read -r c; do
+    [[ -z $c || $c == "$skip" ]] && continue
+    gh api "repos/$slug/commits/$1/check-runs?check_name=$(jq -rn --arg c "$c" '$c|@uri')" --jq '.total_count' 2>/dev/null | grep -qvx 0 && continue
+    gh api "repos/$slug/commits/$1/status" --jq "[.statuses[] | select(.context == \"${c//\"/}\")] | length" 2>/dev/null | grep -qvx 0 && continue
+    printf 'running\t%s (required, not started yet)\t\n' "$c"
+  done <<< "$need"
 }
 
 last=""; said=""
