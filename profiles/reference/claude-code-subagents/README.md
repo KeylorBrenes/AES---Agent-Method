@@ -1,6 +1,6 @@
 # Reference implementation — Claude Code with subagents
 
-An implementation of AES 2.16.0 with **Claude Code** as the orchestrator's harness: the main session is the orchestrator (on the most capable model available, because it also decides each task's design) and the `qa`, `programmer`, `mechanic` and `verifier` roles are subagents with their own context, model and permissions, or, according to the binding, they run in **OpenCode** with another provider (section "Roles in OpenCode"). GitHub hosts the repository, the CI and the branch protection.
+An implementation of AES 2.16.1 with **Claude Code** as the orchestrator's harness: the main session is the orchestrator (on the most capable model available, because it also decides each task's design) and the `qa`, `programmer`, `mechanic` and `verifier` roles are subagents with their own context, model and permissions, or, according to the binding, they run in **OpenCode** with another provider (section "Roles in OpenCode"). GitHub hosts the repository, the CI and the branch protection.
 
 It comes out of the [aes-sandbox-gastos](https://github.com/KeylorBrenes/aes-sandbox-gastos) experiment, an expense-tracking app in .NET 10 + React where AES was applied with real agents on four items (EN-001, US-001, CH-001, US-002), and was hardened in [aes-todo](https://github.com/KeylorBrenes/aes-todo) (Rust + React). What says "tested" was used there; what says "simulation" was tested with test repositories and data when publishing a version, but not yet in a real cycle.
 
@@ -171,10 +171,12 @@ Every role works on a git worktree. A skill left out of git would not reach the 
 |---|---|
 | `install <folder>` | Installs a skill and records it in the lock. |
 | `sync` | Copies the locked versions to the folders that lack them, for example after binding a role to Codex. |
-| `adopt` | Moves skills an older AES committed into `.claude/skills/` out of the repository. `aes-update` does this on its own. |
+| `adopt` | Moves skills an older AES committed into `.claude/skills/` out of the repository, and brings a lock checksum in the old format to the current one, using the copy git last had (2.16.1). `aes-update` does this on its own. |
 | `check` | Says whether each skill is installed at the locked version. `aes-doctor.sh` runs it. |
 
 **To update a skill,** change its version in its folder and run `bash .claude/scripts/aes-skills.sh install <folder>`, in a PR that changes the lock. In another project with that skill at an older lock, `aes-doctor` marks it until that project approves the same version.
+
+**Every skill goes to every harness in use.** A role loads a skill only when its work needs it: Codex does not open impeccable while it works on the backend, and it does on the front end.
 
 **In CI,** the runner has no third-party skills, so the impeccable detector is skipped with a warning. The verifier's `audit` still covers the interface.
 
@@ -251,7 +253,7 @@ It goes step by step like `aes-doctor.sh`: requirements, the project's version, 
 
 **Projects in another language.** What the update writes into the project goes in its language (`AES_LANG`): the backlog row (following your rows: how you spell "accepted", the release of your last chore), the documents a migration creates, the PR. A seed you translated, such as `CLAUDE.md`, cannot be merged by lines: with Claude Code on the PATH, it applies AES's change in the file's own language, in a temporary folder with only that file and the diff, and the result is checked (no conflict markers, the line count moves as the diff says). Without Claude Code, or with `--no-agent`, it is left to you with only what AES changed (`.aes/update/<version>/<file>.aes-diff`, also in the PR). The version line ("AES 2.5.0") is updated in any language without either.
 
-In a project before 2.6 the script is not there yet: run it once from a copy of AES (`bash scripts/aes-update.sh <project>` from AES 2.16.0 or later).
+In a project before 2.6 the script is not there yet: run it once from a copy of AES (`bash scripts/aes-update.sh <project>` from AES 2.16.1 or later).
 
 ## Branch convention
 
