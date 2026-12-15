@@ -10,12 +10,11 @@ Entries from 2.0.0 on are in English; earlier ones are kept in Spanish, as publi
   - The user copies are not touched. A Windows copy with CRLF line endings matches.
   - In a shallow clone without that history, it says so and leaves the lock as it is.
 
-### Added
-- **`for=` in the lock**, set with `aes-skills.sh for <name> claude|codex|claude,codex|all`, or with `install --for …`. It limits which harnesses get a skill. For example, impeccable can stay only with Claude when the programmer works in Codex. Without it, the skill goes to every harness the bindings use. `sync` and `check` (and therefore `aes-doctor`) follow it.
+### Clarified
+- **Every skill goes to every harness in use.** Roles load skills on demand: Codex does not open impeccable while it works on the backend, and it does on the front end. Holding a skill back from one harness would only lose it where it is needed.
 
 ### Upgrading
 - Run `bash .claude/scripts/aes-update.sh`.
-- To keep a skill away from Codex, run `bash .claude/scripts/aes-skills.sh for <name> claude` and commit the lock. You can delete its copy in `~/.agents/skills/` by hand.
 
 ## [2.16.0] — 2026-12-14
 

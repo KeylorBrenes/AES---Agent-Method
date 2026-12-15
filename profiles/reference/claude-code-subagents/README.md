@@ -172,10 +172,11 @@ Every role works on a git worktree. A skill left out of git would not reach the 
 | `install <folder>` | Installs a skill and records it in the lock. |
 | `sync` | Copies the locked versions to the folders that lack them, for example after binding a role to Codex. |
 | `adopt` | Moves skills an older AES committed into `.claude/skills/` out of the repository, and brings a lock checksum in the old format to the current one, using the copy git last had (2.16.1). `aes-update` does this on its own. |
-| `for <name> claude\|codex\|all` | Limits which harnesses get a skill, for example `impeccable` only for Claude (`for=` in the lock, 2.16.1). |
 | `check` | Says whether each skill is installed at the locked version. `aes-doctor.sh` runs it. |
 
 **To update a skill,** change its version in its folder and run `bash .claude/scripts/aes-skills.sh install <folder>`, in a PR that changes the lock. In another project with that skill at an older lock, `aes-doctor` marks it until that project approves the same version.
+
+**Every skill goes to every harness in use.** A role loads a skill only when its work needs it: Codex does not open impeccable while it works on the backend, and it does on the front end.
 
 **In CI,** the runner has no third-party skills, so the impeccable detector is skipped with a warning. The verifier's `audit` still covers the interface.
 

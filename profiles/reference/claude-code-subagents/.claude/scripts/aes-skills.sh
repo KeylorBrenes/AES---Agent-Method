@@ -8,13 +8,12 @@
 #   ~/.claude/skills/<name>   Claude Code (the orchestrator, Claude roles) and OpenCode (it reads it too)
 #   ~/.agents/skills/<name>   Codex CLI, only when a role is bound to codex (OpenCode reads it too, so it is
 #                             not filled when no role needs it: the same name twice is a conflict there)
-# The lock line is "<name> <version> sha256:<checksum of the folder> <date> [for=claude|codex|claude,codex]";
-# a copy whose checksum differs is another version than the approved one. for= (2.16.1) limits which
-# harnesses get the skill (e.g. impeccable only for Claude); without it, every harness the bindings use.
+# The lock line is "<name> <version> sha256:<checksum of the folder> <date>"; a copy whose checksum differs
+# is another version than the approved one. Every skill goes to every harness in use: a role loads a skill
+# only when its work needs it (Codex on the backend does not open impeccable; on the front end it does).
 #
 # Usage (from the project's main checkout):
-#   aes-skills.sh install [--for claude|codex|claude,codex] <skill folder>…
-#                                            copies each skill to the user folders, records it in the lock,
+#   aes-skills.sh install <skill folder>…   copies each skill to the user folders, records it in the lock,
 #                                            applies its adjustments (no telemetry) and keeps it out of git
 #   aes-skills.sh adopt                      the skills of the lock still committed in .claude/skills/ go to
 #                                            the user folders (if missing there) and leave the repository; for
@@ -49,14 +48,6 @@ uses_codex() {
   [[ -f "$f" ]] && grep -qE '^[[:space:]]*AES_BIND_[A-Z_]+="?codex' "$f"
 }
 dirs() { claude_dir; if uses_codex; then agents_dir; fi; }
-lock_for() { [[ -f "$lock" ]] && awk -v n="$1" '$1 == n {for (i = 5; i <= NF; i++) if ($i ~ /^for=/) {sub(/^for=/, "", $i); print $i}}' "$lock"; true; }
-dirs_for() {  # dirs_for <name>: the folders this skill must be in (its for= or every harness in use)
-  local want; want=$(lock_for "$1")
-  [[ -z "$want" ]] && { dirs; return; }
-  [[ ",$want," == *,claude,* ]] && claude_dir
-  if [[ ",$want," == *,codex,* ]] && uses_codex; then agents_dir; fi
-  true
-}
 
 lock_names() { [[ -f "$lock" ]] && grep -vE '^[[:space:]]*(#|$)' "$lock" | awk '{print $1}'; true; }
 set_sum() {  # set_sum <name> <checksum>: the lock line keeps its version and date
@@ -97,7 +88,7 @@ copy_to() {  # copy_to <source folder> <destination>: replaces the destination w
 }
 
 install_one() {
-  local v=$1 forv=${2:-} name ver vroot dst tmp sum
+  local v=$1 name ver vroot dst tmp sum
   [[ -f "$v/SKILL.md" ]] || { echo "aes-skills: no SKILL.md in $v: it is not a skill." >&2; exit 1; }
   v=$(cd "$v" && pwd); name=$(basename "$v")
   [[ "$name" == aes-* ]] && { echo "aes-skills: $name: the aes-* names belong to the AES core." >&2; exit 1; }
@@ -119,7 +110,7 @@ install_one() {
   sum=$(hash_tree "$tmp/$name")
   mkdir -p "$(dirname "$lock")"; touch "$lock"
   grep -v "^$name " "$lock" > "$lock.tmp" || true; mv "$lock.tmp" "$lock"
-  printf '%s %s sha256:%s %s%s\n' "$name" "$ver" "$sum" "$(date -u +%Y-%m-%d)" "${forv:+ for=$forv}" >> "$lock"
+  printf '%s %s sha256:%s %s\n' "$name" "$ver" "$sum" "$(date -u +%Y-%m-%d)" >> "$lock"
   while IFS= read -r d; do
     dst="$d/$name"
     if [[ -d "$dst" && "$(hash_tree "$dst")" != "$sum" ]]; then
@@ -127,7 +118,7 @@ install_one() {
     fi
     copy_to "$tmp/$name" "$dst"
     echo "  $name $ver → $dst"
-  done < <(dirs_for "$name")
+  done < <(dirs)
   rm -rf "$tmp"
   if ! head -n1 "$lock" | grep -q '^#'; then
     { echo "# name version checksum date — third-party skills, installed at user level (aes-skills.sh, 06 §6.2)"; cat "$lock"; } > "$lock.tmp" && mv "$lock.tmp" "$lock"
@@ -155,7 +146,7 @@ adopt() {  # adopt [<project>]: the skills of the lock committed in the project 
       else
         copy_to "$src" "$d/$name"; echo "  $name → $d/$name"
       fi
-    done < <(root=$proj dirs_for "$name")
+    done < <(root=$proj dirs)
     rm -rf "$src"; root=$proj ignore "$name"; moved=1
     echo "  $name: out of the repository (user level, 2.16.0)."
   done < <(lock_names)
@@ -203,7 +194,7 @@ sync() {  # from any user folder holding the approved version to the ones that l
       [[ "$d/$name" == "$src" ]] && continue
       [[ -f "$d/$name/SKILL.md" && "$(hash_tree "$d/$name")" == "$(hash_tree "$src")" ]] && continue
       copy_to "$src" "$d/$name"; echo "  $name → $d/$name"
-    done < <(dirs_for "$name")
+    done < <(dirs)
   done < <(lock_names)
 }
 
@@ -220,7 +211,7 @@ check() {
       else
         echo "✓ $name in $d"
       fi
-    done < <(dirs_for "$name")
+    done < <(dirs)
     if git -C "$root" ls-files --error-unmatch ".claude/skills/$name/SKILL.md" >/dev/null 2>&1; then
       echo "✗ $name is still committed in .claude/skills/: aes-skills.sh adopt, and commit the removal"; bad=1
     fi
@@ -230,21 +221,9 @@ check() {
 }
 
 case "${1:-}" in
-  install) shift; forv=""
-           if [[ "${1:-}" == --for ]]; then
-             forv=${2:?--for needs claude, codex or claude,codex}; shift 2
-             [[ "$forv" =~ ^(claude|codex)(,(claude|codex))?$ ]] || { echo "aes-skills: --for: claude, codex or claude,codex" >&2; exit 2; }
-           fi
-           (( $# )) || { echo "usage: aes-skills.sh install [--for claude|codex|claude,codex] <skill folder>…" >&2; exit 2; }
-           for v in "$@"; do install_one "${v/#\~/$HOME}" "$forv"; done ;;
+  install) shift; (( $# )) || { echo "usage: aes-skills.sh install <skill folder>…" >&2; exit 2; }
+           for v in "$@"; do install_one "${v/#\~/$HOME}"; done ;;
   adopt)   shift; adopt "${1:-}" ;;
-  for)     # for <name> <claude|codex|claude,codex|all>: which harnesses get an installed skill (2.16.1)
-           n=${2:?usage: aes-skills.sh for <name> <claude|codex|claude,codex|all>}; v=${3:?}
-           grep -q "^$n " "$lock" 2>/dev/null || { echo "aes-skills: $n is not in the lock." >&2; exit 2; }
-           [[ "$v" =~ ^((claude|codex)(,(claude|codex))?|all)$ ]] || { echo "aes-skills: claude, codex, claude,codex or all" >&2; exit 2; }
-           awk -v n="$n" -v f="$v" '$1 == n {o = $1; for (i = 2; i <= NF; i++) if ($i !~ /^for=/) o = o " " $i; if (f != "all") o = o " for=" f; print o; next} {print}' \
-             "$lock" > "$lock.tmp" && mv "$lock.tmp" "$lock"
-           echo "$n: $( [[ $v == all ]] && echo "every harness in use" || echo "for=$v") (commit docs/aes/skills.lock; aes-skills.sh sync installs what is missing)" ;;
   sync)    sync ;;
   check)   check ;;
   dirs)    dirs ;;
