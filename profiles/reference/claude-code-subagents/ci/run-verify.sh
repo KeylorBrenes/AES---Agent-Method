@@ -13,7 +13,9 @@
 #          (the branch that proposes it) is run. A command that declares "# aes: no-red <reason>" in its
 #          first 5 lines is exempt, and the reason is printed for human review.
 #
-# Variables: AES_VERIFY_TIMEOUT (seconds per command, 300 by default).
+# Variables: AES_VERIFY_TIMEOUT (seconds per command, 300 by default); AES_VERIFY_WARN (60): a command that takes
+#   longer is flagged (2.18.1). At close it joins the regression, which every PR pays (Akashic_finance BUG-003 and
+#   BUG-004: their first .verify built the release image).
 # Each command runs from the repo's root, with the current branch's code.
 set -uo pipefail
 
@@ -46,8 +48,14 @@ for path in "$@"; do
     fi
   fi
   echo "── $path ($mode)"
+  t0=$(date +%s)
   timeout "$timeout_s" bash "$copy" > "$tmp/out" 2>&1
   status=$?
+  secs=$(( $(date +%s) - t0 ))
+  if (( secs > ${AES_VERIFY_WARN:-60} )); then
+    msg="$path took ${secs} s (more than ${AES_VERIFY_WARN:-60} s): it will run on every PR once its item closes. Check the file that decides the behaviour, or what the running servers answer; a full or image build belongs to the project's own build check."
+    if [[ "${GITHUB_ACTIONS:-}" == true ]]; then echo "::warning::$msg"; else echo "WARN [verify] $msg"; fi
+  fi
   sed 's/^/   │ /' "$tmp/out" | tail -n 40
   if [[ "$mode" == "green" && $status -ne 0 ]]; then
     echo "FAIL [verify] $path had to pass and exited with code $status."; fail=1

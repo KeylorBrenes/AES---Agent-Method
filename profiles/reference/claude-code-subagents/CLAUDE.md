@@ -38,7 +38,7 @@ Project managed with **AES 2.18.1** (https://github.com/KeylorBrenes/AES---Agent
 - Stabilization gate: `BASE=origin/dev bash ci/defect-gate.sh start <ID>`
 - Manual tests and the demo: `bash .claude/scripts/aes-servers.sh start [--web]` · `bash .claude/scripts/aes-probe.sh [--as <user>] <METHOD> <path> [--json …]` · `bash .claude/scripts/aes-probe.sh ui goto … fill … click … expect … shot …` · `bash .claude/scripts/aes-servers.sh stop` (the verifier's and the orchestrator's; one short command per check)
 - How much the cycle records (`AES_RECORD`: full or lean): `bash .claude/scripts/aes-record.sh` (the human changes it with `… lean|full`: a T0 in one go, no agent)
-- Observed failures and their controls: `bash .claude/scripts/aes-note.sh stats` · track record for earned autonomy: `node .claude/scripts/aes-trust.mjs`
+- Observed failures and their controls: `bash .claude/scripts/aes-note.sh stats` · what to take to AES itself (never to the backlog): `bash .claude/scripts/aes-note.sh proposals` · track record for earned autonomy: `node .claude/scripts/aes-trust.mjs`
 - Update AES: `bash .claude/scripts/aes-update.sh` (`--check` first to see what it would do; it opens a T0 PR, it does not touch this checkout)
 
 ## Protected paths
