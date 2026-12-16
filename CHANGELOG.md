@@ -2,6 +2,34 @@
 
 Entries from 2.0.0 on are in English; earlier ones are kept in Spanish, as published.
 
+## [2.18.2] — 2026-12-16
+
+Fixes from Akashic_finance's SP-001, the first Spike and the first item with the train turned on.
+
+### Fixed
+- **The train with one PR waited for ever.** With `AES_TRAIN=1`, an approved PR boarded, but nobody built the train, so the human merged all six of SP-001's PRs by hand.
+  - **A train of one car is a merge.** If no other PR is on board and no train is open, `aes-flow.yml` merges an approved PR by itself, as without the train.
+  - **Otherwise the orchestrator builds the train.** `aes-ci.sh <n> --merged` ends with exit 5 when its PR is on board and no train is open, so the orchestrator runs `aes-train.sh build` and then `land`. `references/train.md` says so.
+- **The guard skipped a budget written with short names** (FL-SP-001-3: "**Producción:** 260" under "## Presupuesto"). Nobody knew the limit did not exist.
+  - Short names now count under a "## Budget" / "## Presupuesto" heading: Production/Producción, Tests/Pruebas.
+  - A T2/T3 task whose budget the guard cannot read now FAILS (04 §3). A task in progress without one needs its budget added before its next run.
+- **A Spike's close could not pass CI without tests** (SP-001 added a `.verify` just for that). `ci/aes-ctx.sh` asks for no acceptance of its own for an `SP-NNN`, at its tasks or at its close.
+
+### Added
+- **The Spike path** (aes-cycle `references/spike.md`, 01 §7):
+  - **Definition:** questions, a time limit, an evaluation method and the expected result.
+  - **Prototype:** it lives in `spikes/<ID>/`, outside the workspace. The verifier checks it against the questions, and it is deleted at close.
+  - **Result:** a report in `docs/spikes/<ID>.md` and an ADR. No acceptance tests and no regression.
+  - **What it leaves open** goes to the refinement of the stories it affects.
+- **`specs/<ID>/<TASK>.checks`**, a task's own checks. When the file exists, the end-of-role gate (and the programmer's baseline) runs it instead of `ci/validate.sh`. It is for a surface the workspace's checks do not cover, such as a Spike's prototype, so each cycle does not rebuild the whole workspace: SP-001's Codex rebuilt GPUI on every cycle, most of its 2 h 9 min. CI still runs everything.
+- **aes-design-note** covers three more things:
+  - where the guard reads the budget;
+  - what a package outside the workspace does not inherit: its test dependencies, its lints and its toolchain (FL-SP-001-1);
+  - for a client of an external system, look at the real system first and ask for tests of the server's rejections (FL-SP-001-2 and FL-SP-001-4).
+
+### Upgrading
+- Run `bash .claude/scripts/aes-update.sh`.
+
 ## [2.18.1] — 2026-12-15
 
 Fixes from the closes of Akashic_finance's BUG-001 to BUG-004, the first items with roles in Codex.
