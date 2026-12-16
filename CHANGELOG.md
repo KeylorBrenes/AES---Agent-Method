@@ -2,6 +2,45 @@
 
 Entries from 2.0.0 on are in English; earlier ones are kept in Spanish, as published.
 
+## [2.20.0] — 2026-12-16
+
+The flow of PRs, checked end to end. 183 runs of `aes-flow.yml` in Akashic_finance were read: every approval was handled, and the only PRs merged by hand were the train's (SP-001, fixed in 2.18.2). Reading the workflow against them still found gaps that would stall a PR in silence, and the train only formed when someone remembered to build it.
+
+### Added — T0 approved by the flow (04 §10, 00 §8)
+- **`aes-flow-setup.sh --t0`** sets `AES_AUTOMERGE_T0=1`. Then the flow approves a `chore/` PR into `dev` whose diff shows no behaviour, and it merges when CI is green. The diff must have:
+  - no production or test line, by the guard's count (docs and lockfiles count for neither);
+  - no manifest (a lockfile alone is an update within the declared ranges);
+  - no protected path and no migration.
+
+  Anything else gets a comment with the reason and waits for the human. A later commit that breaks a rule takes the approval back. The label `aes:human` keeps a PR for the human. Before, `AES_AUTOMERGE_T0` only turned auto-merge on, and the PR still waited for an approval.
+- **`aes-update.sh` approves its PR with your `gh`**, as `aes-record.sh` did: you ran it. An AES update changes protected paths, which only the owner approves (CODEOWNERS), so the flow's approval could never be enough. It does not approve when the update left points for a person; `--no-approve` opts out.
+
+### Added — the train drives itself (07 §10.1)
+- **The flow builds the train** when its cars are ready and none is open: after a boarding, a car's green CI or PASS, a landing, and every hour. Before, boarded PRs waited until someone ran `aes-train.sh build`.
+- **The train forms when it saves work.** An approved PR boards with another approved PR waiting to merge only if they touch the same files, or both touch a shared one. A PR that overlaps none merges alone. Since 2.18.2 the first approved PR always merged alone, so a train almost never formed.
+- **A car set aside goes on by itself.** A car whose conflict no tool resolves, or that changes workflows (the app may not push them), leaves the train with a comment and `aes:conflict`. It boards again after a new commit, with its approval kept. A single remaining car just merges.
+- **Red train:** the flow says so on the train's PR, once per commit. `aes-train.sh drop <N>` also works on a train the flow built: it closes the train, and the flow builds the next one without the car.
+- **After landing:** the cars' labels and branches, and the train's branch, are cleaned up.
+- `aes-ci.sh --merged` exits 5 only if no train appeared after 15 minutes (`AES_TRAIN_WAIT`).
+
+### Added — the hourly sweep (07 §10)
+Every open PR is looked at again every hour. It catches an event GitHub lost, an app token that failed once, a head without `aes/verifier`, and a car nobody took. When all went well it changes nothing, and comments are posted once per commit. `AES_FLOW_SWEEP=0` turns it off.
+
+### Changed — the flow's logic is a script, tested
+- `aes-flow.yml` runs `ci/aes-flow.sh` **from `dev`**, so a PR cannot change the rules that approve it.
+- **`tests/flow/` in AES** runs 36 scenarios against a simulated GitHub (`sim.py`: a fake `gh` over real git repositories) in AES's own CI. They cover approvals, the PASS, updates, conflicts, T0, technical amendments, the train, the merge queue, releases, drafts and the sweep.
+
+### Fixed
+- **With `AES_TRAIN=1`, no PR was updated or marked as conflicting**, including those not on board. A PR that merged alone and conflicted waited in silence. Now only boarded cars are skipped.
+- **A car dropped from a train boarded again** on the next pass, because it was still approved. It now waits for a new commit.
+- **The branch name went into a script inline** (`${{ github.event.pull_request.head.ref }}`), a script-injection risk actionlint flags. It now goes through the environment.
+- `actions/create-github-app-token@v3` (Node 24; v2 warned on every run).
+
+### Upgrading
+1. `bash .claude/scripts/aes-update.sh`. The workflows go in their own commit, with your identity.
+2. Optional: `bash .claude/scripts/aes-flow-setup.sh --t0` turns on T0 approved by the flow.
+3. Until `dev` has `ci/aes-flow.sh` (this update), the update's own PR is merged with your approval as before.
+
 ## [2.19.2] — 2026-12-16
 
 From the close of US-001 in Akashic_finance.

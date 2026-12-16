@@ -15,6 +15,8 @@
 #   --to <version>   target version (2.6.0 or v2.6.0); by default, the latest published
 #   --check          shows the plan and the result, and changes nothing (the worktree is discarded)
 #   --no-pr          commits on the branch but neither pushes nor opens the PR
+#   --no-approve     opens the PR without your approval (by default your gh approves it: you ran the update,
+#                    and nothing in it is left for a person; 2.20.0)
 #   --force          goes on past the steps that need a person (they are listed in the PR)
 #   --no-agent       never asks Claude Code to apply AES's change to a seed the project rewrote (translated)
 #   --aes <folder>   uses that copy of AES as the target (to test an unpublished version)
@@ -25,12 +27,13 @@
 set -uo pipefail
 
 repo_url=${AES_REPO_URL:-https://github.com/KeylorBrenes/AES---Agent-Method.git}
-to=""; check=0; no_pr=0; force=0; agent=${AES_UPDATE_AGENT:-1}; aes_dir=""; projects=()
+to=""; check=0; no_pr=0; no_approve=0; force=0; agent=${AES_UPDATE_AGENT:-1}; aes_dir=""; projects=()
 while (( $# )); do
   case "$1" in
     --to) to=${2#v}; shift ;;
     --check) check=1 ;;
     --no-pr) no_pr=1 ;;
+    --no-approve) no_approve=1 ;;
     --force) force=1 ;;
     --no-agent) agent=0 ;;
     --aes) aes_dir=$(cd "${2:?}" && pwd); shift ;;
@@ -427,6 +430,14 @@ update_one() {
   # (so not in the worktree).
   if [[ -f "$proj/.claude/scripts/agent-gh.sh" ]] && url=$(cd "$proj" && bash .claude/scripts/agent-gh.sh pr create --base "${base#origin/}" --head "$branch" --title "chore${id:+($id)}: AES $target_v" --body-file "$body" 2>/dev/null); then
     ok "PR opened with the agents' identity: $url"
+    # You ran the update: that is the acceptance of a T0 (04 §10), so your gh approves it and it merges when CI is
+    # green (2.20.0, like aes-record.sh). An AES update changes protected paths, which only you (CODEOWNERS)
+    # approve: the flow's own approval would never be enough. Not when something is left for a person.
+    if (( no_approve )); then info "--no-approve: approve it on GitHub when you have read it"
+    elif (( ${#todo[@]} )); then info "not approved: ${#todo[@]} point(s) for a person first (in the PR); then approve it"
+    elif (cd "$proj" && gh pr review "$url" --approve --body "AES $target_v: approved by whoever ran \`aes-update.sh\` (T0, 04 §10)." >/dev/null 2>&1); then
+      ok "approved with your gh: it merges by itself when CI is green"
+    else warn "your gh could not approve it: approve it on GitHub"; fi
   elif url=$(cd "$wt" && gh pr create --base "${base#origin/}" --head "$branch" --title "chore${id:+($id)}: AES $target_v" --body-file "$body" 2>/dev/null); then
     warn "PR opened with YOUR identity (the agents' app is not configured): GitHub will not let you approve it; another approver or the administrator's bypass is needed"
     ok "$url"

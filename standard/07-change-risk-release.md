@@ -142,6 +142,8 @@ A team does not rely on anyone remembering to click "Merge", to update a branch 
 - **Dependencies between PRs are declared.** A PR that needs another one merged first says so in its description (`Depends on: #N`); CI does not let it merge before, even approved.
 - **A merge queue, where the platform offers one, replaces the updating.** The queue checks each PR together with the ones ahead of it before merging. The tools detect it on each run from the branch's rules, and then do not update branches: never both. A repository that moves to where a queue is available (an organization's, on GitHub) only needs its setup run again.
 - **The queue is visible.** The PRs that wait for the human, in the order to act on them (conflicts, approvals, red CI, dependencies, merging), are shown at the start of each orchestrator session and, once a day, in an issue that notifies the human when something has waited a day.
+- **Nothing waits on a lost event** (2.20.0). The platform can drop or delay an event, and a token can fail once. Every hour, the flow looks at every open PR again and does what is still due: an approved PR without automatic merge, a head without `aes/verifier`, a train nobody built. When everything went well, it changes nothing. Its comments are posted once per commit, however often it runs.
+- **The flow's rules come from the integration branch**, never from the PR they judge, and they are tested against a simulated platform (AES `tests/flow/`): approvals, the `PASS`, updates, conflicts, T0, the train, the sweep.
 - **What merges and updates must start the CI.** On GitHub, what the workflows' own token pushes or merges does not start other workflows, so `dev`'s CI would not run after a merge: the agents' app does it (its key as a repository secret, with no permission over workflows).
 
 In aes-todo, PRs waited for a forgotten merge and conflicted with what was merged in the meantime, and the PRs of two orchestrators at once only make that more likely.
@@ -165,6 +167,7 @@ With the train, PRs are integrated in small batches:
 
   When the train merges, each PR counts as merged.
 - **A red train:** the failing tests carry their item's tag, which names the PR. That PR leaves the train, the train is rebuilt without it, and the PR goes back to its owner.
+- **The train forms when it saves work, and drives itself** (2.20.0). An approved PR that overlaps another approved PR waiting to merge boards with it; a PR that overlaps none merges alone, because a train of disjoint PRs saves nothing. The flow builds the train when its cars are ready, one at a time; a car that conflicts in what no tool resolves, or that the flow may not push, is set aside with the reason and goes on after a new commit, and a single remaining car just merges. Nobody has to remember to build it: before, boarded PRs waited until someone did (Akashic_finance SP-001).
 - **Small and often:** 2 to 4 PRs per train, as soon as two are ready. A big train piles up conflicts nobody understands, which is the integration hell that continuous integration exists to avoid.
 
 It needs no platform feature. Where a merge queue exists, the train does the same job and resolves conflicts too. Use one or the other, not both.
