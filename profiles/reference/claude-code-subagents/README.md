@@ -1,6 +1,6 @@
 # Reference implementation — Claude Code with subagents
 
-An implementation of AES 2.19.2 with **Claude Code** as the orchestrator's harness: the main session is the orchestrator (on the most capable model available, because it also decides each task's design) and the `qa`, `programmer`, `mechanic` and `verifier` roles are subagents with their own context, model and permissions, or, according to the binding, they run in **OpenCode** with another provider (section "Roles in OpenCode"). GitHub hosts the repository, the CI and the branch protection.
+An implementation of AES 2.20.0 with **Claude Code** as the orchestrator's harness: the main session is the orchestrator (on the most capable model available, because it also decides each task's design) and the `qa`, `programmer`, `mechanic` and `verifier` roles are subagents with their own context, model and permissions, or, according to the binding, they run in **OpenCode** with another provider (section "Roles in OpenCode"). GitHub hosts the repository, the CI and the branch protection.
 
 It comes out of the [aes-sandbox-gastos](https://github.com/KeylorBrenes/aes-sandbox-gastos) experiment, an expense-tracking app in .NET 10 + React where AES was applied with real agents on four items (EN-001, US-001, CH-001, US-002), and was hardened in [aes-todo](https://github.com/KeylorBrenes/aes-todo) (Rust + React). What says "tested" was used there; what says "simulation" was tested with test repositories and data when publishing a version, but not yet in a real cycle.
 
@@ -29,7 +29,7 @@ It is a starting point, not a prescriptive profile. The stack-specific parts (.N
 | `.claude/scripts/aes-ocr.sh`, `.opencodereview/rule.json` | — | Open Code Review at a fixed version in delegation mode (2.2): `rules` gives the programmer the checklist of its surface before coding; `plan` gives the verifier the file-by-file review plan of the diff, with coverage. The project's rules (level 1 and conventions) are a seed the orchestrator completes at inception | Delegation mode: tested with OCR 1.14.4 on aes-todo |
 | `.claude/scripts/aes-graph.mjs` | — | The task graph (2.2): which tasks start now, which wait for a merge, whether the surfaces of the ones that would run together overlap | Simulation |
 | `.claude/scripts/aes-semgrep.sh` | — | Semgrep at a fixed version (`AES_SEMGREP_VERSION`) for every role and for CI (2.3): installed once in `.aes/tools/` by `aes-doctor.sh`; `scan` is the task's scan, as in CI | Installed and run on Linux |
-| `.github/workflows/aes-flow.yml` | L3 | **The flow of PRs** (2.7, 07 §10): your review approval turns on automatic merge; whenever `dev` or `main` moves, open PRs into it are brought up to date and conflicts are marked (`aes:conflict`, with the files). With a merge queue (an organization's repository), it detects it on each run and lets the queue do the updating: never both. Needs the app in CI (`AES_APP_ID`, `AES_APP_PRIVATE_KEY`) | Logic tested locally; first real run in aes-todo |
+| `.github/workflows/aes-flow.yml` | L3 | **The flow of PRs** (2.7, 07 §10): your review approval turns on automatic merge; whenever `dev` or `main` moves, open PRs into it are brought up to date and conflicts are marked (`aes:conflict`, with the files). With a merge queue (an organization's repository), it detects it on each run and lets the queue do the updating: never both. Needs the app in CI (`AES_APP_ID`, `AES_APP_PRIVATE_KEY`) Since 2.20.0 its logic is `ci/aes-flow.sh` (run from `dev`, tested against a simulated GitHub in AES), it approves a T0 with no behaviour (`AES_AUTOMERGE_T0=1`), builds the train by itself, and sweeps every open PR every hour (a lost event, a failed token, a car nobody took; `AES_FLOW_SWEEP=0` turns the sweep off). | Logic tested locally; first real run in aes-todo |
 | `.github/workflows/aes-queue.yml` | L3 | Every weekday, the issue "AES · queue" with the open PRs and what each waits for; a comment (a notification) when one has waited a day for your approval | — |
 | `.claude/scripts/aes-queue.mjs` | — | Your queue: conflicts, approvals, red CI, dependencies, merging, in the order to act on them. The orchestrator shows it at the start of each session | Tested with aes-todo's PRs |
 | `.claude/scripts/aes-servers.sh` | — | The manual test's servers, kept running between commands (`start [--web]`, `stop`, `status`): own database, own ports, they stop by themselves after 30 minutes (2.7.2) | Tested |
@@ -48,6 +48,7 @@ It is a starting point, not a prescriptive profile. The stack-specific parts (.N
 | `.claude/scripts/aes-verified.sh` | — | Records the verifier's PASS (or FAIL) on the task's commit, as the status `aes/verifier`: a task merges only with it, even if you approved it first (07 §10) | — |
 | `.claude/scripts/aes-lock.sh` (2.7.1) | — | The `servers` lock now has slots and ports of its own: each run gets `AES_PORT_<default>` (the defaults for the first, free ones for the others) and `AES_SERVER_SLOTS` runs go at once (2 by default). It turns itself on when the acceptance tests read `AES_PORT_`; until then, one run at a time as before. `with-servers.sh` replaces the ports in `AES_API_HEALTH`, `AES_WEB_CMD`, `AES_WEB_URL` and passes `AES_SERVER_ENV` to the servers | Tested: two runs at once with their own ports |
 | `.claude/scripts/aes-flow-setup.sh` | — | Sets up the flow on GitHub (run by you, an admin): automatic merge and "Update branch" allowed, approvals that hold while the PR's own changes are the same, the merge queue if the repository is an organization's, the app's key as a secret (it asks) | `--dry-run` on aes-todo |
+| `ci/aes-flow.sh` | L3 | The flow's logic (2.20.0), run by `aes-flow.yml` from `dev`: aes/verifier on each head, approval → merge or the train, T0 and technical amendments approved by the flow, branches updated, conflicts marked, the train built and cleaned up, the hourly sweep | 36 scenarios against a simulated GitHub (AES `tests/flow/`) |
 | `ci/aes-own-diff.sh` | L3 | Whether a PR's own changes stayed the same between two commits (patch id against the merge base): bringing `dev` in keeps the approvals, a new change drops them | Tested |
 | `.claude/scripts/aes-items.mjs` | — | The backlog items that can be taken now (free, in progress, blocked) and the reservation of each session's item (`claim`, `release`). Always on since 2.6.5: open a second orchestrator whenever an independent item is free | Tested with aes-todo's backlog |
 | `.claude/scripts/aes-lock.sh` | — | A lock shared by every worktree (2.2): commands that start servers take turns for the ports; `with-servers.sh` uses it by itself | Tested on Linux |
@@ -256,7 +257,7 @@ It goes step by step like `aes-doctor.sh`: requirements, the project's version, 
 
 **Projects in another language.** What the update writes into the project goes in its language (`AES_LANG`): the documents a migration creates, the PR. A seed you translated, such as `CLAUDE.md`, cannot be merged by lines: with Claude Code on the PATH, it applies AES's change in the file's own language, in a temporary folder with only that file and the diff, and the result is checked (no conflict markers, the line count moves as the diff says). Without Claude Code, or with `--no-agent`, it is left to you with only what AES changed (`.aes/update/<version>/<file>.aes-diff`, also in the PR). The version line ("AES 2.5.0") is updated in any language without either.
 
-In a project before 2.6 the script is not there yet: run it once from a copy of AES (`bash scripts/aes-update.sh <project>` from AES 2.19.2 or later).
+In a project before 2.6 the script is not there yet: run it once from a copy of AES (`bash scripts/aes-update.sh <project>` from AES 2.20.0 or later).
 
 ## Branch convention
 
@@ -386,9 +387,14 @@ With `AES_REQUIRE_VERIFIED=1`, CI also requires the `aes:verified` label on task
 
 A change with no behaviour (a dependency advisory, configuration, documentation) is **one PR**: `chore/CH-NNN-<slug>` into `dev`, with the backlog row already `Accepted`, the audit's output in the description, CI as the check and your merge as the acceptance (AES 04 §10). No story file, QA, verifier or close PR. In aes-todo, CH-002 (six lines of a lockfile) took about an hour through a story's cycle.
 
-### Automatic merge of T0, earned (2.6)
+### Automatic merge of T0 (2.6; approved by the flow since 2.20.0)
 
-T0 PRs start with your merge. When `node .claude/scripts/aes-trust.mjs` shows a streak of merged T0 PRs without a revert or an escaped defect at or above `AES_AUTOMERGE_T0_MIN` (20 by default), it recommends turning it on: you set the repository variable `AES_AUTOMERGE_T0=1` and CI merges green T0 PRs by itself (`gh pr merge --auto`). It applies only to T0, never to tasks or releases; a revert or an escaped defect resets the streak, and turning it off is deleting the variable (AES 00 §8).
+T0 PRs start with your approval. When you trust the track record (`node .claude/scripts/aes-trust.mjs` recommends it after `AES_AUTOMERGE_T0_MIN` consecutive T0 merges without a revert or an escaped defect, 20 by default, but the decision is yours), `bash .claude/scripts/aes-flow-setup.sh --t0` turns it on. Then `aes-flow.yml` **approves** a `chore/` PR into `dev` by itself and it merges when CI is green, but only when its diff shows no behaviour:
+- no production or test line, by the guard's own count (documentation and lockfiles count for neither);
+- no manifest (`Cargo.toml`, `package.json`…): a lockfile alone is an update within the declared ranges, a new dependency is not;
+- no protected path and no migration.
+
+Anything else gets a comment saying why, and waits for you; a later commit that breaks a rule takes the flow's approval back. The label `aes:human` keeps a PR for you. An AES update changes protected paths, which only you approve (CODEOWNERS): `aes-update.sh` approves it with your `gh` when you run it, unless something in it is left for a person (`--no-approve` to read it first). `aes-record.sh` already did the same. A revert or an escaped defect is the cue to turn it off (`--no-t0`).
 
 ## Evidence to look at (2.6)
 
