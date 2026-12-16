@@ -149,43 +149,6 @@ Edit only $(basename "$3"). Do not create other files. When you are done, reply 
   cp "$d/.result" "$1"; rm -rf "$d"; return 0
 }
 
-# ---------- Backlog: a T0 row (04 §10) ----------
-add_backlog_row() {  # add_backlog_row <worktree> <version> <lang> → prints the ID, or nothing
-  node - "$1/docs/backlog.md" "$2" "$3" <<'JS' 2>/dev/null
-const fs = require('fs'); const [file, ver, lang] = process.argv.slice(2);
-if (!fs.existsSync(file)) process.exit(0);
-const lines = fs.readFileSync(file, 'utf8').split(/\r?\n/);
-const norm = (h) => h.trim().replace(/[`*]/g, '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-const cells = (l) => l.split('|').slice(1, -1).map((c) => c.trim());
-let max = 0; for (const m of lines.join('\n').matchAll(/\bCH-(\d+)\b/g)) max = Math.max(max, +m[1]);
-for (let i = 0; i < lines.length - 1; i++) {
-  if (!lines[i].trim().startsWith('|') || !/^\s*\|?\s*:?-{3,}/.test(lines[i + 1])) continue;
-  const h = cells(lines[i]).map(norm);
-  if (!h.includes('id') || !h.some((x) => ['estado', 'status', 'state'].includes(x))) continue;
-  let end = i + 2; while (end < lines.length && lines[end].trim().startsWith('|')) end++;
-  const id = `CH-${String(max + 1).padStart(3, '0')}`;
-  const es = lang === 'es';
-  // The row follows the project's own rows: the spelling of "accepted" they use, the release of the last chore.
-  const rows = lines.slice(i + 2, end).map(cells);
-  const col = (...names) => h.findIndex((x) => names.includes(x));
-  const st = col('estado', 'status', 'state'), rel = col('release'), ty = col('tipo', 'type');
-  const count = {}; for (const r of rows) { const v = r[st] || ''; if (/^(accepted|aceptad[ao])$/i.test(v)) count[v] = (count[v] || 0) + 1; }
-  const accepted = Object.keys(count).sort((a, b) => count[b] - count[a])[0] || (es ? 'Aceptada' : 'Accepted');
-  const lastChore = [...rows].reverse().find((r) => /^chore$/i.test(r[ty] || '') || /^CH-/.test(r[0] || ''));
-  const release = rel >= 0 && lastChore ? lastChore[rel] : '—';
-  const val = (k) => ({
-    id, tipo: 'Chore', type: 'Chore', carril: 'T0', track: 'T0',
-    titulo: `Para seguir al día con el método, necesitamos actualizar AES a ${ver} con \`aes-update.sh\``,
-    title: `To keep up with the method, we need to update AES to ${ver} with \`aes-update.sh\``,
-    puntos: '1', points: '1', prioridad: 'P2', priority: 'P2', release,
-    estado: accepted, status: accepted, state: accepted,
-  })[k] ?? '—';
-  lines.splice(end, 0, '| ' + h.map(val).join(' | ') + ' |');
-  fs.writeFileSync(file, lines.join('\n')); console.log(id); process.exit(0);
-}
-JS
-}
-
 # ---------- One project ----------
 update_one() {
   local proj=$1 cur new_dir old_dir target_v base branch wt id lang out pending=() hits=()
@@ -245,16 +208,12 @@ update_one() {
   ok "$(grep -cE '^## \[' <<< "$notes") version(s); their \"Upgrading\" notes go to the PR"
 
   step "Branch and worktree"
-  if (( check )); then id="CH-XXX"; else id=""; fi
+  # No backlog row (2.19.2): the backlog is the project's, and updating AES is not product work (04 §10).
+  id=""
   wt="$proj/.aes/worktrees/aes-update-$target_v"
   [[ -d "$wt" ]] && { git -C "$proj" worktree remove --force "$wt" 2>/dev/null; rm -rf "$wt"; git -C "$proj" worktree prune; }
   git -C "$proj" branch -D "aes-update-$target_v" >/dev/null 2>&1
   git -C "$proj" worktree add -q -b "aes-update-$target_v" "$wt" "$base" 2>/dev/null || { die "the worktree could not be created at $wt" "git -C $proj worktree prune"; return 1; }
-  if (( ! check )); then
-    id=$(add_backlog_row "$wt" "$target_v" "$lang")
-    if [[ -n "$id" ]]; then ok "backlog row $id (T0, accepted with the merge)"
-    else warn "the T0 row could not be added to docs/backlog.md: add it by hand in the PR (04 §10)"; fi
-  fi
   branch="chore/${id:+$id-}aes-$target_v"
   # A branch left by an earlier run is this updater's own (2.6.4): with no open PR it is removed and the
   # update starts over; with an open PR, that PR is the update in progress.
@@ -409,9 +368,9 @@ update_one() {
   if ! git -C "$wt" diff --cached --quiet; then
     git -C "$wt" commit -q -m "chore${id:+($id)}: AES $target_v — workflows" && ok "the workflows, in their own commit (your identity: the agents' app has no Workflows permission)"
   fi
-  # Only the backlog row means AES's files did not change: the copy is not that version (2.6.4).
-  if [[ "$(git -C "$wt" diff --name-only "$base"...HEAD | grep -cvx docs/backlog.md)" -eq 0 ]]; then
-    die "the update changes nothing but the backlog row: the copy of AES is not $target_v" "check the tag (git ls-remote --tags $repo_url) or the --aes folder"
+  # No change means AES's files did not change: the copy is not that version (2.6.4).
+  if [[ -z "$(git -C "$wt" diff --name-only "$base"...HEAD)" ]]; then
+    die "the update changes nothing: the copy of AES is not $target_v" "check the tag (git ls-remote --tags $repo_url) or the --aes folder"
     git -C "$proj" worktree remove --force "$wt"; git -C "$proj" branch -q -D "$branch" 2>/dev/null; return 1
   fi
   if (( check )); then

@@ -2,6 +2,26 @@
 
 Entries from 2.0.0 on are in English; earlier ones are kept in Spanish, as published.
 
+## [2.19.2] — 2026-12-16
+
+From the close of US-001 in Akashic_finance.
+
+### Changed
+- **AES's own maintenance leaves no backlog row** (04 §10, 09 §2). `aes-update.sh` and `aes-record.sh` added a `CH-NNN` row ("update AES to 2.19.1") to the project's backlog on every update. The backlog is the project's. The branches are now `chore/aes-<version>` and `chore/aes-record-<mode>`, and their PRs change only AES's files. Rows already in a backlog stay as history.
+
+### Fixed
+- **A `.criteria` criterion that nothing checks stopped CI** (FL-US-001-2). `aes-graph.mjs` now warns about it once QA's tests are in, if no acceptance test carries its tag and it has no `.verify`.
+- **A misleading red in the dependency audit.** When an earlier step failed (the guard red over `[dependencies]`), the stack setup was skipped and the audit ran without its tools ("no such command: audit"). The audit now runs only if the stack installed.
+- **A new task branch rejected at its first push.** A branch created before a workflow change reached `dev` differs from `dev` in `.github/workflows/`. GitHub reads that as changing the workflows, and the agents' app has no permission for that. `bash-guard.sh` now stops that first push and says to bring `dev` in (`aes-sync.sh <branch>`).
+- **The guard's `[dependencies]` FAIL now shows what each manifest changes**, line by line. A new direct dependency that was already in `Cargo.lock` as a transitive one (`tempfile`) left the lockfile unchanged and went unnoticed in the approval.
+
+### Documentation
+- **The verifier and input that needs a real console** (a prompt without echo). The verifier no longer reports BLOCKED for that part alone. It checks what its tools reach, and marks the rest "to check in the demo with the owner". On Windows, it drives a real console only if the brief asks.
+
+### Upgrading
+1. `bash .claude/scripts/aes-update.sh`. The `aes.yml` change goes in the workflows commit (your identity).
+2. The `CH` rows of earlier AES updates can stay or go: they are not product work.
+
 ## [2.19.1] — 2026-12-16
 
 ### Fixed
@@ -9,7 +29,7 @@ Two false gaps in `aes-harness.sh` (Akashic_finance):
 - **Item 5, browsers cached.** A suite that uses Playwright only for the API (`request`) installs no browsers in CI, so there is nothing to cache. It is now `n/a` when no workflow or action runs `playwright install`. Before, it was a gap whenever the text `ms-playwright` did not appear.
 - **Item 15, migrations with a timestamp.** The README in an empty `migrations/` folder counted as "the last migration added", numbered by hand. Only migration files count now: not README, `.gitkeep`, `.md` or `.txt`, and only files that still exist outside a tool's folder. A third-party skill's `.claude/skills/archify/migrations/…` in the history counted too.
 
- — 2026-12-16
+## [2.19.0] — 2026-12-16
 
 ### Added — the audit of the whole product (05 §15)
 Every review of the cycle (the guard, Semgrep, Open Code Review, the verifier) looks at one task's diff. Nothing looked at the product as it stands: drift from the ADRs and the catalogue, the same thing solved twice, weaknesses spread over several files, slow paths, dead code.
