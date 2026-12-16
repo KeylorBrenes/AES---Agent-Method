@@ -2,7 +2,14 @@
 
 Entries from 2.0.0 on are in English; earlier ones are kept in Spanish, as published.
 
-## [2.19.0] — 2026-12-16
+## [2.19.1] — 2026-12-16
+
+### Fixed
+Two false gaps in `aes-harness.sh` (Akashic_finance):
+- **Item 5, browsers cached.** A suite that uses Playwright only for the API (`request`) installs no browsers in CI, so there is nothing to cache. It is now `n/a` when no workflow or action runs `playwright install`. Before, it was a gap whenever the text `ms-playwright` did not appear.
+- **Item 15, migrations with a timestamp.** The README in an empty `migrations/` folder counted as "the last migration added", numbered by hand. Only migration files count now: not README, `.gitkeep`, `.md` or `.txt`, and only files that still exist outside a tool's folder. A third-party skill's `.claude/skills/archify/migrations/…` in the history counted too.
+
+ — 2026-12-16
 
 ### Added — the audit of the whole product (05 §15)
 Every review of the cycle (the guard, Semgrep, Open Code Review, the verifier) looks at one task's diff. Nothing looked at the product as it stands: drift from the ADRs and the catalogue, the same thing solved twice, weaknesses spread over several files, slow paths, dead code.
