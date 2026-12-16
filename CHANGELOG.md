@@ -2,6 +2,38 @@
 
 Entries from 2.0.0 on are in English; earlier ones are kept in Spanish, as published.
 
+## [2.19.0] — 2026-12-16
+
+### Added — the audit of the whole product (05 §15)
+Every review of the cycle (the guard, Semgrep, Open Code Review, the verifier) looks at one task's diff. Nothing looked at the product as it stands: drift from the ADRs and the catalogue, the same thing solved twice, weaknesses spread over several files, slow paths, dead code.
+- **When:** before every release (step 0 of the release), and every `AES_AUDIT_EVERY` closed items if the project wants (`aes-audit.sh due` after each close; 0 by default).
+- **`.claude/scripts/aes-audit.sh run <name>`** is the deterministic pass over the whole repository at HEAD. It writes the raw outputs and `numbers.md` to `.aes/audit/<name>/`:
+  - Semgrep with `AES_SAST_CONFIG` on every file;
+  - the dependency audit;
+  - duplication (jscpd 4.0.5);
+  - size per folder;
+  - the adapter's `stack_audit`, if `ci/stack.sh` defines one.
+- **The auditor role** (`.claude/agents/auditor.md`, binding `AES_BIND_AUDITOR`) is read-only like the verifier, in hooks and gates. It covers:
+  - security over the whole product: every entry point and its authorization, input, secrets and personal data;
+  - conformance with the architecture, the ADRs and the catalogue;
+  - performance, measured where it can be;
+  - dead code.
+
+  It reports findings with evidence and severity (02 §9). It does not judge taste.
+- **The findings become backlog items:** a BUG with severity for behaviour, a CH for the rest. `[aes]` findings go to the methodology (09 §2). A release does not leave with an open Critical finding. aes-cycle `references/audit.md` has the procedure and the A1 brief.
+
+### Changed — a family other than the programmer's is a recommendation, not a restriction (06 §12)
+- **The verifier (and the auditor) can run in OpenCode or Codex too.** `aes-oc.sh` and `aes-codex.sh` used to refuse them. A project can run every role on one harness, all Claude or all Codex.
+- **`aes-doctor.sh` gets a "Families of the roles" section.** It warns, and never blocks, when the verifier or the auditor shares the programmer's family.
+
+### Fixed
+- **A second review in CI that is not configured was invisible.** In Akashic_finance it never ran, because there was no `AES_OCR_TOKEN` secret or `AES_OCR_MODEL` variable: CI warned only in a log, and the PR comment simply stopped appearing. `aes-doctor.sh` now checks the repository's configuration with the human's gh and says what is missing.
+
+### Upgrading
+1. `bash .claude/scripts/aes-update.sh` adds `auditor.md`.
+2. In `.claude/aes.env`, set `AES_BIND_AUDITOR` (and `AES_AUDIT_EVERY` if you want audits between releases).
+3. The first audit comes with the next release.
+
 ## [2.18.2] — 2026-12-16
 
 Fixes from Akashic_finance's SP-001, the first Spike and the first item with the train turned on.
