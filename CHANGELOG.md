@@ -39,6 +39,7 @@ Before, Codex opened in a project loaded nothing of AES: it had no `AGENTS.md`, 
 - **The doctor checks Codex's side** when Codex is on the machine: `AGENTS.md`, `.agents/skills`, `.codex/hooks.json`, and `aes-claude.sh check` if a role is bound to Claude.
 
 ### Fixed
+- **On Windows, a path in another form looked outside the repository, and the hooks let it through.** Paths like `/tmp/…` (MSYS), or 8.3 short names like `RUNNER~1`, did not match the root git gives (`C:/Users/…`). `lib.sh` now converts both to the long Windows form, including a file that does not exist yet. Found by the new Windows CI.
 - **`.codex/` was not a protected path for the CI's guard** (only for the hooks). `.codex/` and `.agents/` are now protected everywhere: hooks, guard, flow and CODEOWNERS (`.opencodereview/` too).
 
 ### Changed — AES's CI
