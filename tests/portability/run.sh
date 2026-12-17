@@ -81,6 +81,9 @@ check "no versioned file changed" test -z "$(git status --porcelain --untracked-
 echo "Codex as the orchestrator: its hooks"
 patch_json() { printf '{"tool_name":"apply_patch","cwd":"%s","tool_input":{"command":"*** Begin Patch\\n*** Add File: %s\\n+x\\n*** End Patch"}}' "$p" "$1"; }
 check "it cannot write code" bash -c "! printf '%s' '$(patch_json src/x.rs)' | bash .claude/hooks/codex-guard.sh"
+if printf '%s' "$(patch_json src/x.rs)" | bash .claude/hooks/codex-guard.sh >/dev/null 2>&1; then
+  echo "    cwd $p · root $(git rev-parse --show-toplevel)$(command -v cygpath >/dev/null && echo " · long $(cygpath -m -l "$p")")"
+fi
 check "it can write documentation" bash -c "printf '%s' '$(patch_json docs/x.md)' | bash .claude/hooks/codex-guard.sh"
 check "it cannot cd into a worktree" bash -c "! printf '%s' '{\"tool_name\":\"exec_command\",\"cwd\":\"$p\",\"tool_input\":{\"cmd\":\"cd .aes/worktrees/x && ls\"}}' | bash .claude/hooks/codex-guard.sh"
 

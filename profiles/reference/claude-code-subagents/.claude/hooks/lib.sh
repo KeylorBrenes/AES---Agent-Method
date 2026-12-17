@@ -25,6 +25,14 @@ aes_repo_root() {
   git -C "$dir" rev-parse --show-toplevel 2>/dev/null || git rev-parse --show-toplevel 2>/dev/null
 }
 
+# The long Windows form of a path (Git Bash): cygpath converts only what exists (a file about to be written does
+# not), so the existing part is converted and the rest appended.
+aes_win_long() {
+  local head=$1 tail=""
+  while [[ ! -e "$head" && "$head" == */* ]]; do tail="/${head##*/}$tail"; head=${head%/*}; done
+  printf '%s%s' "$(cygpath -m -l "${head:-/}" 2>/dev/null || cygpath -m "${head:-/}")" "$tail"
+}
+
 # Turns an absolute path into one relative to the repo's root (case-insensitive comparison,
 # because on Windows "h:/" and "H:/" are the same drive). Prints nothing if it is outside the repo.
 aes_rel_path() {
@@ -36,8 +44,8 @@ aes_rel_path() {
   # Any other MSYS path (/tmp/…, /usr/…) and 8.3 short names (RUNNER~1): cygpath gives both the same long
   # Windows form (2.21.0: a path outside that form looked outside the repo, and was let through).
   if command -v cygpath >/dev/null 2>&1; then
-    [[ "$file" == /* || "$file" == *~* ]] && file=$(cygpath -m -l "$file" 2>/dev/null || printf '%s' "$file")
-    [[ "$root" == /* || "$root" == *~* ]] && root=$(cygpath -m -l "$root" 2>/dev/null || printf '%s' "$root")
+    [[ "$file" == /* || "$file" == *~* ]] && file=$(aes_win_long "$file")
+    [[ "$root" == /* || "$root" == *~* ]] && root=$(aes_win_long "$root")
   fi
   # Relative path: it is already relative to the repo.
   if [[ ! "$file" =~ ^([a-zA-Z]:)?/ ]]; then printf '%s' "$file"; return; fi
