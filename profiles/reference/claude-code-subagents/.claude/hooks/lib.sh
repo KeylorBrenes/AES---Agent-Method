@@ -33,6 +33,12 @@ aes_rel_path() {
   # Git Bash may return /h/Projects instead of H:/Projects: unify.
   if [[ "$root" =~ ^/([a-zA-Z])/(.*)$ ]]; then root="${BASH_REMATCH[1]}:/${BASH_REMATCH[2]}"; fi
   if [[ "$file" =~ ^/([a-zA-Z])/(.*)$ ]]; then file="${BASH_REMATCH[1]}:/${BASH_REMATCH[2]}"; fi
+  # Any other MSYS path (/tmp/…, /usr/…) and 8.3 short names (RUNNER~1): cygpath gives both the same long
+  # Windows form (2.21.0: a path outside that form looked outside the repo, and was let through).
+  if command -v cygpath >/dev/null 2>&1; then
+    [[ "$file" == /* || "$file" == *~* ]] && file=$(cygpath -m -l "$file" 2>/dev/null || printf '%s' "$file")
+    [[ "$root" == /* || "$root" == *~* ]] && root=$(cygpath -m -l "$root" 2>/dev/null || printf '%s' "$root")
+  fi
   # Relative path: it is already relative to the repo.
   if [[ ! "$file" =~ ^([a-zA-Z]:)?/ ]]; then printf '%s' "$file"; return; fi
   lf=$(tr '[:upper:]' '[:lower:]' <<< "$file"); lr=$(tr '[:upper:]' '[:lower:]' <<< "$root")
