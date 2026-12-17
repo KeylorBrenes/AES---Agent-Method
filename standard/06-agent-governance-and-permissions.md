@@ -264,6 +264,8 @@ A role MAY run in a different harness from the orchestrator's (for example, the 
 9. **Data outside the main provider:** the profile records which provider receives each role's code and context, and its retention and training terms. A project with sensitive data does not delegate to a provider that retains or trains on it.
 10. **Proof that L2 ran** (2.15.0): when the harness can skip its hooks without failing (Codex runs a project's hooks only once they are trusted), each run shows that they ran. A role that ran commands or edited files with no sign of the hooks is a failed gate, never a pass.
 
+**The orchestrator in another harness** (2.21.0). The orchestrator MAY run in another harness too, under the same conditions: the same instructions (the file that harness reads sends it to the main one, with nothing of its own to drift), the same skills, and the same L2 as the main harness's orchestrator. A role bound to a harness the orchestrator cannot start as a subagent runs as its own headless session of that harness, with the same contract, gate and cost record as any delegated role.
+
 ### 12.1 Model level per task
 
 A role's binding is a default, not an obligation for all of its tasks. A task MAY request another **model level** (for example, "high") or a specific binding, when what it asks exceeds what the default model does well:
