@@ -18,6 +18,11 @@
 #                             <repo>, next to the AES repo if you run it from inside it; if not, in the current folder)
 #   --config <file>           the account's configuration (~/.config/aes/app.env by default)
 #   --dry-run                 shows what it would do, without changing anything (reads are done)
+#   --local                   only this machine (2.21.0): a project that already exists, opened on a new computer
+#                             or from the other system of a shared disk. Neither GitHub nor a versioned file
+#                             changes: it runs the project's .claude/scripts/aes-machine.sh setup (credentials
+#                             from this machine's app.env, the board's hook, the skills, aes-doctor.sh --fix).
+#                             With --dir <checkout>, or from inside it
 #
 # What it does (each step checks first and is skipped if it is already done; it can be repeated safely):
 #   1. checks git, gh (with repo and workflow permissions), jq and the account's configuration;
@@ -39,7 +44,7 @@
 set -euo pipefail
 
 aes_root=$(cd "$(dirname "$0")/.." && pwd)
-repo=""; create=""; dir=""; dry=0; oc_model=""; personal=0; lang=""; codex=0
+repo=""; create=""; dir=""; dry=0; oc_model=""; personal=0; lang=""; codex=0; local_only=0
 config="${XDG_CONFIG_HOME:-$HOME/.config}/aes/app.env"
 [[ -f "$config" || ! -f "$HOME/.aes/app.env" ]] || config="$HOME/.aes/app.env"   # 1.3.0's location
 while [[ $# -gt 0 ]]; do
@@ -52,12 +57,20 @@ while [[ $# -gt 0 ]]; do
     --config)  config=${2:?--config needs a file}; shift ;;
     --personal) personal=1 ;;
     --dry-run) dry=1 ;;
-    -h|--help) sed -n '2,32p' "$0"; exit 0 ;;
+    --local) local_only=1 ;;
+    -h|--help) sed -n '2,38p' "$0"; exit 0 ;;
     -*) echo "Unknown option: $1" >&2; exit 2 ;;
     *)  repo=$1 ;;
   esac
   shift
 done
+
+if (( local_only )); then
+  d=${dir:-$(git rev-parse --show-toplevel 2>/dev/null || true)}
+  [[ -n "$d" && -f "$d/.claude/scripts/aes-machine.sh" ]] || { echo "--local: no AES project here (--dir <checkout>; AES 2.21.0 or later)." >&2; exit 1; }
+  (( dry )) && { echo "[dry-run] (cd $d && AES_CONFIG=$config bash .claude/scripts/aes-machine.sh setup)"; exit 0; }
+  cd "$d" && AES_CONFIG="$config" exec bash .claude/scripts/aes-machine.sh setup
+fi
 [[ "$repo" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]] || { echo "Usage: $0 <owner/repo> [--create private|public] [--lang en|es] [--dir <folder>] [--dry-run]" >&2; exit 2; }
 [[ -z "$create" || "$create" == private || "$create" == public ]] || { echo "--create: private or public" >&2; exit 2; }
 [[ -z "$lang" || "$lang" == en || "$lang" == es ]] || { echo "--lang: en or es" >&2; exit 2; }

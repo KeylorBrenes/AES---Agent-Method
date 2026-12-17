@@ -1,0 +1,22 @@
+# Every text file with LF on every system (AES 2.21.0; Akashic_finance CH-006): bash scripts fail with CRLF,
+# the formatters and CI expect LF, and Windows' core.autocrlf=true would check them out with CRLF. On a disk that
+# Windows and Linux share, it is also what keeps both systems seeing the same files.
+* text=auto eol=lf
+*.cmd text eol=crlf
+*.bat text eol=crlf
+*.ps1 text eol=crlf
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.webp binary
+*.pdf binary
+*.ttf binary
+*.otf binary
+*.woff binary
+*.woff2 binary
+*.zip binary
+*.gz binary
+*.sqlite binary
+*.db binary

@@ -2,6 +2,53 @@
 
 Entries from 2.0.0 on are in English; earlier ones are kept in Spanish, as published.
 
+## [2.21.0] — 2026-12-16
+
+Portability across machines and systems, and Codex as the orchestrator. It started with a project folder on a disk that Windows and Linux both mount (Akashic_finance).
+
+### Added — what belongs to the machine leaves the project
+- **`aes-machine.sh`** (sourced by the scripts that need it) knows the platform (`windows-x64`, `linux-x64`, `darwin-arm64`…), this user's AES cache, this machine's `~/.config/aes/app.env`, and the app's key that works here.
+- **Semgrep and Open Code Review** are installed once per machine and platform, in the user's cache. Before, they went in the project's `.aes/tools/`, where Windows and Linux mixed a virtual environment and native binaries. The old folder is no longer used.
+- **The app's key:** `.claude/settings.local.json` is in the project folder, which another system may share, so its path may be the other system's. `gh-app-token.sh` now tries, in order:
+  1. that path;
+  2. this machine's `app.env`;
+  3. the same file name in `~/.aes/`.
+
+  `~` works in the path, and it is now the default (`~/.aes/aes-agent.pem`).
+- **`aes-machine.sh setup`** (and `setup-repo.sh --local` from AES) prepares a machine for a project that already exists. It changes no versioned file and touches nothing on GitHub:
+  - credentials from this machine's `app.env`;
+  - a path of the form `C:/Users/<you>/.aes/<file>` becomes `~/.aes/<file>`;
+  - the board's hook;
+  - the skills;
+  - `aes-doctor.sh --fix`.
+- **`aes-doctor.sh --fix`**, with a new section, "This machine". It repairs what it can without touching a versioned file:
+  - worktrees linked by relative paths (git 2.48+), so each system finds them where it mounts the disk;
+  - files that differ only in line endings, or only in the executable bit;
+  - `node_modules` installed by the other system (native packages are published per platform), reinstalled here.
+
+  It also checks bash 4+ (macOS ships 3.2), the eol rule in `.gitattributes`, and a Rust `target/` shared by both systems. The Rust probe now respects the project's `rust-toolchain(.toml)`.
+- **`.gitattributes` seed** (`* text=auto eol=lf`), as Akashic_finance had to add by hand (CH-006).
+
+### Added — Codex as the orchestrator
+Before, Codex opened in a project loaded nothing of AES: it had no `AGENTS.md`, no skills where it looks, its hooks did nothing without a role, and it could not start the roles bound to Claude.
+- **`AGENTS.md`** (a seed) sends Codex to `CLAUDE.md`, whose instructions are its own too. It adds only what differs for Codex: delegating without subagents.
+- **AES's skills are copied to `.agents/skills/`**, where Codex reads a repository's skills. A copy, not a link: Windows turns links into text files. With Codex on the machine, the third-party skills also go to `~/.agents/skills`. OpenCode reads both folders; for a name it sees twice it only logs a warning, and the copies are the same.
+- **`codex-guard.sh` guards the orchestrator.** With no role, the same hooks run as for Claude Code's main session: no code or tests, no `cd` into a worktree.
+- **`aes-claude.sh`** runs a role bound to Claude as its own headless session (`claude -p --agent <role>`). It uses the binding's model and effort (`claude[:<model>][@<effort>]`), applies the end-of-role gate with one resume, and records the cost in `.aes/costs.csv`. The hooks see the role through `AES_ROLE`. On a subscription plan, `claude -p` draws from its Agent SDK credit.
+- The `aes-cycle` reference `orchestrator-codex.md`, and 06 §12 for the orchestrator in another harness.
+- **The doctor checks Codex's side** when Codex is on the machine: `AGENTS.md`, `.agents/skills`, `.codex/hooks.json`, and `aes-claude.sh check` if a role is bound to Claude.
+
+### Fixed
+- **`.codex/` was not a protected path for the CI's guard** (only for the hooks). `.codex/` and `.agents/` are now protected everywhere: hooks, guard, flow and CODEOWNERS (`.opencodereview/` too).
+
+### Changed — AES's CI
+- **`tests/portability/`** runs on Linux and Windows. It covers the platform, the key found from the other system's path, the doctor's fixes, worktrees that survive a moved folder, Codex's orchestrator hooks, and `aes-claude.sh` with a stand-in for `claude`. macOS is documented, not tested.
+
+### Upgrading
+1. `bash .claude/scripts/aes-update.sh`.
+2. On each system that opens the project: `bash .claude/scripts/aes-machine.sh setup` (once).
+3. To orchestrate with Codex: open `codex` in the project and trust its hooks (`/hooks`), then `bash .claude/scripts/aes-doctor.sh`.
+
 ## [2.20.0] — 2026-12-16
 
 The flow of PRs, checked end to end. 183 runs of `aes-flow.yml` in Akashic_finance were read: every approval was handled, and the only PRs merged by hand were the train's (SP-001, fixed in 2.18.2). Reading the workflow against them still found gaps that would stall a PR in silence, and the train only formed when someone remembered to build it.

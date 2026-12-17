@@ -6,6 +6,9 @@
 /.github/           @your-user
 /.claude/           @your-user
 /.opencode/         @your-user
+/.codex/            @your-user
+/.agents/           @your-user
+/.opencodereview/   @your-user
 /opencode.json      @your-user
 /AGENTS.md          @your-user
 /CLAUDE.md          @your-user

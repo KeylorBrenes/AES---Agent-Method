@@ -3,14 +3,16 @@
 
 # Paths no implementation role can touch (used in role-guard.sh).
 # shellcheck disable=SC2034
-AES_PROTECTED_RE='^(tests/acceptance/|specs/|ci/|\.github/|\.claude/|\.opencode/|\.codex/|\.opencodereview/|docs/ci/|opencode\.json$|AGENTS\.md$|CLAUDE\.md$)'
+AES_PROTECTED_RE='^(tests/acceptance/|specs/|ci/|\.github/|\.claude/|\.opencode/|\.codex/|\.agents/|\.opencodereview/|docs/ci/|opencode\.json$|AGENTS\.md$|CLAUDE\.md$)'
 
 # Reads the hook's JSON input once.
 aes_read_input() { AES_INPUT=$(cat); }
 aes_get() { jq -r "$1 // empty" <<< "$AES_INPUT"; }
 
-# Role: empty = main session (orchestrator). Otherwise, the subagent's name.
-aes_role() { aes_get '.agent_type'; }
+# Role: empty = main session (orchestrator). Otherwise, the subagent's name, or (2.21.0) AES_ROLE from the
+# environment: a role run as its own headless session (aes-claude.sh, `claude -p --agent`), whose hooks may not
+# carry agent_type. The orchestrator's session never has AES_ROLE: it cannot change its own hooks' environment.
+aes_role() { local r; r=$(aes_get '.agent_type'); printf '%s' "${r:-${AES_ROLE:-}}"; }
 
 # Normalizes a path (Windows or POSIX) to a form with "/" and without "./".
 aes_norm() { local p="${1//\\//}"; printf '%s' "${p#./}"; }

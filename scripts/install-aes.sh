@@ -75,6 +75,9 @@ add_tree owned "$ref/.opencode/plugin" .opencode/plugin
 add_tree owned "$ref/.codex" .codex
 for d in "$ref"/.claude/skills/*/; do
   n=$(basename "$d"); add_tree owned "$d" ".claude/skills/$n"
+  # Codex reads a repository's skills from .agents/skills (2.21.0: Codex as the orchestrator). A copy, not a
+  # link: a Windows checkout turns links into text files.
+  add_tree owned "$d" ".agents/skills/$n"
 done
 owned+=("$ref/.claude/settings.local.example.json|.claude/settings.local.example.json")
 for f in aes-bom.sh aes-comment-width.sh aes-each-commit.sh aes-ctx.sh aes-flow.sh aes-guard.sh aes-own-diff.sh defect-gate.sh ecosystems.tsv label-approver.sh ocr-report.mjs ocr-review.sh red-check.mjs run-verify.sh stack-check.sh; do
@@ -89,7 +92,7 @@ for f in LICENSE LICENSE-MIT.txt LICENSE-CC-BY-4.0.txt; do owned+=("$aes_root/$f
 add_tree owned "$aes_root/templates" docs/aes/templates
 
 add_tree seeds "$ref/.claude/agents" .claude/agents
-for f in .claude/settings.json .claude/aes.env .github/workflows/aes.yml .github/workflows/aes-audit.yml .github/actions/aes-stack/action.yml .github/CODEOWNERS ci/stack.sh ci/validate.sh ci/audit.sh CLAUDE.md opencode.json .opencodereview/rule.json; do
+for f in .claude/settings.json .claude/aes.env .github/workflows/aes.yml .github/workflows/aes-audit.yml .github/actions/aes-stack/action.yml .github/CODEOWNERS ci/stack.sh ci/validate.sh ci/audit.sh CLAUDE.md AGENTS.md opencode.json .opencodereview/rule.json; do
   seeds+=("$ref/$f|$f")
 done
 
@@ -127,6 +130,10 @@ if [[ $mode == install && -f "$target/docs/aes/VERSION" ]]; then
   exit 1
 fi
 git -C "$target" rev-parse --git-dir >/dev/null 2>&1 || echo "Warning: $target is not a git repository."
+
+# .gitattributes (2.21.0): created only where there is none. It is the project's file (it may say much more), so
+# it is never merged; a project without an eol rule hears it from aes-doctor.sh.
+if [[ ! -f "$target/.gitattributes" ]]; then cp "$ref/.gitattributes" "$target/.gitattributes"; fi
 
 # The project language it had before this run (an unadapted aes.env seed may be replaced below).
 prev_lang=$(sed -nE 's/^AES_LANG="?([a-z]+)"?.*/\1/p' "$target/.claude/aes.env" 2>/dev/null | head -n1 || true)
