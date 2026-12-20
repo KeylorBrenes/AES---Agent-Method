@@ -259,7 +259,7 @@ It goes step by step like `aes-doctor.sh`: requirements, the project's version, 
 
 **Projects in another language.** What the update writes into the project goes in its language (`AES_LANG`): the documents a migration creates, the PR. A seed you translated, such as `CLAUDE.md`, cannot be merged by lines: with Claude Code on the PATH, it applies AES's change in the file's own language, in a temporary folder with only that file and the diff, and the result is checked (no conflict markers, the line count moves as the diff says). Without Claude Code, or with `--no-agent`, it is left to you with only what AES changed (`.aes/update/<version>/<file>.aes-diff`, also in the PR). The version line ("AES 2.5.0") is updated in any language without either.
 
-In a project before 2.6 the script is not there yet: run it once from a copy of AES (`bash scripts/aes-update.sh <project>` from AES 2.21.0 or later).
+In a project before 2.6 the script is not there yet: run it once from a copy of AES (`bash scripts/aes-update.sh <project>` from AES 2.21.1 or later).
 
 ## Branch convention
 

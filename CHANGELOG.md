@@ -25,6 +25,15 @@ A task's CI waits for what is cheap before what is slow, and does not pay for th
 - A `pending` scenario is a proposed fix not made yet. It must fail, and it says which check still fails. The fix's PR turns it into a `scenario`, and a pending one that passes fails the suite.
 - It runs in AES's CI next to `tests/flow`.
 
+## [2.21.1] — 2026-12-16
+
+### Fixed
+- **The Rust probe failed on a machine with no rustup default** (Akashic_finance on Linux), even with the project's `rust-toolchain.toml`. It copied the file into the temporary folder only after `cargo new`, which already needs a toolchain. The file now goes in first.
+- **`aes-doctor.sh --probe rust` on its own stopped with "root: unbound variable"**: it runs before the project's root is set.
+
+### Upgrading
+`bash .claude/scripts/aes-update.sh`.
+
 ## [2.21.0] — 2026-12-16
 
 Portability across machines and systems, and Codex as the orchestrator. It started with a project folder on a disk that Windows and Linux both mount (Akashic_finance).
