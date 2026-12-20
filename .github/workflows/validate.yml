@@ -41,11 +41,13 @@ jobs:
       - name: ShellCheck
         run: |
           shopt -s nullglob
-          shellcheck scripts/*.sh profiles/reference/*/ci/*.sh profiles/reference/*/.claude/hooks/*.sh profiles/reference/*/.claude/scripts/*.sh tests/flow/*.sh tests/portability/*.sh
+          shellcheck scripts/*.sh profiles/reference/*/ci/*.sh profiles/reference/*/.claude/hooks/*.sh profiles/reference/*/.claude/scripts/*.sh tests/flow/*.sh tests/portability/*.sh tests/ci/*.sh
       - name: The flow of PRs against a simulated GitHub (tests/flow, 2.20.0)
         run: |
           git config --global user.name ci; git config --global user.email ci@example.com
           bash tests/flow/run.sh
+      - name: The project's CI against a simulated GitHub and a fake OCR (tests/ci)
+        run: bash tests/ci/run.sh
       - name: Valid JSON and YAML
         run: |
           shopt -s nullglob
