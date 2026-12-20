@@ -2,6 +2,29 @@
 
 Entries from 2.0.0 on are in English; earlier ones are kept in Spanish, as published.
 
+## [2.22.0] — 2026-12-20
+
+A task's CI waits for what is cheap before what is slow, and does not pay for the same review twice. It started with a project's PR #64: about 28 of its 39 minutes of CI were the second review (Open Code Review), which ran before the build, ran again for a label, and once failed CI on a "does not compile" whose build had passed.
+
+### Changed — aes.yml in three jobs
+- **`checks`** is everything the old `aes` job did except the second review, and the **second review** is a job of its own that runs at the same time. A broken build is red in minutes, not after the review. Wall time is the longer of the two, no longer their sum.
+- **`aes`**, the required check of both rulesets, is now a gate of a few seconds: green only if `checks` passed and the second review passed or did not apply. The name does not change, so no repository changes its rules.
+- **The stack's declarations** (`stack-check.sh` without `--tools`) run before the stack's setup: a language the adapter does not declare stops CI in seconds. In PR #64, an undeclared `sql` waited 4 minutes of review to be told.
+
+### Changed — the second review
+- **The same review is not paid for twice.** Its key is what the model would see: the task's own diff from the merge base (blob ids left out), the context, the tool's version, the model and the effort. A label (`aes:review-dismissed`), an approval, an edited description or a merge of `dev` that leaves the task's lines alone re-run CI on the same key. The earlier review is then restored with `actions/cache` and decides the same way, without calling the model. A reused critical finding still fails until it is dismissed. A partial review is not kept. `ocr-review.sh --key` prints the key.
+- **A critical finding that only claims the code does not build** ("does not compile", a compiler's error code such as E0716, TS2345 or CS0103) is a warning, not a failure. The build is a required check and decides that with a compiler (05 §7.1).
+- A dismissal (`aes:review-dismissed`) holds only while the PR's own changes are the same. The review job checks this itself, because it no longer waits for the job that removes the label.
+
+### Changed — local and waiting
+- **`ci/validate.sh`** checks the stack contract before the build. An undeclared language fails at the programmer's end-of-role gate, not in CI. The tools (`--tools`) stay with `aes-doctor.sh`.
+- **`aes-ci.sh`** says red as soon as the job `checks` fails, even if the second review is still running.
+
+### Added — a sandbox for AES's own CI
+- **`tests/ci/`** runs `aes.yml`'s rules, `ocr-review.sh` and `aes-ci.sh` against the simulated GitHub of `tests/flow` and a stand-in OCR. It needs no network, model or token and takes seconds. It has 31 scenarios.
+- A `pending` scenario is a proposed fix not made yet. It must fail, and it says which check still fails. The fix's PR turns it into a `scenario`, and a pending one that passes fails the suite.
+- It runs in AES's CI next to `tests/flow`.
+
 ## [2.21.0] — 2026-12-16
 
 Portability across machines and systems, and Codex as the orchestrator. It started with a project folder on a disk that Windows and Linux both mount (Akashic_finance).
