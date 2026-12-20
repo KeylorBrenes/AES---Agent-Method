@@ -34,7 +34,7 @@ git init -qb dev
 git config user.email test@example.org
 git config user.name test
 git remote add origin https://github.com/example/project.git
-git config aes.ocrMode local
+git config aes.ocrMode off  # a legacy setting must not disable review
 cat > .claude/scripts/agent-gh.sh <<'SH'
 if [[ "$*" == *".head.ref"* ]]; then echo task/US-001/TASK-001; exit 0; fi
 echo posted >> "$CALLS"

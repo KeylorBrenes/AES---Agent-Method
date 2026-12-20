@@ -6,11 +6,11 @@ import os
 from pathlib import Path
 import subprocess
 import sys
-import shutil
+import hashlib
 import tempfile
 import uuid
 
-import yaml
+
 
 
 def git(*args, cwd=None):
@@ -30,8 +30,11 @@ def setting(name, default=''):
 
 
 def workflow(path, job):
+    import yaml
     # Keep the project's conditions, env, stack action and run blocks together.
     data = yaml.safe_load(path.read_text())
+    if 'ocr' in data['jobs']:
+        raise RuntimeError('Legacy OCR job in aes.yml. Merge the updated AES workflow before pushing.')
     checks = data['jobs']['checks']
     if checks.get('runs-on') != 'ubuntu-latest':
         raise RuntimeError('Expected the AES ubuntu-latest checks job')
@@ -46,12 +49,45 @@ def workflow(path, job):
             continue
         steps.append(step)
     checks['steps'] = steps
+    # Keep compiler outputs and package stores outside the checked-out tree.
+    checks.setdefault('env', {}).update({
+        'CARGO_TARGET_DIR': '/aes-cache/target', 'CARGO_HOME': '/aes-cache/cargo',
+        'npm_config_cache': '/aes-cache/npm', 'PIP_CACHE_DIR': '/aes-cache/pip',
+        'GOCACHE': '/aes-cache/go-build', 'GOMODCACHE': '/aes-cache/go-mod',
+        'NUGET_PACKAGES': '/aes-cache/nuget', 'CCACHE_DIR': '/aes-cache/ccache',
+        'GRADLE_USER_HOME': '/aes-cache/gradle', 'PLAYWRIGHT_BROWSERS_PATH': '/aes-cache/playwright',
+    })
     # PyYAML 1.1 parses the unquoted key "on" as True.
     return {'name': job, 'on': ['push', 'pull_request'], 'env': data.get('env', {}),
             'jobs': {job: checks}}
 
 
+def restore_times(sandbox, manifest):
+    # A clean checkout otherwise makes every local workspace crate look newer than its build.
+    # Track only the last snapshot so reverting a change also invalidates its cached output.
+    previous = json.loads(manifest.read_text()) if manifest.exists() else {}
+    current = {}
+    entries = git('ls-files', '--stage', '-z', cwd=sandbox)
+    for entry in entries.split('\0'):
+        if not entry:
+            continue
+        identity, name = entry.split('\t', 1)
+        path = sandbox / name
+        if not identity.startswith('100') or path.is_symlink():
+            continue
+        stamp = path.stat().st_mtime_ns
+        old = previous.get(name)
+        if old and old[0] == identity and old[1] <= stamp:
+            stamp = old[1]
+            os.utime(path, ns=(stamp, stamp))
+        current[name] = [identity, stamp]
+    temporary = manifest.with_suffix('.tmp')
+    temporary.write_text(json.dumps(current))
+    temporary.replace(manifest)
+
+
 def run(branch, sha, target, image, plan):
+    import yaml
     push = branch in ('dev', 'main') and not target
     target = target or (branch if push else 'dev')
     if target not in ('dev', 'main'):
@@ -94,10 +130,16 @@ def run(branch, sha, target, image, plan):
         if plan:
             print(flow.read_text())
             return
+        common = git('rev-parse', '--path-format=absolute', '--git-common-dir')
+        identity = [common, branch, target, image, local('ls-tree', 'HEAD', '--',
+                    '.github/actions/aes-stack', 'ci/stack.sh', 'rust-toolchain.toml', 'rust-toolchain')]
+        volume = 'aes-build-' + hashlib.sha256(json.dumps(identity).encode()).hexdigest()[:32]
+        print('Build cache:', volume, flush=True)
         empty = Path(tmp) / 'empty'
         empty.touch()
         cmd = ['act', event, '-C', str(sandbox), '-W', str(flow), '-e', str(event_file),
                '-j', job, '-P', 'ubuntu-latest=' + image, '--pull=false', '--rm',
+               '--container-options', '--volume=' + volume + ':/aes-cache',
                '--network', job, '--container-daemon-socket', '-', '--no-cache-server',
                '--action-cache-path', str(Path(tmp) / 'actions'), '--use-gitignore=false']
         for option in ('secret', 'env', 'input', 'var'):
@@ -110,22 +152,31 @@ def run(branch, sha, target, image, plan):
         env = {k: v for k, v in os.environ.items() if k in
                ('PATH', 'DOCKER_HOST', 'XDG_RUNTIME_DIR', 'TMPDIR', 'LANG')}
         env['HOME'] = tmp
+        lock = open(Path(common) / (volume + '.lock'), 'a+b')
+        if os.name == 'nt':
+            import msvcrt
+            msvcrt.locking(lock.fileno(), msvcrt.LK_LOCK, 1)
+        else:
+            import fcntl
+            fcntl.flock(lock, fcntl.LOCK_EX)
+        restore_times(sandbox, Path(common) / (volume + '.json'))
         subprocess.run(['docker', 'network', 'create', job], check=True, stdout=subprocess.DEVNULL)
         try:
             subprocess.run(cmd, cwd=tmp, env=env, check=True)
         finally:
             subprocess.run(['docker', 'network', 'rm', job], stdout=subprocess.DEVNULL)
+            lock.close()
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--install', action='store_true')
-    parser.add_argument('--remove', action='store_true')
+    parser.add_argument('--check-hook', action='store_true')
     parser.add_argument('--hook', metavar='REMOTE')
     parser.add_argument('--target', choices=['dev', 'main'])
     parser.add_argument('--plan', action='store_true')
     args = parser.parse_args()
-    if args.install or args.remove:
+    if args.install or args.check_hook:
         hook = Path(git('rev-parse', '--path-format=absolute', '--git-path', 'hooks/pre-push'))
         if subprocess.run(['git', 'config', '--get', 'core.hooksPath'], stdout=subprocess.DEVNULL).returncode == 0:
             raise RuntimeError('Custom hooksPath: integrate --hook "$1" into the existing hook instead')
@@ -135,13 +186,15 @@ exec python3 "$(git rev-parse --show-toplevel)/.claude/scripts/aes-preflight.py"
 """
         if hook.is_symlink() or (hook.exists() and hook.read_text() != body):
             raise RuntimeError('Existing pre-push hook preserved. Chain AES manually with a copy of stdin.')
-        if args.remove:
-            hook.unlink(missing_ok=True)
+        if args.check_hook:
+            if Path('.github/workflows/aes.yml').exists() and '  ocr:' in Path('.github/workflows/aes.yml').read_text().splitlines():
+                raise RuntimeError('Legacy remote OCR job detected. Reconcile aes.yml with the current seed.')
+            if not os.access(hook, os.X_OK):
+                raise RuntimeError('Missing AES pre-push hook. Run aes-machine.sh setup.')
             return
-        if not shutil.which('act') or not shutil.which('docker'):
-            raise RuntimeError('Install act and Docker before enabling preflight')
         hook.parent.mkdir(parents=True, exist_ok=True)
-        hook.write_text(body)
+        with hook.open('w', newline='\n') as stream:
+            stream.write(body)
         hook.chmod(0o755)
         print('Enabled AES pre-push checks for this clone and its worktrees')
         return
@@ -157,8 +210,11 @@ exec python3 "$(git rev-parse --show-toplevel)/.claude/scripts/aes-preflight.py"
         pending = [(git('symbolic-ref', '--short', 'HEAD'), git('rev-parse', 'HEAD'))]
     image = setting('preflightImage', 'catthehacker/ubuntu:act-latest')
     if pending and args.hook and not args.plan:
-        git('fetch', '-q', '--no-tags', '--no-write-fetch-head', 'origin', '+refs/heads/dev:refs/remotes/origin/dev',
-            '+refs/heads/main:refs/remotes/origin/main')
+        remote = git('ls-remote', '--heads', 'origin', 'dev', 'main')
+        refs = [line.split()[1] for line in remote.splitlines()]
+        if refs:
+            git('fetch', '-q', '--no-tags', '--no-write-fetch-head', 'origin',
+                *['+' + ref + ':refs/remotes/origin/' + ref.split('/')[-1] for ref in refs])
     for branch, sha in pending:
         target = args.target or setting('preflightTarget.' + branch + '.base')
         if not target and branch not in ('dev', 'main'):
@@ -173,5 +229,5 @@ exec python3 "$(git rev-parse --show-toplevel)/.claude/scripts/aes-preflight.py"
 if __name__ == '__main__':
     try:
         main()
-    except (OSError, RuntimeError, KeyError, subprocess.CalledProcessError, yaml.YAMLError) as error:
+    except (OSError, RuntimeError, KeyError, subprocess.CalledProcessError, ImportError) as error:
         sys.exit('AES preflight failed: ' + str(error))

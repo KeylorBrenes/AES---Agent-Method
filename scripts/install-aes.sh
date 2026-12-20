@@ -121,6 +121,9 @@ if [[ $mode == check ]]; then
     [[ -f "$target/$rel" ]] || { echo "  seed missing: $rel"; diff=1; }
     [[ -f "$target/$rel.aes-new" ]] && echo "  pending review: $rel.aes-new"
   done
+  if [[ -e "$target/.git" ]]; then
+    (cd "$target" && python3 .claude/scripts/aes-preflight.py --check-hook) || diff=1
+  fi
   [[ $diff -eq 0 ]] && echo "The AES files match this version."
   exit $diff
 fi
@@ -198,6 +201,11 @@ touch "$target/.gitignore"
 for line in .aes/ .claude/settings.local.json .claude/worktrees/; do
   grep -qxF "$line" "$target/.gitignore" || printf '%s\n' "$line" >> "$target/.gitignore"
 done
+
+# Install only in the target repository, never an enclosing repository.
+if [[ -e "$target/.git" ]]; then
+  (cd "$target" && python3 .claude/scripts/aes-preflight.py --install)
+fi
 
 # Backlog board up to date after each pull (local git hook; not versioned). Without node, skipped.
 if git -C "$target" rev-parse --git-dir >/dev/null 2>&1 && command -v node >/dev/null; then

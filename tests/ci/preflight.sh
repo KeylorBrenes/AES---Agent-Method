@@ -3,7 +3,13 @@
 set -euo pipefail
 script=$PWD/profiles/reference/claude-code-subagents/.claude/scripts/aes-preflight.py
 tmp=$(mktemp -d)
-trap 'rm -rf "$tmp"' EXIT
+cleanup() {
+  while read -r vol; do
+    docker volume rm "$vol" >/dev/null || true
+  done < <(awk '/^Build cache: aes-build-/ {print $3}' "$tmp"/*.log 2>/dev/null | sort -u)
+  rm -rf "$tmp"
+}
+trap cleanup EXIT
 git init -q --bare "$tmp/remote"
 git init -qb dev "$tmp/project"
 cd "$tmp/project"
@@ -34,13 +40,22 @@ jobs:
         run: |
           test "${{ github.base_ref }}" = dev
           test "${{ github.head_ref }}" = "$(cat task)"
+          mkdir -p "$CARGO_TARGET_DIR"
+          if test -e retry; then
+            test "$(cat "$CARGO_TARGET_DIR/built")" = "$(cat task)"
+            test "$(stat -c %Y task)" = "$(cat "$CARGO_TARGET_DIR/stamp")"
+          else
+            test ! -e "$CARGO_TARGET_DIR/built"
+            cp task "$CARGO_TARGET_DIR/built"
+            stat -c %Y task > "$CARGO_TARGET_DIR/stamp"
+          fi
           test ! -e fail
           sleep 1
       - if: ${{ startsWith(github.head_ref, 'qa/') }}
         run: test -e qa-only
       - if: ${{ startsWith(github.head_ref, 'task/') }}
         run: test ! -e qa-only
-  ocr:
+  unrelated:
     runs-on: ubuntu-latest
     steps:
       - run: exit 1
@@ -72,9 +87,13 @@ for pid in "${pids[@]}"; do
   wait "$pid" || { cat "$tmp"/*.log; exit 1; }
 done
 cd "$tmp/w1"
-touch fail; git add fail; git commit -qm broken
+touch retry fail; git add retry fail; git commit -qm broken
 if git push -q origin HEAD > "$tmp/fail.log" 2>&1; then exit 1; fi
 grep -q 'Job failed' "$tmp/fail.log" || { cat "$tmp/fail.log"; exit 1; }
 test "$(git --git-dir="$tmp/remote" rev-parse task/US-001/TASK-001)" = "$(git rev-parse HEAD~)"
-python3 "$script" --remove
+git rm -q fail; git commit -qm fixed
+git push -q origin HEAD > "$tmp/retry.log" 2>&1 || { cat "$tmp/retry.log"; exit 1; }
+python3 "$script" --check-hook
+sed -i 's/^  unrelated:/  ocr:/' .github/workflows/aes.yml
+if python3 "$script" --check-hook 2>/dev/null; then exit 1; fi
 echo 'Preflight integration passed'

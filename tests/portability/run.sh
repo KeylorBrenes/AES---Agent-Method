@@ -100,7 +100,8 @@ echo doc > notes.md && git add notes.md && git commit -qm "docs: notes"
 printf '{"type":"result","is_error":false,"session_id":"s1","num_turns":2,"result":"**Proposed status:** READY","usage":{"input_tokens":1,"output_tokens":1},"total_cost_usd":0}\n'
 EOF
 chmod +x "$tmp/bin/claude"
-git init -q --bare "$tmp/origin.git" && git remote add origin "$tmp/origin.git" && git push -q origin dev 2>/dev/null && git fetch -q origin
+check "preflight hook installed" python3 .claude/scripts/aes-preflight.py --check-hook
+git clone -q --bare . "$tmp/origin.git" && git remote add origin "$tmp/origin.git" && git fetch -q origin
 out=$(PATH="$tmp/bin:$PATH" bash .claude/scripts/aes-claude.sh run mechanic chore/CH-001-notes -- "notes" 2>&1); rc=$?
 check "it ran and passed its gate" test "$rc" = 0
 check "the role saw AES_ROLE" test "$(cat "$HOME/role-seen" 2>/dev/null)" = mechanic
