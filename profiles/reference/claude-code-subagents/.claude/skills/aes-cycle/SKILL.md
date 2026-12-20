@@ -106,6 +106,7 @@ For each task:
    - **SAST:** a new `ERROR` is a FAIL cycle; `WARNING`/`INFO` and pre-existing ones are backlog defects with a severity.
    - **Second review** (05 §7.1; the PR comment `AES · second review`): a new **critical** finding turns CI red. Check it against the code: real → a FAIL cycle (**R2**); a false positive → tell the human why and ask for `aes:review-dismissed`. **High** and **Medium** findings go to the verifier as points of attention (`R-n`); **Low** ones you discard or record as Minor defects. A skipped review (no token) is a warning, not a red.
 6. Green → read the assumptions in the programmer's report (one contradicting the note or the DoD is an R2, no verification spent), then `aes-wt.sh delegate task/<ID>/<TASK>` and the **verifier** with **V1**, in the background (**V1r** if it already verified an earlier commit of this branch; its binding also comes from `aes-bind.sh`). Meanwhile, start the next task the graph allows.
+   - When `git config --local --get aes.ocrMode` says `local`, include the local review instruction in V1 or V1r. The verifier runs it concurrently with its other checks in its task worktree. Do not launch a second review yourself, wait for OCR before delegating, or send the verifier back after PASS. Include the result in the report. An unresolved critical blocks PASS (R2 or human dismissal for this SHA and ID). Never set `aes.ocrDismissed` yourself.
 7. Verifier result:
    - **FAIL** → `bash .claude/scripts/aes-verified.sh <n> --fail`, then **R2** (a cycle).
    - **PASS with findings** → the profile's rule or 02 §9.3: task defect Medium or higher → R2; task defect Minor → backlog `BUG-NNN`; specification gap → note and catalogue at close; pre-existing → backlog defect. Note each classification as a decision.
@@ -143,6 +144,8 @@ Copy them as they are and fill in only what is between `<>`; write them in the p
 
 **P1 — Implementing a task**
 > Project language: `<AES_LANG>`. Task `<ID>/<TASK>`. You work in your own worktree of `task/<ID>/<TASK>`. Read `specs/<ID>/<TASK>.md`, `specs/<ID>/<TASK>.scope` and `specs/<ID>/<TASK>.criteria` if it exists, and follow your contract and the task's commit plan.
+
+**V1 and V1r, local mode only** — Append: "Start `bash .claude/scripts/aes-ocr.sh review` once alongside your independent checks and collect it before your verdict. Confirm or refute actionable findings in the same report. Reuse prior evidence for unchanged IDs only when supplied and still applicable." Include the previous findings and their evidence on V1r.
 
 **V1 — Verifying a task**
 > Project language: `<AES_LANG>`. Verify the task `<ID>/<TASK>` on the current branch against its specification, following your contract. CI: PR `#<n>`, run `<run link>` on commit `<sha>` (`<steps and result>`); if it is green on that commit, do not re-run validate.sh or the regression (your contract, step 1). Points of attention (facts, not conclusions; optional, 3 at most, plus the second review's High and Medium findings): `<commit or file — what changed>`; `<R-n — severity, file:line, the finding's text>`.

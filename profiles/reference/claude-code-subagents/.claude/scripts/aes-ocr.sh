@@ -15,6 +15,8 @@
 #                                   files, the checklist of each group, the test files OCR leaves out
 #                                   (the verifier reviews them with its own checklist) and the rest of
 #                                   the excluded files with their reason. <base>: aes-base.sh
+#   aes-ocr.sh review [base] [--full]   local OpenCode review of committed changes
+#   aes-ocr.sh status [base]           check the saved review for HEAD without calling a model
 #   aes-ocr.sh install              installs the fixed version once per machine and platform (aes-machine.sh)
 #   aes-ocr.sh version              the installed version
 #   aes-ocr.sh -- <ocr args…>       any other ocr command, with the same environment
@@ -57,6 +59,11 @@ off() {
 
 cmd="${1:-}"; shift || true
 case "$cmd" in
+  review|status)
+    [[ "$AES_OCR" == 1 ]] || { echo "AES_OCR=0: local review unavailable" >&2; exit 2; }
+    export AES_OCR_VERSION
+    exec node "$(dirname "$0")/aes-review.mjs" "$cmd" "$@"
+    ;;
   install) install; echo "$launcher" ;;
   version) ocr version | head -n1 ;;
   --) ocr "$@" ;;

@@ -47,7 +47,9 @@ jobs:
           git config --global user.name ci; git config --global user.email ci@example.com
           bash tests/flow/run.sh
       - name: The project's CI against a simulated GitHub and a fake OCR (tests/ci)
-        run: bash tests/ci/run.sh
+        run: |
+          bash tests/ci/run.sh
+          bash tests/ci/local-review.sh
       - name: Valid JSON and YAML
         run: |
           shopt -s nullglob

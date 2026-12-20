@@ -591,7 +591,7 @@ jobs:
   # that leaves the task's lines alone reuse the earlier review from the cache, without calling the model.
   ocr:
     name: second review
-    if: ${{ github.event_name == 'pull_request' && (vars.AES_OCR_REVIEW || '1') != '0' }}
+    if: ${{ github.event_name == 'pull_request' && vars.AES_OCR_REVIEW == '1' }}
     runs-on: ubuntu-latest
     steps:
       - name: Checkout (full history to compare with the base)

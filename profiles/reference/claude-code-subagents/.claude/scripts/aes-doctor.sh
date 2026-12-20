@@ -138,10 +138,14 @@ if section aes "AES tools"; then
   else
     warn "Open Code Review is off (AES_OCR=0): the verifier reviews the diff without per-file rules or coverage"
   fi
+  if [[ $(git config --local --get aes.ocrMode || true) == local ]]; then
+    if command -v opencode >/dev/null; then ok "local second review: $(git config --local --get aes.ocrModel || echo deepseek/deepseek-flash)"
+    else bad "local second review requires OpenCode on PATH"; fi
+  fi
   # The second review IN CI (2.19.0): it needs the AES_OCR_TOKEN secret and the AES_OCR_MODEL variable. Without
   # them CI only warns in a log nobody reads, and the PR's "AES · second review" comment silently stops
   # (Akashic_finance: no second review since it started). Variables and secrets are read with the human's gh.
-  if [[ "${AES_OCR_REVIEW_CI:-1}" != 0 ]] && command -v gh >/dev/null; then
+  if command -v gh >/dev/null && [[ $(gh variable get AES_OCR_REVIEW 2>/dev/null || true) == 1 ]]; then
     model=$(gh variable get AES_OCR_MODEL 2>/dev/null || true)
     if secrets=$(gh secret list 2>/dev/null); then
       if [[ -n "$model" ]] && grep -q '^AES_OCR_TOKEN' <<< "$secrets"; then ok "second review in CI: $model"

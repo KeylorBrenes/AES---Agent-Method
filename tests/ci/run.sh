@@ -246,6 +246,7 @@ s_new_diff_reviews_again() {   # it holds today and must hold after any cache
 # ==================================================================== aes.yml, as it is
 s_wf_ocr_in_job() { check "the second review is a step of aes.yml" wf 'job_of("Second review") is not None'; }
 s_wf_triggers() {
+  check "native review requires explicit opt-in" wf '"vars.AES_OCR_REVIEW == " + chr(39) + "1" + chr(39) in w["jobs"]["ocr"]["if"]'
   check "a PR's labels re-run aes (aes:review-dismissed is read here)" wf '"labeled" in on["pull_request"]["types"]'
   check "a new run cancels the one in progress" wf 'w["concurrency"]["cancel-in-progress"] is True'
 }
