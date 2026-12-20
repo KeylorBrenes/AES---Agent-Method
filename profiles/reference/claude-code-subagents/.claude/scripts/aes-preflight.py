@@ -1,16 +1,14 @@
 #!/usr/bin/env python3
 """Run the project's AES checks on an isolated snapshot of a proposed push."""
 import argparse
+import hashlib
 import json
 import os
 from pathlib import Path
 import subprocess
 import sys
-import hashlib
 import tempfile
 import uuid
-
-
 
 
 def git(*args, cwd=None):
@@ -65,7 +63,13 @@ def workflow(path, job):
 def restore_times(sandbox, manifest):
     # A clean checkout otherwise makes every local workspace crate look newer than its build.
     # Track only the last snapshot so reverting a change also invalidates its cached output.
-    previous = json.loads(manifest.read_text()) if manifest.exists() else {}
+    try:
+        previous = json.loads(manifest.read_text()) if manifest.exists() else {}
+        if not isinstance(previous, dict):
+            raise ValueError('expected a path map')
+    except ValueError as error:
+        print(f'Ignoring invalid timestamp cache: {error}', file=sys.stderr)
+        previous = {}
     current = {}
     entries = git('ls-files', '--stage', '-z', cwd=sandbox)
     for entry in entries.split('\0'):
@@ -77,13 +81,46 @@ def restore_times(sandbox, manifest):
             continue
         stamp = path.stat().st_mtime_ns
         old = previous.get(name)
-        if old and old[0] == identity and old[1] <= stamp:
+        if (isinstance(old, list) and len(old) == 2 and old[0] == identity
+                and type(old[1]) is int and 0 < old[1] <= stamp):
             stamp = old[1]
             os.utime(path, ns=(stamp, stamp))
         current[name] = [identity, stamp]
     temporary = manifest.with_suffix('.tmp')
     temporary.write_text(json.dumps(current))
     temporary.replace(manifest)
+
+
+def snapshot(sandbox, branch, sha, target, push):
+    root = git('rev-parse', '--show-toplevel')
+    git('init', '-q', str(sandbox), cwd=sandbox.parent)
+
+    def local(*args):
+        return git(*args, cwd=sandbox)
+
+    # Fetch just the proposed commit and protected refs. Never copy local config,
+    # dirty files, hooks, credentials or the original .git directory.
+    refs = [sha]
+    for name in ('dev', 'main'):
+        remote = 'refs/remotes/origin/' + name
+        if git('for-each-ref', '--format=%(objectname)', remote):
+            refs.append(remote + ':' + remote)
+    # Git exports repository-specific variables in hooks. Do not point sandbox commands at the caller.
+    local('fetch', '-q', '--no-tags', root, *refs)
+    local('remote', 'add', 'origin', 'https://github.com/aes/preflight.git')
+    local('checkout', '-q', '--detach', sha)
+    payload = {'ref': 'refs/heads/' + branch, 'after': sha}
+    if not push:
+        base = local('rev-parse', '--verify', 'origin/' + target)
+        local('checkout', '-q', '--detach', base)
+        try:
+            local('-c', 'user.name=AES', '-c', 'user.email=local@example.org',
+                  '-c', 'commit.gpgSign=false', 'merge', '-q', '--no-ff', '--no-edit', sha)
+        except subprocess.CalledProcessError as error:
+            raise RuntimeError(f'Cannot merge {branch} into {target}: {error.output.strip()}') from error
+        payload = {'number': 1, 'pull_request': {'number': 1,
+                   'head': {'ref': branch, 'sha': sha}, 'base': {'ref': target, 'sha': base}}}
+    return payload
 
 
 def run(branch, sha, target, image, plan):
@@ -94,33 +131,9 @@ def run(branch, sha, target, image, plan):
         raise RuntimeError('Expected target dev or main')
     event = 'push' if push else 'pull_request'
     job = 'aes' + uuid.uuid4().hex[:16]
-    root = git('rev-parse', '--show-toplevel')
     with tempfile.TemporaryDirectory(prefix='aes-preflight-') as tmp:
         sandbox = Path(tmp) / 'repo'
-        git('init', '-q', str(sandbox), cwd=tmp)
-
-        def local(*args):
-            return git(*args, cwd=sandbox)
-
-        # Fetch just the proposed commit and protected refs. Never copy local config,
-        # dirty files, hooks, credentials or the original .git directory.
-        refs = [sha]
-        for name in ('dev', 'main'):
-            remote = 'refs/remotes/origin/' + name
-            if git('for-each-ref', '--format=%(objectname)', remote):
-                refs.append(remote + ':' + remote)
-        # Git exports repository-specific variables in hooks. Do not point sandbox commands at the caller.
-        local('fetch', '-q', '--no-tags', root, *refs)
-        local('remote', 'add', 'origin', 'https://github.com/aes/preflight.git')
-        local('checkout', '-q', '--detach', sha)
-        payload = {'ref': 'refs/heads/' + branch, 'after': sha}
-        if not push:
-            base = local('rev-parse', '--verify', 'origin/' + target)
-            local('checkout', '-q', '--detach', base)
-            local('-c', 'user.name=AES', '-c', 'user.email=local@example.org',
-                  'merge', '-q', '--no-ff', '--no-edit', sha)
-            payload = {'number': 1, 'pull_request': {'number': 1,
-                       'head': {'ref': branch, 'sha': sha}, 'base': {'ref': target, 'sha': base}}}
+        payload = snapshot(sandbox, branch, sha, target, push)
         print(f'{event}: {branch}@{sha[:10]} → {target} ({job})', file=sys.stderr, flush=True)
         spec = workflow(sandbox / '.github/workflows/aes.yml', job)
         flow = Path(tmp) / 'local.yml'
@@ -131,8 +144,8 @@ def run(branch, sha, target, image, plan):
             print(flow.read_text())
             return
         common = git('rev-parse', '--path-format=absolute', '--git-common-dir')
-        identity = [common, branch, target, image, local('ls-tree', 'HEAD', '--',
-                    '.github/actions/aes-stack', 'ci/stack.sh', 'rust-toolchain.toml', 'rust-toolchain')]
+        identity = [common, branch, target, image, git('ls-tree', 'HEAD', '--',
+                    '.github/actions/aes-stack', 'ci/stack.sh', 'rust-toolchain.toml', 'rust-toolchain', cwd=sandbox)]
         volume = 'aes-build-' + hashlib.sha256(json.dumps(identity).encode()).hexdigest()[:32]
         print('Build cache:', volume, flush=True)
         empty = Path(tmp) / 'empty'
@@ -209,9 +222,11 @@ exec python3 "$(git rev-parse --show-toplevel)/.claude/scripts/aes-preflight.py"
     else:
         pending = [(git('symbolic-ref', '--short', 'HEAD'), git('rev-parse', 'HEAD'))]
     image = setting('preflightImage', 'catthehacker/ubuntu:act-latest')
+    remote_heads = None
     if pending and args.hook and not args.plan:
         remote = git('ls-remote', '--heads', 'origin', 'dev', 'main')
         refs = [line.split()[1] for line in remote.splitlines()]
+        remote_heads = {ref.split('/')[-1] for ref in refs}
         if refs:
             git('fetch', '-q', '--no-tags', '--no-write-fetch-head', 'origin',
                 *['+' + ref + ':refs/remotes/origin/' + ref.split('/')[-1] for ref in refs])
@@ -223,6 +238,9 @@ exec python3 "$(git rev-parse --show-toplevel)/.claude/scripts/aes-preflight.py"
                 item = branch.split('/')[1].removesuffix('-close')
                 if not git('ls-tree', 'origin/dev', '--', 'specs/' + item) and git('ls-tree', 'origin/main', '--', 'specs/' + item):
                     target = 'main'
+        if remote_heads is not None and (target or branch not in ('dev', 'main')):
+            if (target or 'dev') not in remote_heads:
+                raise RuntimeError(f"Missing remote base origin/{target or 'dev'} for {branch}")
         run(branch, sha, target, image, args.plan)
 
 

@@ -50,7 +50,7 @@ jobs:
             stat -c %Y task > "$CARGO_TARGET_DIR/stamp"
           fi
           test ! -e fail
-          sleep 1
+          sleep 0.2
       - if: ${{ startsWith(github.head_ref, 'qa/') }}
         run: test -e qa-only
       - if: ${{ startsWith(github.head_ref, 'task/') }}
@@ -93,6 +93,55 @@ grep -q 'Job failed' "$tmp/fail.log" || { cat "$tmp/fail.log"; exit 1; }
 test "$(git --git-dir="$tmp/remote" rev-parse task/US-001/TASK-001)" = "$(git rev-parse HEAD~)"
 git rm -q fail; git commit -qm fixed
 git push -q origin HEAD > "$tmp/retry.log" 2>&1 || { cat "$tmp/retry.log"; exit 1; }
+# Change stack configuration and require a new cache. Restoring it reuses the old one.
+git rm -q retry
+mkdir -p ci
+echo '# stack v2' > ci/stack.sh
+git add ci/stack.sh; git commit -qm stack
+git push -q origin HEAD > "$tmp/stack.log" 2>&1 || { cat "$tmp/stack.log"; exit 1; }
+cache_key() { awk '/^Build cache:/ { print $3 }' "$tmp/$1.log"; }
+test "$(cache_key stack)" != "$(cache_key retry)"
+git revert --no-edit HEAD >/dev/null
+git push -q origin HEAD > "$tmp/revert.log" 2>&1 || { cat "$tmp/revert.log"; exit 1; }
+test "$(cache_key revert)" = "$(cache_key retry)"
+
+# Two refs in one push. One failing check must prevent publication of either ref.
+before=$(git --git-dir="$tmp/remote" rev-parse "${branches[1]}")
+git commit --allow-empty -qm ready
+git switch -qc task/US-003/TASK-001
+git branch --show-current > task
+git rm -q retry
+touch fail; git add task fail; git commit -qm broken
+if git push -q origin "${branches[1]}" HEAD > "$tmp/multi.log" 2>&1; then exit 1; fi
+grep -q 'Job failed' "$tmp/multi.log" || { cat "$tmp/multi.log"; exit 1; }
+test "$(git --git-dir="$tmp/remote" rev-parse "${branches[1]}")" = "$before"
+if git --git-dir="$tmp/remote" show-ref --verify --quiet refs/heads/task/US-003/TASK-001; then exit 1; fi
+git switch -q "${branches[1]}"
+
+# A deleted target must not be silently replaced with the stale tracking branch.
+base=$(git --git-dir="$tmp/remote" rev-parse dev)
+git --git-dir="$tmp/remote" update-ref -d refs/heads/dev
+if git push -q origin HEAD > "$tmp/missing.log" 2>&1; then exit 1; fi
+grep -q 'Missing remote base origin/dev' "$tmp/missing.log"
+git --git-dir="$tmp/remote" update-ref refs/heads/dev "$base"
+
+# Merge conflicts are reported from the temporary snapshot, never left in the caller.
+echo conflict > "$tmp/project/task"
+git -C "$tmp/project" add task
+git -C "$tmp/project" commit -qm conflict
+git -C "$tmp/project" push -q origin dev > "$tmp/conflict-base.log" 2>&1
+if git push -q origin HEAD > "$tmp/conflict.log" 2>&1; then exit 1; fi
+grep -q 'Cannot merge .* into dev: .*task' "$tmp/conflict.log" || { cat "$tmp/conflict.log"; exit 1; }
+test -z "$(git ls-files -u)"
+test -e dirty
+test "$(cat task)" = "${branches[1]}"
+test "$(git --git-dir="$tmp/remote" rev-parse "${branches[1]}")" = "$before"
+
+# Tag-only pushes and deletion of a branch have no build.
+git tag replay-tag
+git push -q origin replay-tag > "$tmp/tag.log" 2>&1
+git push -q origin --delete "${branches[2]}" > "$tmp/delete.log" 2>&1
+test -z "$(cache_key tag)$(cache_key delete)"
 python3 "$script" --check-hook
 sed -i 's/^  unrelated:/  ocr:/' .github/workflows/aes.yml
 if python3 "$script" --check-hook 2>/dev/null; then exit 1; fi
