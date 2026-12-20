@@ -148,7 +148,10 @@ def gh_api(s, args):
         a = args[i]
         if a in ("-X", "--method"): method = args[i + 1]; i += 2; continue
         if a in ("-f", "-F", "--raw-field", "--field"):
-            k, _, v = args[i + 1].partition("="); fields[k] = v; i += 2; continue
+            k, _, v = args[i + 1].partition("=")
+            if a in ("-F", "--field") and v.startswith("@"):   # like gh: -F key=@file reads the file
+                with open(v[1:]) as fh: v = fh.read()
+            fields[k] = v; i += 2; continue
         if a == "--jq": jq = args[i + 1]; i += 2; continue
         if a == "--silent": silent = True; i += 1; continue
         if a == "--paginate": i += 1; continue
@@ -212,9 +215,15 @@ def gh_api(s, args):
             for c in p["comments"]:
                 if str(c["id"]) == seg[2]: c["body"] = fields["body"]; log(s, f"EDIT-COMMENT {c['id']}")
         res = {}
+    elif seg[0] == "issues" and method == "POST":
+        p = s["prs"][seg[1]]; s["next_id"] += 1
+        p["comments"].append({"id": s["next_id"], "body": fields["body"]}); log(s, f"COMMENT #{seg[1]} by {who}")
+        res = {"id": s["next_id"]}
     elif seg[0] == "issues":
         p = s["prs"][seg[1]]
         res = [{"id": c["id"], "body": c["body"]} for c in p["comments"]]
+    elif seg[0] == "actions" and seg[1] == "runs":
+        res = {"workflow_runs": []}     # no workflow is queued: only the check runs count
     elif seg[0] == "rules":
         res = [{"type": "merge_queue"}] if s.get("merge_queue") else []
     elif seg[0] == "git" and seg[1] == "refs" and method == "DELETE":
