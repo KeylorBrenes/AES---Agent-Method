@@ -426,6 +426,25 @@ On the close and specification PRs, CI runs the item's acceptance tests with a t
 
 `.opencodereview/` is a protected path: the programmer cannot weaken the rules it is reviewed with.
 
+## Local CI before pushing
+
+On Linux with Python 3.9+, PyYAML, Docker and act (tested with 0.2.99), run the commands below in a trusted, initialized project with both protected branches on origin.
+
+```bash
+python3 .claude/scripts/aes-preflight.py --plan     # inspect the projected workflow without running it
+python3 .claude/scripts/aes-preflight.py            # test the current commit once
+python3 .claude/scripts/aes-preflight.py --install  # enable the pre-push hook in this clone
+python3 .claude/scripts/aes-preflight.py --remove   # remove only the AES hook
+```
+
+The hook covers all worktrees. It checks each proposed origin branch tip, including pushes from another checkout. It ignores deletions and tags. It preserves existing hooks and refuses custom hooksPath configurations. Run it only after deploying the script on the branches used to push. A failed check cancels the push. Fix the issue and retry. GitHub still runs the authoritative workflow.
+
+For dev and main the hook simulates a push. For other branches it simulates a PR into dev, inferring main for BUG items present only there. For an initial hotfix or another exceptional target, set e.g. `git config --local aes.preflightTarget.spec/BUG-003.base main`. Use `--target main` from dev to test a release PR, or `--target dev` from main for a back-merge. Manual runs use local remote-tracking refs. The hook fetches both bases first.
+
+Each run creates an independent temporary repository, merges the committed changes into the target, and uses a separate Docker job and bridge network. No working files, local environment files or Docker socket are mounted. The container has outbound network access. This executes the project's workflow and dependencies, so use it only on trusted projects. The default runner image is `catthehacker/ubuntu:act-latest`. Set `aes.preflightImage` in local Git config to use a compatible prebuilt image. The first pull and cold builds can be expensive. Projects requiring Docker inside the job or GitHub credentials need a compatible local adapter.
+
+The projection uses the actual `checks` job from `.github/workflows/aes.yml`, including the stack action, branch context, conditions, verification, acceptance and audit. It omits GitHub API steps, publishing, OCR and other workflows. The local guard assumes no human approvals. Mirror project variables as needed, e.g. `git config --local aes.preflight.AES-SAST 0` for a project where GitHub has AES_SAST=0. Supported keys are AES-SAST, AES-SAST-CONFIG, AES-UI-DETECT, AES-REVIEW-LIMIT, AES-INLINE-TESTS-RE, AES-MINOR-LIMIT and AES-RED-EXPECT-TIMEOUT.
+
 ## Verification commands
 
 For criteria that are not checked with an acceptance test (configuration, tools, scripts): `specs/<ID>/<ID>.verify` or, in a batch, `specs/<ID>/BUG-NNN.verify`. It is a bash script that exits with 0 if the criterion is met. QA writes it and you approve it, like a test.

@@ -38,6 +38,7 @@ This file is the normal path of a story or enabler. Read the others **only when 
 - **Notes**, at the moment and with the script (it records the real time): `bash .claude/scripts/aes-note.sh finding|failure|decision …`. They live in `.aes/` and are consolidated at close by a script. A note is never its own PR or commit in the middle of the cycle. **With `AES_RECORD=lean`** in `.claude/aes.env` (2.9.0), note only what went wrong (a FAIL cycle, a BLOCKED, a human intervention, a denied action) and the product's decisions; no confirmations, frictions or ideas.
 - **Denied actions:** if a role is denied something and asks you to do it, do not. Give the human the exact action and note it.
 - Before committing on a PR's branch, check it is still open (`agent-gh.sh pr view <branch> --json state`).
+- With the optional AES pre-push hook, push normally. It tests the proposed commit in an isolated container. On failure, route the log to the responsible role and retry after correction. Do not bypass it or use local success as remote CI evidence.
 - `git push` uses the app's credential helper; `gh` through `bash .claude/scripts/agent-gh.sh …`.
 - **Protected paths** (`specs/`, `ci/`, `.claude/`, `docs/`…): edit them with Edit/Write, never with shell redirections.
 - **Board:** after each `git pull` that brings a backlog change, end your message with `Board: <path>` (`node .claude/scripts/aes-board.mjs` if the hook did not run).

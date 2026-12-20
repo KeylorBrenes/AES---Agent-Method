@@ -62,6 +62,18 @@ jobs:
             echo "ok $f"
           done
 
+  preflight:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Three simultaneous worktrees and a rejected push
+        run: |
+          curl -fsSL https://github.com/nektos/act/releases/download/v0.2.99/act_Linux_x86_64.tar.gz -o "$RUNNER_TEMP/act.tar.gz"
+          echo "244abf6b011257ae959be907d618a8243863991020190c9107e151b545e32cdd  $RUNNER_TEMP/act.tar.gz" | sha256sum -c -
+          tar xzf "$RUNNER_TEMP/act.tar.gz" -C "$RUNNER_TEMP" act
+          docker pull debian:stable-slim
+          PATH="$RUNNER_TEMP:$PATH" bash tests/ci/preflight.sh
+
   # What belongs to the machine (2.21.0): the same project on Linux and on Windows (Git Bash), as on a disk both
   # systems share. macOS is documented, not tested here: AES needs bash 4+ there (brew install bash).
   portability:

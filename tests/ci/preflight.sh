@@ -1,0 +1,80 @@
+#!/usr/bin/env bash
+# Integration with real act, Docker, three concurrent worktrees and a local bare remote.
+set -euo pipefail
+script=$PWD/profiles/reference/claude-code-subagents/.claude/scripts/aes-preflight.py
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+git init -q --bare "$tmp/remote"
+git init -qb dev "$tmp/project"
+cd "$tmp/project"
+git config user.name AES
+git config user.email local@example.org
+git remote add origin "$tmp/remote"
+mkdir -p .github/workflows .claude/scripts
+cp "$script" .claude/scripts/
+cat >.github/workflows/aes.yml <<'EOF'
+name: aes
+on: [pull_request, push]
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: remote only
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: exit 1
+      - name: snapshot
+        run: |
+          test -d .git
+          test ! -e dirty
+          test ! -S /var/run/docker.sock
+          test -e base
+      - if: ${{ github.event_name == 'pull_request' }}
+        run: |
+          test "${{ github.base_ref }}" = dev
+          test "${{ github.head_ref }}" = "$(cat task)"
+          test ! -e fail
+          sleep 1
+      - if: ${{ startsWith(github.head_ref, 'qa/') }}
+        run: test -e qa-only
+      - if: ${{ startsWith(github.head_ref, 'task/') }}
+        run: test ! -e qa-only
+  ocr:
+    runs-on: ubuntu-latest
+    steps:
+      - run: exit 1
+EOF
+git add .; git commit -qm init
+git push -q origin dev dev:main
+git config aes.preflightImage debian:stable-slim
+python3 "$script" --install
+branches=(unused task/US-001/TASK-001 task/US-001/TASK-002 qa/US-002)
+for i in 1 2 3; do
+  git worktree add -q -b "${branches[$i]}" "$tmp/w$i"
+done
+touch base; git add base; git commit -qm base
+git push -q origin dev > "$tmp/dev.log" 2>&1 || { cat "$tmp/dev.log"; exit 1; }
+pids=()
+for i in 1 2 3; do
+  (
+    cd "$tmp/w$i"
+    git branch --show-current > task
+    if [[ $i == 3 ]]; then touch qa-only; git add qa-only; fi
+    git add task; git commit -qm change; touch dirty
+    git push -q origin HEAD
+    test ! -e base
+    test -e dirty
+  ) > "$tmp/$i.log" 2>&1 &
+  pids+=("$!")
+done
+for pid in "${pids[@]}"; do
+  wait "$pid" || { cat "$tmp"/*.log; exit 1; }
+done
+cd "$tmp/w1"
+touch fail; git add fail; git commit -qm broken
+if git push -q origin HEAD > "$tmp/fail.log" 2>&1; then exit 1; fi
+grep -q 'Job failed' "$tmp/fail.log" || { cat "$tmp/fail.log"; exit 1; }
+test "$(git --git-dir="$tmp/remote" rev-parse task/US-001/TASK-001)" = "$(git rev-parse HEAD~)"
+python3 "$script" --remove
+echo 'Preflight integration passed'
