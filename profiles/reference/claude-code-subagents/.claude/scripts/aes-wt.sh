@@ -108,6 +108,13 @@ copy_local_files() {
 }
 
 cmd="${1:-}"; branch="${2:-}"
+if [[ "$cmd" =~ ^(open|close|deps)$ ]]; then
+  python3 "$root/.claude/scripts/aes-lease.py" available "$branch"
+  existing=$(wt_path "$branch")
+  if [[ -e "$existing/.git" && "$(git -C "$existing" branch --show-current)" != "$branch" ]]; then
+    echo "AES: path belongs to a different branch" >&2; exit 1
+  fi
+fi
 case "$cmd" in
   open)
     [[ -n "$branch" ]] || { echo "Usage: aes-wt.sh open <branch> [--deps] [<base>]" >&2; exit 2; }
@@ -192,7 +199,7 @@ case "$cmd" in
       python3 "$root/.claude/scripts/aes-task.py" check "$branch" || exit 1
     fi
     mkdir -p "$root/.aes"
-    printf '%s\n' "$branch" > "$root/.aes/next-branch"
+    python3 "$root/.claude/scripts/aes-lease.py" prepare "$branch"
     echo "Delegation prepared: the next subagent will work on $branch."
     ;;
   *)

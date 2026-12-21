@@ -62,6 +62,24 @@ const takenBy = (id) => {
 };
 
 const [cmd, arg] = process.argv.slice(2);
+// Allocations are permanent in this clone. A crash may leave a gap, never a duplicate.
+if (cmd === 'allocate') {
+  if (!/^[A-Z]{2,4}$/.test(arg ?? '')) throw Error('Usage: aes-items.mjs allocate <US|BUG|CH|…>');
+  const dir = join(root, '.aes', 'allocated');
+  mkdirSync(dir, { recursive: true });
+  const ids = [...byId.keys(), ...branches];
+  for (const ref of ['origin/dev', 'origin/main']) ids.push(git('show', ref + ':docs/backlog.md'));
+  let n = 0;
+  for (const text of ids) for (const m of text.matchAll(new RegExp(`\\b${arg}-(\\d+)\\b`, 'g'))) n = Math.max(n, Number(m[1]));
+  if (!Number.isSafeInteger(n + 1)) throw Error('Invalid item number');
+  for (;;) {
+    const id = arg + '-' + String(++n).padStart(3, '0');
+    try { mkdirSync(join(dir, id)); }
+    catch (e) { if (e.code === 'EEXIST') continue; throw e; }
+    console.log(id);
+    process.exit(0);
+  }
+}
 const relFilter = process.argv.includes('--release') ? process.argv[process.argv.indexOf('--release') + 1] : '';
 const state = (i) => {
   const missing = i.req.filter((r) => !DONE.has(norm(byId.get(r)?.status ?? '')));

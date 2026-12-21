@@ -21,11 +21,17 @@ root=$(aes_repo_root "$cwd")
 [[ -z "$root" ]] && exit 0
 # If the subagent worked in a worktree, the checks are done there.
 main=$(dirname "$(git -C "$root" rev-parse --path-format=absolute --git-common-dir 2>/dev/null)")
-if [[ -s "$main/.aes/active-worktree" ]]; then
-  wt=$(tr -d '\r\n' < "$main/.aes/active-worktree")
-  [[ -d "$wt" ]] && root="$wt"
+session=$(aes_get '.session_id')
+if [[ -n ${AES_RUN_ID:-} || -n "$session" ]]; then
+  export AES_SESSION_ID="$session"
+  actual=$(git -C "$root" branch --show-current) || exit 2
+  expected=$(python3 "$main/.claude/scripts/aes-lease.py" gate "$actual" "$root") || exit 2
+  if [[ "$actual" != "$expected" ]]; then
+    root=$(bash "$main/.claude/scripts/aes-wt.sh" path "$expected") || exit 2
+  fi
+  [[ -e "$root/.git" && "$(git -C "$root" branch --show-current)" == "$expected" ]] || exit 2
 fi
-cd "$root" || exit 0
+cd "$root" || exit 2
 
 failures=()
 log=$(mktemp)

@@ -46,6 +46,7 @@ This file is the normal path of a story or enabler. Read the others **only when 
 
 ## 0. Session start
 1. **Backlog?** Without `docs/backlog.md`, or with an idea that fits no Epic: use `aes-inception`, not this skill.
+Before assigning any new ID, including deferred bugs and chores, run `node .claude/scripts/aes-items.mjs allocate BUG` (substitute the prefix). Use its output once. Never infer the next number from the last row.
 2. **One item per session.** If this conversation already worked on another, ask for `/clear`. Reserve it first, always: `node .claude/scripts/aes-items.mjs claim <ID>` (it fails if another session has it; an item already in progress is resumed). Other orchestrators may be working on other items at the same time: `references/parallel.md` has what they share. If the folder is not the repository's root (no `.claude/agents/`), stop and ask the human to open Claude Code inside the project.
 3. Clean `git status` on `dev`, `git pull`, `git worktree list` (check leftovers for changes before closing them). **The human's queue:** `node .claude/scripts/aes-queue.mjs`; tell the human, in one line per PR, what waits for them (an approval, a conflict, a red CI), first of all, since another item's PRs may be among them (07 §10).
 4. Identity: with `AES_IDENTITY=app`, `bash .claude/scripts/gh-app-token.sh | cut -c1-4` prints `ghs_`; with `personal`, `gh auth status`.

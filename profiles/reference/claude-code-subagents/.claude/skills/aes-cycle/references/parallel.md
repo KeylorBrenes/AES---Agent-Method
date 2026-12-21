@@ -32,3 +32,9 @@ Like several developers, each on what does not depend on the others. Each orches
 With several orchestrators, the **integration train** (`AES_TRAIN=1`, `references/train.md`) merges their approved PRs into `dev` together: one CI run and one resolution session instead of one per PR and per merge.
 
 Start with two, on items whose surfaces do not overlap (a server story and an interface one, say). What to watch: wall-clock per item and for the pair, merge conflicts in shared documents, contradictory decisions, and the human's waiting queue.
+
+### Local ownership
+
+Allocate new IDs with `node .claude/scripts/aes-items.mjs allocate CH` (or the requested prefix). Allocations persist in this clone and gaps are safe. Different clones still need to coordinate IDs through the published backlog.
+
+SessionStart exports AES_SESSION_ID for native delegation. Launchers generate one AES_RUN_ID per execution. Never reuse another session's reservation. If a session is interrupted, inspect `python3 .claude/scripts/aes-lease.py list` and the worktree's status. Only after confirming the owner has stopped, run `AES_RUN_ID=<recorded-owner> python3 .claude/scripts/aes-lease.py release <branch>` to preserve files and allow resumption. No time limit evicts a live worker.
