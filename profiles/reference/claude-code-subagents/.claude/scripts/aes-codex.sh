@@ -95,6 +95,7 @@ elif [[ "$branch" =~ ^(chore|spec)/([A-Z]+-[0-9]+) ]]; then item=${BASH_REMATCH[
 elif [[ "$branch" =~ ^audit/(.+)$ ]]; then item=${BASH_REMATCH[1]}; task="audit ${BASH_REMATCH[1]}"   # 2.19.0
 else die "unrecognized branch: '$branch'"; fi
 
+if [[ $branch == task/* ]]; then python3 .claude/scripts/aes-task.py check "$branch" || exit 3; fi
 wt=$(bash .claude/scripts/aes-wt.sh open "$branch" --deps | tail -n1)
 [[ -d "$wt" ]] || die "could not open the worktree of $branch"
 mkdir -p .aes "$wt/.aes"; printf '%s\n' "$wt" > .aes/active-worktree

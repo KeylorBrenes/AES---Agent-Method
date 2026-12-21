@@ -102,7 +102,8 @@ fi
 #    (Akashic_finance SP-001: Codex rebuilt GPUI on every cycle). CI still runs everything.
 if [[ -n "$scope" && -f "${scope%.scope}.checks" ]]; then
   check checks "the task's checks (${scope%.scope}.checks)" bash "${scope%.scope}.checks" || true
-elif [[ -n "$scope" && -f ci/validate.sh ]]; then
+elif [[ -n "$scope" && -f ci/validate.sh ]] && ! python3 .claude/scripts/aes-preflight.py --check-hook >/dev/null 2>&1; then
+  # Legacy checkout without the mandatory pre-push hook. Keep the full fallback.
   check validate "the project's validations (ci/validate.sh)" bash ci/validate.sh || true
 fi
 

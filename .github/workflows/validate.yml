@@ -77,6 +77,7 @@ jobs:
           export PATH="$RUNNER_TEMP:$PATH"
           bash tests/ci/preflight.sh
           bash tests/ci/postgres.sh
+          bash tests/ci/tasks.sh
 
   # What belongs to the machine (2.21.0): the same project on Linux and on Windows (Git Bash), as on a disk both
   # systems share. macOS is documented, not tested here: AES needs bash 4+ there (brew install bash).

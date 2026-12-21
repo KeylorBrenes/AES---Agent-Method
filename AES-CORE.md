@@ -809,8 +809,8 @@ Effect: a `struct:` commit is reviewed by checking that the tests stay green; hu
 ## 9. Circuit breaker and context hygiene
 
 - Each task MUST run in a **new session**. The context of a previous task is not reused.
-- A `FAIL` cycle is: a CI run that is red because of the change, a verifier `FAIL`, or a finding after a `PASS` that the human owner orders fixed before merging (02 §9.3). It is not: a red CI run that is only waiting for a planned human approval (for example, the dependency label).
-- If the same task accumulates **3 `FAIL` cycles** (CI or verifier), it stops. There is no automatic fourth attempt. The orchestrator classifies the cause and decides:
+- Count each attempt once using its evidence ID, including a local pre-push failure. The orchestrator classifies the root cause as `code`, `infrastructure`, `method`, `requirements`, `permissions`, `false-positive` or `approval`. Only confirmed implementation defects count as code FAILs. A planned human approval is a wait. Record other causes as incidents and send them to their owner.
+- Stop after three code FAILs or five non-approval incidents across all causes, whichever comes first. A smaller time or cost budget in the profile takes precedence. Resume only on a documented owner decision for the recorded incident count. Classify the cause and decide:
   - badly specified or too large task → back to refinement;
   - incorrect acceptance test → change control with QA (05 §6);
   - design problem → architect or Spike;

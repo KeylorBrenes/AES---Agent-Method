@@ -487,3 +487,13 @@ When tests require PostgreSQL, declare the disposable service in `ci/preflight-p
 ```
 
 The runner shares the database container's network namespace. Clients connect to 127.0.0.1 on the declared port. Probe that endpoint before attempting Docker startup. No host port, persistent data volume or Docker socket is needed. Each execution starts a clean service and removes it after success or failure. Remote CI retains its own setup.
+
+### Retry decisions
+
+Task launchers run `python3 .claude/scripts/aes-task.py check task/US-001/TASK-001`.
+The orchestrator records one cause per failed attempt with
+`python3 .claude/scripts/aes-task.py record task/US-001/TASK-001 code run-42`.
+After three code failures or five incidents excluding approvals, stop. The owner
+reviews the evidence and can resume at the exact count printed by the command,
+e.g. `git config --local aes.resume.task/US-001/TASK-001.through 5`.
+This local decision preserves history and never grants a GitHub approval.
