@@ -2,6 +2,10 @@
 
 Entries from 2.0.0 on are in English; earlier ones are kept in Spanish, as published.
 
+## [2.23.2] — 2026-12-21
+
+Local PostgreSQL checks now require a password over loopback. Docker-based verification scripts get a disposable rootless daemon with its own Unix socket. See the reference profile for Linux requirements.
+
 ## [2.23.1] — 2026-12-20
 
 The updater now prepares isolated PostgreSQL before the first push when test fixtures declare an official Docker image, a fixed loopback port and matching disposable user and password. Existing project configuration is preserved. Conflicting declarations require explicit configuration.

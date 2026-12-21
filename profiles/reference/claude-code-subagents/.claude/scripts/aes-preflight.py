@@ -168,6 +168,43 @@ def local_network(job, sandbox):
 
 
 @contextmanager
+def verification_docker(job, sandbox, cmd):
+    """A disposable rootless engine for Docker-based verification commands."""
+    needs_engine = any(not f.is_symlink() and f.is_file() and
+                       re.search(rb'\bdocker\s+(build|buildx|run|compose|inspect|image)\b', f.read_bytes())
+                       for f in (sandbox / 'specs').glob('*/*.verify'))
+    if not needs_engine:
+        yield
+        return
+    name = job + '-engine'
+    volume = job + '-socket'
+    image = 'public.ecr.aws/docker/library/docker@sha256:7c3e797187e43738220462658f4586572cbd3bf009f728b21e34d9c5c06ce431'
+    subprocess.run(['docker', 'volume', 'create', volume], check=True, stdout=subprocess.DEVNULL)
+    try:
+        # Only the pinned rootless sidecar gets these namespace permissions.
+        # Its API listens exclusively on a per-job Unix socket.
+        subprocess.run(['docker', 'run', '-d', '--name', name, '--network', job,
+                        '--device', '/dev/net/tun', '--security-opt', 'seccomp=unconfined',
+                        '--security-opt', 'apparmor=unconfined', '--security-opt', 'systempaths=unconfined',
+                        '-v', volume + ':/certs/client', image, 'dockerd',
+                        '--host=unix:///certs/client/docker.sock', '--storage-driver=vfs', '--iptables=false'],
+                       check=True, stdout=subprocess.DEVNULL)
+        deadline = time.monotonic() + 45
+        while subprocess.run(['docker', 'exec', name, 'docker', '-H', 'unix:///certs/client/docker.sock',
+                              'info'], capture_output=True, timeout=5).returncode:
+            if time.monotonic() >= deadline:
+                subprocess.run(['docker', 'logs', '--tail', '12', name])
+                raise RuntimeError('Rootless verification Docker failed to start')
+            time.sleep(0.5)
+        cmd[cmd.index('--container-options') + 1] += ' --volume=' + volume + ':/aes-engine:ro'
+        cmd.extend(['--env', 'DOCKER_HOST=unix:///aes-engine/docker.sock'])
+        yield
+    finally:
+        subprocess.run(['docker', 'rm', '-fv', name], stdout=subprocess.DEVNULL)
+        subprocess.run(['docker', 'volume', 'rm', volume], stdout=subprocess.DEVNULL)
+
+
+@contextmanager
 def measure_build(common, volume, branch, sha, event, peers):
     # Volume availability is observable. Actual compiler cache hits are tool-specific.
     existing = subprocess.run(['docker', 'volume', 'inspect', volume],
@@ -265,7 +302,8 @@ def run(branch, sha, target, image, plan, peers=()):
         with lock, measure_build(common, volume, branch, sha, event, peers), local_network(job, sandbox) as network:
             if network != job:
                 cmd[cmd.index('--container-options') + 1] += ' --network=' + network
-            subprocess.run(cmd, cwd=tmp, env=env, check=True)
+            with verification_docker(job, sandbox, cmd):
+                subprocess.run(cmd, cwd=tmp, env=env, check=True)
 
 
 def main():
