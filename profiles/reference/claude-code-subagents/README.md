@@ -434,7 +434,7 @@ For dev and main the hook simulates a push. For other branches it simulates a PR
 
 Each run creates an independent temporary repository, merges the committed changes into the target, and uses a separate Docker job and bridge network. No working files, local environment files or Docker socket are mounted. The container has outbound network access. This executes the project's workflow and dependencies, so use it only on trusted projects. The default runner image is `catthehacker/ubuntu:act-latest`. Set `aes.preflightImage` in local Git config to use a compatible prebuilt image. The first pull and cold builds can be expensive. Projects requiring Docker inside the job or GitHub credentials need a compatible local adapter.
 
-The projection uses the actual `checks` job from `.github/workflows/aes.yml`, including the stack action, branch context, conditions, verification, acceptance and audit. It omits GitHub API steps, publishing, OCR and other workflows. The local guard assumes no human approvals. Mirror project variables as needed, e.g. `git config --local aes.preflight.AES-SAST 0` for a project where GitHub has AES_SAST=0. Supported keys are AES-SAST, AES-SAST-CONFIG, AES-UI-DETECT, AES-REVIEW-LIMIT, AES-INLINE-TESTS-RE, AES-MINOR-LIMIT and AES-RED-EXPECT-TIMEOUT.
+The projection uses the actual `checks` job from `.github/workflows/aes.yml`, including the stack action, branch context, conditions, verification, acceptance and audit. It omits GitHub API steps, publishing, OCR and other workflows. The local guard reports dependency, marker and budget exceptions as PENDING. Only GitHub validates human approvals. Technical failures still block the push. Mirror project variables as needed, e.g. `git config --local aes.preflight.AES-SAST 0` for a project where GitHub has AES_SAST=0. Supported keys are AES-SAST, AES-SAST-CONFIG, AES-UI-DETECT, AES-REVIEW-LIMIT, AES-INLINE-TESTS-RE, AES-MINOR-LIMIT and AES-RED-EXPECT-TIMEOUT.
 
 ## Verification commands
 
@@ -477,3 +477,13 @@ git merge-base --is-ancestor origin/main origin/dev && echo "main contained in d
 - Layers L1 and L2 are friction, not a guarantee: the terminal can write what the edit hook blocks. The guarantee is CI (L3).
 - The permission classifier of Claude Code's automatic mode acts as an additional L1 layer, not configured by the project. In the sandbox it denied overly broad actions (stopping every `dotnet`/`node` process).
 - Holdout tests are not implemented in this reference.
+
+### PostgreSQL for local CI
+
+When tests require PostgreSQL, declare the disposable service in `ci/preflight-postgres.json` during stack setup. Use only synthetic credentials matching the test clients. For example
+
+```json
+{"image":"public.ecr.aws/docker/library/postgres:17-alpine","port":55432,"user":"finanzas","password":"finanzas"}
+```
+
+The runner shares the database container's network namespace. Clients connect to 127.0.0.1 on the declared port. Probe that endpoint before attempting Docker startup. No host port, persistent data volume or Docker socket is needed. Each execution starts a clean service and removes it after success or failure. Remote CI retains its own setup.

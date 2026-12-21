@@ -1,6 +1,9 @@
 #!/usr/bin/env python3
 """Run the project's AES checks on an isolated snapshot of a proposed push."""
 import argparse
+from contextlib import contextmanager
+import re
+import time
 import hashlib
 import json
 import os
@@ -45,6 +48,8 @@ def workflow(path, job):
                 steps.append({'id': 'approvals', 'name': 'Local guard assumes no approvals',
                               'run': 'for key in deps markers budget; do echo "$key=0" >> "$GITHUB_OUTPUT"; done'})
             continue
+        if step.get('run', '').startswith('bash "$AES_CI/aes-guard.sh"'):
+            step['run'] = step['run'].replace('aes-guard.sh"', 'aes-guard.sh" --preflight', 1)
         steps.append(step)
     checks['steps'] = steps
     # Keep compiler outputs and package stores outside the checked-out tree.
@@ -123,6 +128,43 @@ def snapshot(sandbox, branch, sha, target, push):
     return payload
 
 
+@contextmanager
+def local_network(job, sandbox):
+    """A declared database shares loopback with the runner, never the host."""
+    path = sandbox / 'ci/preflight-postgres.json'
+    db = job + '-pg'
+    config = json.loads(path.read_text()) if path.exists() else None
+    if config is not None:
+        port = config['port']
+        if type(port) is not int or not 1024 <= port <= 65535:
+            raise RuntimeError('Invalid PostgreSQL port')
+        if not re.fullmatch(r'[a-z_][a-z0-9_]{0,62}', config['user']):
+            raise RuntimeError('Invalid PostgreSQL user')
+        if not re.fullmatch(r'(?:public[.]ecr[.]aws/docker/library/)?postgres:[a-z0-9.-]+', config['image']):
+            raise RuntimeError('Expected an official PostgreSQL image')
+    docker = subprocess.run
+    docker(['docker', 'network', 'create', job], check=True, stdout=subprocess.DEVNULL)
+    try:
+        if config is None:
+            yield job
+            return
+        docker(['docker', 'run', '-d', '--name', db, '--network', job,
+                '-e', 'POSTGRES_USER=' + config['user'], '-e', 'POSTGRES_PASSWORD=' + config['password'],
+                config['image'], '-p', str(port), '-c', 'listen_addresses=127.0.0.1'],
+               stdout=subprocess.DEVNULL, check=True)
+        deadline = time.monotonic() + 45
+        while docker(['docker', 'exec', db, 'pg_isready', '-h', '127.0.0.1', '-p', str(port),
+                      '-U', config['user']], stdout=subprocess.DEVNULL, timeout=5).returncode:
+            if time.monotonic() >= deadline:
+                raise RuntimeError('PostgreSQL readiness timed out')
+            time.sleep(0.25)
+        yield 'container:' + db
+    finally:
+        if config is not None:
+            docker(['docker', 'rm', '-fv', db], stdout=subprocess.DEVNULL)
+        docker(['docker', 'network', 'rm', job], stdout=subprocess.DEVNULL)
+
+
 def run(branch, sha, target, image, plan):
     import yaml
     push = branch in ('dev', 'main') and not target
@@ -173,12 +215,10 @@ def run(branch, sha, target, image, plan):
             import fcntl
             fcntl.flock(lock, fcntl.LOCK_EX)
         restore_times(sandbox, Path(common) / (volume + '.json'))
-        subprocess.run(['docker', 'network', 'create', job], check=True, stdout=subprocess.DEVNULL)
-        try:
+        with lock, local_network(job, sandbox) as network:
+            if network != job:
+                cmd[cmd.index('--container-options') + 1] += ' --network=' + network
             subprocess.run(cmd, cwd=tmp, env=env, check=True)
-        finally:
-            subprocess.run(['docker', 'network', 'rm', job], stdout=subprocess.DEVNULL)
-            lock.close()
 
 
 def main():

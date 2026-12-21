@@ -37,7 +37,7 @@ def fixture():
     Path('Cargo.toml').write_text('[package]\nname="basket"\nversion="0.1.0"\nedition="2021"\n')
     SOURCE.write_text(GOOD)
     Path('tests/contract.rs').write_text(TEST)
-    Path('specs/US-001/TASK-001.scope').write_text('src/*\ntests/*\nmigrations/*\n')
+    Path('specs/US-001/TASK-001.scope').write_text('src/*\ntests/*\nmigrations/*\nCargo.toml\n')
     Path('specs/US-001/TASK-001.md').write_text('- **Production budget:** 12\n')
     Path('specs/US-001/TASK-001.criteria').write_text('none\n')
     Path('ci/baseline.txt').write_text('protected baseline')
@@ -97,10 +97,35 @@ def bom_fixes(tmp):
     print('BOM repair and isolation passed', flush=True)
 
 
+def approvals(base):
+    scope = dict(BASE_REF='origin/dev', TASK_SCOPE_FILE='specs/US-001/TASK-001.scope')
+    guard = PROFILE / 'ci/aes-guard.sh'
+    for edits, label in [
+        ({'Cargo.toml': '\n# manifest change'}, 'deps'),
+        ({SOURCE: '// TODO revisit\n'}, 'markers'),
+        ({SOURCE: ''.join(f'pub const A{i}:u8 = {i};\n' for i in range(20))}, 'budget'),
+    ]:
+        git('restore', '--source', base, '--staged', '--worktree', '.')
+        for name, change in edits.items():
+            with open(name, 'a') as file:
+                file.write(change)
+        commit(label)
+        result = command('bash', guard, '--preflight', **scope)
+        assert f'PENDING [aes:{label}-approved]' in result, result
+        command('bash', guard, fails=True, **scope)
+        command('bash', guard, **scope, **{'AES_ALLOW_' + label.upper(): '1'})
+        Path('outside.txt').write_text('violation')
+        commit('mixed')
+        result = command('bash', guard, '--preflight', fails=True, **scope)
+        assert 'FAIL [surface]' in result and 'PENDING' in result, result
+    print('12 local and remote approval checks passed', flush=True)
+
+
 def replay(tmp, rounds):
     base = fixture()
     routes()
     bom_fixes(tmp)
+    approvals(base)
     manifest = tmp / 'cache.json'
     store = tmp / 'target'
     cases = [

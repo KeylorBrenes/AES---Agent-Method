@@ -74,13 +74,11 @@ if [[ "$AES_ROLE" == "qa" || "$AES_ROLE" == "verifier" || "$AES_ROLE" == "audito
 fi
 
 # 1. Local AES guard (same rules as CI) against the base branch (origin/dev, or origin/main in a hotfix).
-#    Dependencies are not judged here: their approval is human and lives in CI
-#    (label aes:deps-approved). Protected paths, surface, deleted tests and
-#    markers do block.
+#    Defer human approval decisions to the PR. Technical violations still block.
 branch=$(aes_branch "$root")
 scope=$(aes_scope_file "$branch")
 if [[ -n "$scope" ]]; then
-  check guard "AES guard" env AES_ALLOW_DEPS=1 BASE_REF="$(bash .claude/scripts/aes-base.sh)" TASK_SCOPE_FILE="$scope" bash ci/aes-guard.sh || true
+  check guard "AES guard" env BASE_REF="$(bash .claude/scripts/aes-base.sh)" TASK_SCOPE_FILE="$scope" bash ci/aes-guard.sh --preflight || true
 fi
 
 # 1b. A train (2.18.0): the files in conflict without markers, and the project's validations; the merge is

@@ -32,6 +32,9 @@
 # Exit codes: 0 = OK, 1 = violation.
 set -euo pipefail
 
+# Only the local invocation may defer review decisions. Never impersonate an approval.
+pending=0
+if [[ ${1:-} == --preflight ]]; then pending=1; shift; fi
 BASE="${BASE_REF:-origin/dev}"
 SCOPE_PATH="${TASK_SCOPE_FILE:-}"
 ALLOW_MARKERS="${AES_ALLOW_MARKERS:-0}"
@@ -155,7 +158,9 @@ JS
 )
   fi
   if [[ -n "$repeated" ]]; then
-    if [[ "$ALLOW_MARKERS" == "1" ]]; then
+    if (( pending )); then
+      report "PENDING [aes:markers-approved] Human review required on the PR."
+        elif [[ "$ALLOW_MARKERS" == "1" ]]; then
       report "WARN [helpers] Test helpers repeated in other test files, approved by the human:"
     else
       report "FAIL [helpers] Test helpers repeated in other test files: move them to a shared module (Playwright: tests/acceptance/support/) and import them, in a struct: commit (AES 05 §3.2):"
@@ -193,7 +198,10 @@ check_timing() {  # check_timing <changed files>
     done < <(gdiff "$file" | awk '/^@@/ { split($3, a, ","); n = substr(a[1], 2) + 0; next } /^\+\+\+/ { next } /^\+/ { print n "\t" substr($0, 2); n++ }')
   done <<< "$1"
   [[ -z "$hits" ]] && return 0
-  if [[ "$ALLOW_MARKERS" == "1" ]]; then
+  if (( pending )); then
+    report "PENDING [aes:markers-approved] Human review required on the PR."
+    report "${hits%$'\n'}"; return 0
+  elif [[ "$ALLOW_MARKERS" == "1" ]]; then
     report "WARN [timing] Tests that wait for real time, approved by the human:"; report "${hits%$'\n'}"; return 0
   fi
   report "FAIL [timing] A test that waits for real time or depends on a sub-second margin from \"now\": its result depends on how fast the machine is. Pass the clock (or \"now\") to the code as a parameter and a fixed one in the test; in a browser, Playwright's clock (page.clock). AES 05 §2.7:"
@@ -395,16 +403,20 @@ fi
 # 3. Dependencies
 deps_hits=$(grep -E "$DEPS_RE" <<< "$changed" || true)
 if [[ -n "$deps_hits" && "$ALLOW_DEPS" != "1" ]]; then
-  report "FAIL [dependencies] Changes in manifests/lockfiles without approval:"
+  if (( pending )); then
+    report "PENDING [aes:deps-approved] Human review required on the PR."
+  else
+    report "FAIL [dependencies] Changes in manifests/lockfiles without approval:"
+    fail=1
+  fi
   report "$deps_hits"
   # What each manifest changes, line by line (2.19.2, Akashic_finance US-001: a new direct dependency already
   # in Cargo.lock as a transitive one left the lockfile as it was, and the approval did not see it).
   while IFS= read -r mf; do
     [[ "$mf" =~ (\.lock|lock\.json|lock\.yaml|\.sum)$ ]] && continue
-    lines=$(git diff -U0 "$BASE"...HEAD -- "$mf" | grep -E '^[+-][^+-]' | head -n 20)
+    lines=$(git diff -U0 "$BASE"...HEAD -- "$mf" | awk '/^[+-][^+-]/ && ++n<=20')
     [[ -n "$lines" ]] && { report "  $mf:"; while IFS= read -r l; do report "    $l"; done <<< "$lines"; }
   done <<< "$deps_hits"
-  fail=1
 fi
 
 # 4. Deleted test files
@@ -434,7 +446,9 @@ if [[ -n "$generated" ]]; then
   report "${generated%$'\n'}"
 fi
 if [[ -n "$markers" ]]; then
-  if [[ "$ALLOW_MARKERS" == "1" ]]; then
+  if (( pending )); then
+    report "PENDING [aes:markers-approved] Human review required on the PR."
+    elif [[ "$ALLOW_MARKERS" == "1" ]]; then
     report "WARN [markers] Markers present but explicitly approved:"
   else
     report "FAIL [markers] Skipping, silencing, swallowed errors or comments justifying a shortcut in added lines (fix the root cause, or the human approves them):"
@@ -456,7 +470,9 @@ if [[ -n "$SCOPE_PATH" ]]; then
   if [[ -n "$budget" ]]; then
     limit=$(( budget + budget * TOLERANCE / 100 ))
     if (( prod > limit )); then
-      if [[ "$ALLOW_BUDGET" == "1" ]]; then
+      if (( pending )); then
+        report "PENDING [aes:budget-approved] Human review required on the PR."
+            elif [[ "$ALLOW_BUDGET" == "1" ]]; then
         report "WARN [budget] $prod production lines, over the budget of $budget (+$TOLERANCE %), approved by the human."
       else
         report "FAIL [budget] $prod production lines, over the budget of $budget (+$TOLERANCE % = $limit). Split the task, or the human approves it (aes:budget-approved)."
