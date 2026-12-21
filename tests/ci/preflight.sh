@@ -17,7 +17,7 @@ git config user.name AES
 git config user.email local@example.org
 git remote add origin "$tmp/remote"
 mkdir -p .github/workflows .claude/scripts
-cp "$script" .claude/scripts/
+cp "$script" "$(dirname "$script")/aes-parallel.py" .claude/scripts/
 cat >.github/workflows/aes.yml <<'EOF'
 name: aes
 on: [pull_request, push]
@@ -111,14 +111,14 @@ test "$(cache_key revert)" = "$(cache_key retry)"
 # Two refs in one push. One failing check must prevent publication of either ref.
 before=$(git --git-dir="$tmp/remote" rev-parse "${branches[1]}")
 git commit --allow-empty -qm ready
-git switch -qc task/US-003/TASK-001
+git switch -qc task/US-000/TASK-001
 git branch --show-current > task
 git rm -q retry
 touch fail; git add task fail; git commit -qm broken
 if git push -q origin "${branches[1]}" HEAD > "$tmp/multi.log" 2>&1; then exit 1; fi
 grep -q 'Job failed' "$tmp/multi.log" || { cat "$tmp/multi.log"; exit 1; }
 test "$(git --git-dir="$tmp/remote" rev-parse "${branches[1]}")" = "$before"
-if git --git-dir="$tmp/remote" show-ref --verify --quiet refs/heads/task/US-003/TASK-001; then exit 1; fi
+if git --git-dir="$tmp/remote" show-ref --verify --quiet refs/heads/task/US-000/TASK-001; then exit 1; fi
 git switch -q "${branches[1]}"
 
 # A deleted target must not be silently replaced with the stale tracking branch.

@@ -303,6 +303,12 @@ exec python3 "$(git rev-parse --show-toplevel)/.claude/scripts/aes-preflight.py"
         if remote_heads is not None and (target or branch not in ('dev', 'main')):
             if (target or 'dev') not in remote_heads:
                 raise RuntimeError(f"Missing remote base origin/{target or 'dev'} for {branch}")
+        if branch.startswith('task/') and not args.plan:
+            preview = subprocess.run([sys.executable, str(Path(__file__).with_name('aes-parallel.py')),
+                                      branch, sha, 'origin/' + (target or 'dev')])
+            if preview.returncode == 75:
+                sys.exit('AES WAIT: integrate the earlier conflicting task, then sync and retry this task only.')
+            preview.check_returncode()
         run(branch, sha, target, image, args.plan)
 
 

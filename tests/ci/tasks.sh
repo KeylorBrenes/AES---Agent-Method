@@ -8,7 +8,7 @@ git init -qb dev
 git config user.name AES
 git config user.email local@example.org
 mkdir -p .claude/scripts specs/US-001 bin
-cp "$profile"/.claude/scripts/{aes-task.py,aes-base.sh,aes-preflight.py} .claude/scripts/
+cp "$profile"/.claude/scripts/{aes-task.py,aes-parallel.py,aes-base.sh,aes-preflight.py} .claude/scripts/
 ln -s /bin/true bin/opencode
 export PATH="$tmp/bin:$PATH"
 python3 .claude/scripts/aes-preflight.py --install

@@ -37,6 +37,11 @@ def check(branch, item, tasks):
             raise ValueError('Spike requires focused checks in ' + prefix + '.checks')
     if subprocess.call(['git', 'diff', '--quiet', branch + '...' + base, '--', '.github/workflows']):
         raise ValueError(f'Workflows changed on {base}. Sync before the first push.')
+    preview = subprocess.run([sys.executable, str(Path(__file__).with_name('aes-parallel.py')),
+                              branch, git('rev-parse', branch), base])
+    if preview.returncode == 75:
+        sys.exit(75)
+    preview.check_returncode()
     for tool in ('act', 'docker', 'opencode', 'node'):
         if not shutil.which(tool):
             raise ValueError('Missing tool: ' + tool)

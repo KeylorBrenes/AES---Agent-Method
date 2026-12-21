@@ -196,7 +196,7 @@ case "$cmd" in
       echo "AES: the branch $branch does not exist yet. Create it with aes-wt.sh open and close it, or with git branch." >&2; exit 1; }
     if [[ $branch == task/* ]]; then
       git -C "$root" fetch -q origin || exit 1
-      python3 "$root/.claude/scripts/aes-task.py" check "$branch" || exit 1
+      python3 "$root/.claude/scripts/aes-task.py" check "$branch" || exit $?
     fi
     mkdir -p "$root/.aes"
     python3 "$root/.claude/scripts/aes-lease.py" prepare "$branch"

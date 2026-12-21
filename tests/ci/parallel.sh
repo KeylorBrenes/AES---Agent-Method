@@ -62,3 +62,52 @@ AES_RUN_ID=other reject python3 "$s/aes-lease.py" release qa/US-001
 AES_RUN_ID=other reject python3 "$s/aes-lease.py" run qa/US-001
 python3 "$s/aes-lease.py" release qa/US-001
 unset AES_RUN_ID
+
+# Parallel changes to the same file. The first task wins a true conflict only.
+printf 'a\n2\n3\n4\n5\n6\n7\n8\n9\nb\n' > shared
+git add shared; git commit -qm shared
+git update-ref refs/remotes/origin/dev HEAD
+left=task/US-001/TASK-001
+right=task/US-002/TASK-001
+git worktree add -qb "$left" "$tmp/left"
+git worktree add -qb "$right" "$tmp/right"
+preview() { python3 "$s/aes-parallel.py" "$1" "$(git rev-parse "$1")" origin/dev; }
+sed -i '1s/a/A/' "$tmp/left/shared"
+git -C "$tmp/left" commit -qam left
+sed -i '10s/b/B/' "$tmp/right/shared"
+mkdir -p "$tmp/right/specs/US-002"
+echo shared > "$tmp/right/specs/US-002/TASK-001.scope"
+rc=0
+node "$s/aes-items.mjs" overlap US-001 >"$tmp/overlap" || rc=$?
+test "$rc" = 1; grep -q shared "$tmp/overlap"
+preview "$right" 2>"$tmp/result"
+grep -q '"status": "pending"' "$tmp/result"
+git -C "$tmp/right" commit -qam compatible
+preview "$right" 2>"$tmp/result"
+grep -q '"status": "compatible"' "$tmp/result"
+sed -i '1s/a/C/' "$tmp/right/shared"
+git -C "$tmp/right" commit -qam conflict
+rc=0; preview "$right" 2>"$tmp/result" || rc=$?
+test "$rc" = 75; grep -q '"conflicts": \["shared"\]' "$tmp/result"
+preview "$left" 2>"$tmp/result"
+grep -q '"status": "conflict"' "$tmp/result"
+test -e "$tmp/right/specs/US-002/TASK-001.scope"
+test -z "$(git -C "$tmp/right" ls-files -u)"
+third=task/US-003/TASK-001
+git worktree add -qb "$third" "$tmp/third"
+touch "$tmp/third/other"
+git -C "$tmp/third" add other
+git -C "$tmp/third" commit -qm independent
+preview "$third" 2>"$tmp/result"
+test ! -s "$tmp/result"
+sed -i '1s/a/D/' "$tmp/third/shared"
+git -C "$tmp/third" commit -qam conflict
+rc=0; preview "$third" 2>"$tmp/result" || rc=$?
+test "$rc" = 75
+test "$(grep -c '"status": "wait"' "$tmp/result")" = 2
+git -C "$tmp/third" revert --no-edit HEAD >/dev/null
+# After integration this is a base sync, no longer a dependency on a live peer.
+git update-ref refs/remotes/origin/dev "$left"
+preview "$right" 2>"$tmp/result"
+test ! -s "$tmp/result"
+echo 'Pending, compatible, conflicting and integrated worktrees passed'

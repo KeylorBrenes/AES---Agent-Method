@@ -88,7 +88,7 @@ elif [[ "$branch" =~ ^(chore|spec)/([A-Z]+-[0-9]+) ]]; then item=${BASH_REMATCH[
 elif [[ "$branch" =~ ^audit/(.+)$ ]]; then item=${BASH_REMATCH[1]}; task="audit ${BASH_REMATCH[1]}"
 else die "unrecognized branch: '$branch'"; fi
 
-if [[ $branch == task/* ]]; then python3 .claude/scripts/aes-task.py check "$branch" || exit 3; fi
+if [[ $branch == task/* ]]; then python3 .claude/scripts/aes-task.py check "$branch" || { rc=$?; if [[ $rc == 75 ]]; then exit 75; fi; exit 3; }; fi
 AES_RUN_ID=$(python3 -c 'import uuid; print(uuid.uuid4())') || exit 3
 export AES_RUN_ID
 python3 "$root/.claude/scripts/aes-lease.py" run "$branch" || exit 3
