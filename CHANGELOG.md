@@ -2,6 +2,17 @@
 
 Entries from 2.0.0 on are in English; earlier ones are kept in Spanish, as published.
 
+## [2.23.0] — 2026-12-20
+
+- Run incremental OCR locally through OpenCode and reuse saved reviews for unchanged commits.
+- Validate proposed pushes in isolated Docker sandboxes with persistent build caches and optional project-declared PostgreSQL services.
+- Isolate parallel agent sessions, reserve new backlog IDs locally and test compatible overlapping task commits together.
+- Track review usage, build durations and coordination waits. Pause repeated failures for owner review.
+
+### Upgrading
+
+Keep the new SessionStart hook when merging customized Claude settings and restart sessions. Reconcile the AES workflow to remove legacy remote OCR. Local checks require Git 2.38+, Python with PyYAML, Docker, act, Node and configured OpenCode. See the reference profile for setup.
+
 ## [2.22.0] — 2026-12-20
 
 A task's CI waits for what is cheap before what is slow, and does not pay for the same review twice. It started with a project's PR #64: about 28 of its 39 minutes of CI were the second review (Open Code Review), which ran before the build, ran again for a label, and once failed CI on a "does not compile" whose build had passed.
