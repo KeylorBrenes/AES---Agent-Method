@@ -497,3 +497,20 @@ After three code failures or five incidents excluding approvals, stop. The owner
 reviews the evidence and can resume at the exact count printed by the command,
 e.g. `git config --local aes.resume.task/US-001/TASK-001.through 5`.
 This local decision preserves history and never grants a GitHub approval.
+
+### Reading local measurements
+
+Run `node .claude/scripts/aes-metrics.mjs US-001` from any worktree.
+The close records cumulative operation time across the item's worktrees.
+Overlapping checks can add up to more than elapsed time. The local logs in
+Git's common directory stay on this machine.
+
+- OCR groups full and incremental attempts by model. Reusing a saved result
+  increments reuse. Status checks are free and excluded. Errors count failed
+  executions, including malformed responses. A valid critical finding is a
+  completed review. The fraction after input/output tokens shows how many
+  attempts supplied usage. Missing usage remains unknown.
+- Local CI groups act runs by whether the build volume already existed. This
+  measures availability, not compiler hit rate. It includes service startup
+  and cleanup, excludes queue time and Git snapshot preparation, and records
+  failed runs. Remote CI durations remain separate.

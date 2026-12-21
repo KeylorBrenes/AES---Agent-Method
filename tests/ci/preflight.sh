@@ -93,6 +93,9 @@ grep -q 'Job failed' "$tmp/fail.log" || { cat "$tmp/fail.log"; exit 1; }
 test "$(git --git-dir="$tmp/remote" rev-parse task/US-001/TASK-001)" = "$(git rev-parse HEAD~)"
 git rm -q fail; git commit -qm fixed
 git push -q origin HEAD > "$tmp/retry.log" 2>&1 || { cat "$tmp/retry.log"; exit 1; }
+metrics=$(node "$(dirname "$script")/aes-metrics.mjs" US-001)
+grep -q 'act new=2 failed=0' <<< "$metrics" || { echo "$metrics"; exit 1; }
+grep -q 'act existing=2 failed=1' <<< "$metrics" || { echo "$metrics"; exit 1; }
 # Change stack configuration and require a new cache. Restoring it reuses the old one.
 git rm -q retry
 mkdir -p ci

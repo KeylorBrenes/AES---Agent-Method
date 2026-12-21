@@ -26,7 +26,7 @@ case "$REPLY" in
   broken) echo invalid; exit 0 ;;
   fail) exit 1 ;;
 esac
-node -e 'console.log(JSON.stringify({type:"text",part:{text:process.env.REPLY}})); console.log(JSON.stringify({type:"step_finish",part:{reason:"stop"}}))'
+node -e 'console.log(JSON.stringify({type:"text",part:{text:process.env.REPLY}})); console.log(JSON.stringify({type:"step_finish",part:{reason:"stop",tokens:{input:12,output:4}}}))'
 SH
 chmod +x "$tmp/bin/opencode"
 cd "$tmp/project"
@@ -58,7 +58,7 @@ critical=$REPLY
 expect 1 ocr review
 grep -q initial-marker "$CALLS"
 if grep -q secret-marker "$CALLS"; then exit 1; fi
-id=$(node -p 'JSON.parse(require("fs").readFileSync(".git/aes-reviews/"+require("fs").readdirSync(".git/aes-reviews")[0])).findings[0].id')
+id=$(node -p 'JSON.parse(require("fs").readFileSync(".git/aes-reviews/"+require("fs").readdirSync(".git/aes-reviews").find(f=>f.endsWith(".json")))).findings[0].id')
 : > "$CALLS"
 expect 1 ocr review
 expect 1 verify
@@ -99,4 +99,21 @@ expect 1 ocr review --full
 [[ $(grep -c '"category":' "$tmp/output") == 1 ]]
 git config aes.ocrModel another/model
 expect 2 ocr status
+metrics=$ref/.claude/scripts/aes-metrics.mjs
+node "$metrics" US-001 --write > "$tmp/metrics"
+grep -q 'full=4 incremental=5 reuse=1 empty=0 errors=2 in/out=84/28 (7/9)' docs/records/US-001.md || { cat "$tmp/metrics"; exit 1; }
+if node "$metrics" US-0010 | grep -q 'OCR deepseek'; then exit 1; fi
+expect 0 ocr plan origin/dev
+if grep -q 'UI first pass' "$tmp/output"; then exit 1; fi
+mkdir -p crates/finanzas-ui/src
+touch crates/finanzas-ui/src/main.rs
+git add crates; git commit -qm ui
+expect 0 ocr plan origin/dev
+grep -q 'Shift+Tab' "$tmp/output"
+# A truncated event must not erase other samples. No patch content belongs in metrics.
+if grep -qE 'initial-marker|secret-marker|second-marker' .git/aes-reviews/*.jsonl; then exit 1; fi
+echo '{' >> .git/aes-reviews/incomplete.jsonl
+node "$metrics" US-001 --write > "$tmp/metrics" 2> "$tmp/warn"
+grep -q 'Incomplete AES metric skipped' "$tmp/warn"
+test "$(grep -c 'OCR deepseek' docs/records/US-001.md)" = 1
 echo 'Local review tests passed'

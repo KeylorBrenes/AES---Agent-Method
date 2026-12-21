@@ -1,7 +1,7 @@
 // Local second review. Only "review" may contact a provider. State stays inside Git's common directory.
 import { execFileSync, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -67,6 +67,8 @@ function review() {
   }
   const key = hash([...context, background]);
   const lock = file + '.lock';
+  const started = performance.now();
+  const metric = { branch, head, model, mode: 'setup', ok: false };
   mkdirSync(lock);
   try {
     let state = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : null;
@@ -82,6 +84,8 @@ function review() {
       check(Array.isArray(preview.reviewable_files) && preview.merge_base === from, 'Invalid OCR preview');
       const paths = new Set(preview.reviewable_files.map(f => f.path));
       const files = [...paths];
+      metric.files = files.length;
+      metric.mode = files.length ? 'setup' : 'empty';
       const patch = () => run('git', '--literal-pathspecs', 'diff', '--no-ext-diff', '--no-textconv',
         '--no-renames', '--no-color', from, head, '--', ...files);
       const previous = state?.findings ?? [];
@@ -100,8 +104,11 @@ function review() {
           'Report only new defects. Do not repeat open findings. Put an existing ID in resolved only if the patch demonstrates the fix. Do not guess from omission.',
           JSON.stringify({ background: background.slice(0, 7800), plan, open: affected, patch: patch() })
         ].join('\n');
+        metric.mode = incremental ? 'incremental' : 'full';
         const answer = ask(prompt, model);
         tokens = answer.tokens;
+        metric.input = tokens?.input;
+        metric.output = tokens?.output;
         check(Array.isArray(answer.findings) && Array.isArray(answer.resolved) &&
           answer.resolved.every(id => affected.some(f => f.id === id)), 'Invalid review or unknown resolution');
         for (const f of affected) {
@@ -126,7 +133,11 @@ function review() {
       writeFileSync(file + '.tmp', JSON.stringify(state, null, 2), { mode: 0o600 });
       renameSync(file + '.tmp', file);
       console.log(incremental ? 'Incremental review' : 'Full review', from, head, tokens || '');
-    } else console.log('Saved review', head);
+    } else {
+      metric.mode = 'reuse';
+      console.log('Saved review', head);
+    }
+    metric.ok = true;
     const attention = state.history.at(-1).attention;
     console.log(JSON.stringify(state.findings.map(f => ({ ...f, recheck: attention.includes(f.id) })), null, 2));
     const dismissed = config('ocrDismissed', '').split(' ');
@@ -134,7 +145,14 @@ function review() {
       console.error('Unresolved critical finding. Fix it or request a human dismissal for this commit.');
       process.exitCode = 1;
     }
-  } finally { rmSync(lock, { recursive: true }); }
+  } finally {
+    if (action === 'review') {
+      metric.ms = Math.round(performance.now() - started);
+      try { appendFileSync(file + '.jsonl', JSON.stringify(metric) + '\n', { mode: 0o600 }); }
+      catch (error) { console.warn('Cannot save review metrics:', error.message); }
+    }
+    rmSync(lock, { recursive: true });
+  }
 }
 
 try { review(); } catch (error) { console.error('AES review:', error.message); process.exitCode = 2; }

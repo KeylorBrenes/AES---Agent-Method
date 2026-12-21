@@ -126,6 +126,13 @@ case "$cmd" in
       for (const f of other) console.log(`- \`${f.path}\`: ${f.exclude_reason}`);
       if (!other.length) console.log("- (none)");
       console.log("\nReport coverage as: total, reviewed, skipped (each with its reason) and the rate, over sections 1 and 2.\n");
+      if ([...(j.reviewable_files || []), ...other].some(f =>
+        /(^|[\/_.-])(ui|views?|screens?|components?|frontend)([\/_.-]|$)|\.(tsx|jsx|vue|svelte|css|html|slint)$/i.test(f.path))) {
+        console.log("## UI first pass (record evidence or explain why inapplicable)");
+        console.log("- [ ] Tab and Shift+Tab order, visible focus and focus after async changes");
+        console.log("- [ ] Loading, empty, error, disabled, retry and navigation states");
+        console.log("- [ ] Narrow viewport, clipping, contrast and project design tokens");
+      }
       console.log("## 3. Checklist per group of files");
     ' "$tmp"
     if (( ${#reviewable[@]} > 0 )); then ocr delegate rule --from "$base" --to HEAD "${reviewable[@]}"; else echo "(no reviewable files)"; fi

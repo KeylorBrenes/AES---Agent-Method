@@ -165,6 +165,28 @@ def local_network(job, sandbox):
         docker(['docker', 'network', 'rm', job], stdout=subprocess.DEVNULL)
 
 
+@contextmanager
+def measure_build(common, volume, branch, sha, event):
+    # Volume availability is observable. Actual compiler cache hits are tool-specific.
+    existing = subprocess.run(['docker', 'volume', 'inspect', volume],
+                              stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode == 0
+    started = time.monotonic()
+    ok = False
+    try:
+        yield
+        ok = True
+    finally:
+        row = dict(branch=branch, sha=sha, event=event, existing=existing, ok=ok,
+                   ms=round((time.monotonic() - started) * 1000))
+        try:
+            folder = Path(common) / 'aes-build-metrics'
+            folder.mkdir(exist_ok=True)
+            with (folder / (volume + '.jsonl')).open('a') as log:
+                log.write(json.dumps(row) + '\n')
+        except OSError as error:
+            print('Cannot save build metrics:', error, file=sys.stderr)
+
+
 def run(branch, sha, target, image, plan):
     import yaml
     push = branch in ('dev', 'main') and not target
@@ -215,7 +237,7 @@ def run(branch, sha, target, image, plan):
             import fcntl
             fcntl.flock(lock, fcntl.LOCK_EX)
         restore_times(sandbox, Path(common) / (volume + '.json'))
-        with lock, local_network(job, sandbox) as network:
+        with lock, measure_build(common, volume, branch, sha, event), local_network(job, sandbox) as network:
             if network != job:
                 cmd[cmd.index('--container-options') + 1] += ' --network=' + network
             subprocess.run(cmd, cwd=tmp, env=env, check=True)
