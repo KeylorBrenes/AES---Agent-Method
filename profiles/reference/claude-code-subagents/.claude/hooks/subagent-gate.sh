@@ -17,11 +17,11 @@ case "$AES_ROLE" in qa|programmer|mechanic|verifier|auditor) ;; *) exit 0 ;; esa
 [[ "$(aes_get '.stop_hook_active')" == "true" ]] && exit 0
 
 cwd=$(aes_get '.cwd'); [[ -z "$cwd" ]] && cwd=$PWD
-root=$(aes_repo_root "$cwd")
-[[ -z "$root" ]] && exit 0
+root=$(git -C "$cwd" rev-parse --show-toplevel 2>/dev/null) || { echo "AES: missing role checkout" >&2; exit 2; }
 # If the subagent worked in a worktree, the checks are done there.
 main=$(dirname "$(git -C "$root" rev-parse --path-format=absolute --git-common-dir 2>/dev/null)")
 session=$(aes_get '.session_id')
+session=${session:-${AES_SESSION_ID:-}}
 if [[ -n ${AES_RUN_ID:-} || -n "$session" ]]; then
   export AES_SESSION_ID="$session"
   actual=$(git -C "$root" branch --show-current) || exit 2

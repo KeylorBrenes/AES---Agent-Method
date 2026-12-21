@@ -90,7 +90,18 @@ const state = (i) => {
 
 if (cmd === 'claim' || cmd === 'release') {
   const id = arg; if (!id || !byId.has(id)) { console.error(`aes-items: ${id || '(none)'} is not in the backlog.`); process.exit(2); }
-  if (cmd === 'release') { rmSync(lockOf(id), { recursive: true, force: true }); console.log(`aes-items: ${id} released.`); process.exit(0); }
+  const session = process.env.AES_SESSION_ID || process.env.CODEX_THREAD_ID || '';
+  if (cmd === 'release') {
+    const owner = reservedBy(id);
+    const recorded = owner.match(/session=(\S+)/)?.[1];
+    if ((!owner || (recorded && session !== recorded)) && !process.argv.includes('--recover')) {
+      console.error('AES: reservation belongs to another session or is incomplete. Inspect before recovery.');
+      process.exit(1);
+    }
+    rmSync(lockOf(id), { recursive: true, force: true });
+    console.log(`aes-items: ${id} released.`);
+    process.exit(0);
+  }
   git('fetch', '-q', 'origin');
   const st = state(byId.get(id));
   const r = reservedBy(id);
@@ -100,7 +111,7 @@ if (cmd === 'claim' || cmd === 'release') {
   if (st.s === 'taken') console.log(`aes-items: ${id} is ${st.why}; resuming it.`);
   mkdirSync(locks, { recursive: true });
   try { mkdirSync(lockOf(id)); } catch { console.error(`aes-items: ${id} was reserved a moment ago by another session.`); process.exit(1); }
-  writeFileSync(join(lockOf(id), 'owner'), `pid=${process.ppid} since=${new Date().toISOString()}\n`);
+  writeFileSync(join(lockOf(id), 'owner'), `pid=${process.ppid} since=${new Date().toISOString()} session=${session}\n`);
   console.log(`aes-items: ${id} reserved for this session. Free it at close: node .claude/scripts/aes-items.mjs release ${id}`);
   process.exit(0);
 }

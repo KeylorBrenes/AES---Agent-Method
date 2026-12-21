@@ -122,7 +122,8 @@ def snapshot(sandbox, branch, sha, target, push):
             local('-c', 'user.name=AES', '-c', 'user.email=local@example.org',
                   '-c', 'commit.gpgSign=false', 'merge', '-q', '--no-ff', '--no-edit', sha)
         except subprocess.CalledProcessError as error:
-            raise RuntimeError(f'Cannot merge {branch} into {target}: {error.output.strip()}') from error
+            raise RuntimeError(f'Cannot merge {branch} into {target}: {error.output.strip()}. '
+                               f'Run aes-sync.sh {branch} {target} --prepare before retrying.') from error
         payload = {'number': 1, 'pull_request': {'number': 1,
                    'head': {'ref': branch, 'sha': sha}, 'base': {'ref': target, 'sha': base}}}
     return payload
@@ -166,7 +167,7 @@ def local_network(job, sandbox):
 
 
 @contextmanager
-def measure_build(common, volume, branch, sha, event):
+def measure_build(common, volume, branch, sha, event, peers):
     # Volume availability is observable. Actual compiler cache hits are tool-specific.
     existing = subprocess.run(['docker', 'volume', 'inspect', volume],
                               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode == 0
@@ -176,7 +177,7 @@ def measure_build(common, volume, branch, sha, event):
         yield
         ok = True
     finally:
-        row = dict(branch=branch, sha=sha, event=event, existing=existing, ok=ok,
+        row = dict(branch=branch, sha=sha, event=event, existing=existing, ok=ok, peers=peers,
                    ms=round((time.monotonic() - started) * 1000))
         try:
             folder = Path(common) / 'aes-build-metrics'
@@ -187,7 +188,27 @@ def measure_build(common, volume, branch, sha, event):
             print('Cannot save build metrics:', error, file=sys.stderr)
 
 
-def run(branch, sha, target, image, plan):
+def integrate(sandbox, peers, spec):
+    # Only locally committed snapshots enter this second sandbox. Keep the
+    # original workflow and scope checks separate from combined stack tests.
+    root = git('rev-parse', '--show-toplevel')
+    for peer in peers:
+        git('fetch', '-q', '--no-tags', root, peer, cwd=sandbox)
+        try:
+            git('-c', 'user.name=AES', '-c', 'user.email=local@example.org',
+                '-c', 'commit.gpgSign=false', 'merge', '-q', '--no-ff', '--no-edit', peer, cwd=sandbox)
+        except subprocess.CalledProcessError as error:
+            raise RuntimeError(f'Combined merge conflict at {peer}. Sync the affected tasks.') from error
+    job = next(iter(spec['jobs'].values()))
+    steps = [step for step in job['steps'] if step.get('id') == 'stack'
+             or step.get('uses', '').startswith('actions/checkout@')
+             or step.get('run', '').strip() == 'bash ci/stack.sh validate']
+    if not any(step.get('run', '').strip() == 'bash ci/stack.sh validate' for step in steps):
+        raise RuntimeError('Combined integration needs the AES stack validation step')
+    job['steps'] = steps
+
+
+def run(branch, sha, target, image, plan, peers=()):
     import yaml
     push = branch in ('dev', 'main') and not target
     target = target or (branch if push else 'dev')
@@ -200,6 +221,9 @@ def run(branch, sha, target, image, plan):
         payload = snapshot(sandbox, branch, sha, target, push)
         print(f'{event}: {branch}@{sha[:10]} → {target} ({job})', file=sys.stderr, flush=True)
         spec = workflow(sandbox / '.github/workflows/aes.yml', job)
+        if peers:
+            print('Combined stack validation:', *peers, flush=True)
+            integrate(sandbox, peers, spec)
         flow = Path(tmp) / 'local.yml'
         flow.write_text(yaml.safe_dump(spec, sort_keys=False))
         event_file = Path(tmp) / 'event.json'
@@ -237,7 +261,7 @@ def run(branch, sha, target, image, plan):
             import fcntl
             fcntl.flock(lock, fcntl.LOCK_EX)
         restore_times(sandbox, Path(common) / (volume + '.json'))
-        with lock, measure_build(common, volume, branch, sha, event), local_network(job, sandbox) as network:
+        with lock, measure_build(common, volume, branch, sha, event, peers), local_network(job, sandbox) as network:
             if network != job:
                 cmd[cmd.index('--container-options') + 1] += ' --network=' + network
             subprocess.run(cmd, cwd=tmp, env=env, check=True)
@@ -303,13 +327,18 @@ exec python3 "$(git rev-parse --show-toplevel)/.claude/scripts/aes-preflight.py"
         if remote_heads is not None and (target or branch not in ('dev', 'main')):
             if (target or 'dev') not in remote_heads:
                 raise RuntimeError(f"Missing remote base origin/{target or 'dev'} for {branch}")
+        peers = []
         if branch.startswith('task/') and not args.plan:
             preview = subprocess.run([sys.executable, str(Path(__file__).with_name('aes-parallel.py')),
-                                      branch, sha, 'origin/' + (target or 'dev')])
+                                      branch, sha, 'origin/' + (target or 'dev'), '--push'], stdout=subprocess.PIPE, text=True)
             if preview.returncode == 75:
                 sys.exit('AES WAIT: integrate the earlier conflicting task, then sync and retry this task only.')
             preview.check_returncode()
+            rows = json.loads(preview.stdout or '[]')
+            peers = sorted({r['sha'] for r in rows if r['live'] and r['status'] == 'compatible'})
         run(branch, sha, target, image, args.plan)
+        if peers:
+            run(branch, sha, target, image, False, peers)
 
 
 if __name__ == '__main__':

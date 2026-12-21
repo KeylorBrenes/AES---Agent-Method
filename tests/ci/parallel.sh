@@ -26,6 +26,9 @@ s=.claude/scripts
 h=.claude/hooks
 wt() { bash "$s/aes-wt.sh" "$@"; }
 reject() { if "$@" >/dev/null 2>&1; then echo "Unexpected success: $*"; exit 1; fi; }
+AES_SESSION_ID=owner node "$s/aes-items.mjs" claim US-001
+AES_SESSION_ID=other reject node "$s/aes-items.mjs" release US-001
+AES_SESSION_ID=owner node "$s/aes-items.mjs" release US-001
 for i in {1..12}; do node "$s/aes-items.mjs" allocate CH > "$tmp/id$i" & done
 wait
 test "$(sort -u "$tmp"/id* | grep -c '^CH-0[12][0-9]$')" = 12
@@ -55,6 +58,24 @@ test ! -d "$a"
 test -d "$b"
 hook s2 "$b" | bash "$h/worktree-remove.sh"
 test ! -d "$b"
+# Six simultaneous sessions use one clone and finish in different orders.
+workers=()
+for i in {3..8}; do
+  git branch "qa/US-00$i"
+  (
+    export AES_SESSION_ID="worker$i"
+    wt delegate "qa/US-00$i"
+    sleep "0.0$((RANDOM % 9))"
+    own=$(hook "$AES_SESSION_ID" | bash "$h/worktree-create.sh")
+    test "$(git -C "$own" branch --show-current)" = "qa/US-00$i"
+    hook "$AES_SESSION_ID" "$own" | bash "$h/subagent-gate.sh"
+    hook "$AES_SESSION_ID" "$own" | bash "$h/worktree-remove.sh"
+    test ! -d "$own"
+  ) &
+  workers+=("$!")
+done
+for worker in "${workers[@]}"; do wait "$worker"; done
+test "$(python3 "$s/aes-lease.py" list)" = '{}'
 echo 'Session ownership, gate isolation and concurrent IDs passed'
 export AES_RUN_ID=interrupted
 python3 "$s/aes-lease.py" run qa/US-001
@@ -89,6 +110,10 @@ sed -i '1s/a/C/' "$tmp/right/shared"
 git -C "$tmp/right" commit -qam conflict
 rc=0; preview "$right" 2>"$tmp/result" || rc=$?
 test "$rc" = 75; grep -q '"conflicts": \["shared"\]' "$tmp/result"
+git config "aes.preflightTarget.$left.base" main
+preview "$right" 2>"$tmp/result"
+test ! -s "$tmp/result"
+git config --unset "aes.preflightTarget.$left.base"
 preview "$left" 2>"$tmp/result"
 grep -q '"status": "conflict"' "$tmp/result"
 test -e "$tmp/right/specs/US-002/TASK-001.scope"

@@ -165,6 +165,20 @@ for (const existing of [false, true]) {
   const rows = builds.filter(r => r.existing === existing);
   if (rows.length) measurements.push(`act ${existing ? 'existing' : 'new'}=${rows.length} failed=${rows.filter(r => !r.ok).length} ${duration(rows)}`);
 }
+const combined = builds.filter(r => r.peers?.length);
+if (combined.length) measurements.push(`combined=${combined.length} failed=${combined.filter(r => !r.ok).length} (included in act)`);
+const waits = new Map();
+let waitingMs = 0, blocked = 0;
+for (const event of localEvents('aes-coordination')) {
+  if (event.waiting) {
+    blocked++;
+    if (!waits.has(event.branch)) waits.set(event.branch, event.ms);
+  } else if (waits.has(event.branch)) {
+    waitingMs += Math.max(0, event.ms - waits.get(event.branch));
+    waits.delete(event.branch);
+  }
+}
+if (blocked) measurements.push(`preflight deferred=${blocked} until retry=${Math.round(waitingMs / 1000)}s pending=${waits.size}`);
 const api = [opt('api'), ...measurements, runs.length && `OpenCode ${min(ocTotal)} (${T.model.toLowerCase()} ${min(ocModel)})`, flag('ci') && `CI ${min(ci.reduce((a, r) => a + r.ms, 0))}`].filter(Boolean).join('; ');
 const cells = [id, start || '—', end, models || '—', opt('fail') || '—', opt('interventions') || '—', opt('blocks') || '—', cost || '—', api || '—', totalMs ? hm(totalMs) : '—'];
 const row = `| ${cells.map((c) => String(c).replace(/\|/g, '\\|')).join(' | ')} |`;

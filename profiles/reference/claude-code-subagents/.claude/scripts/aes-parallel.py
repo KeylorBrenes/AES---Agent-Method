@@ -1,4 +1,5 @@
 """Preview task conflicts without updating a checkout, branch or index."""
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -6,6 +7,7 @@ import re
 import subprocess
 import sys
 import tempfile
+import time
 
 TASK = re.compile(r'task/([A-Z]+-\d+)/TASK-\d+(?:\+TASK-\d+)*$')
 
@@ -48,6 +50,16 @@ def preview(branch, sha, base):
         live = peer in active or (common.parent / '.aes/locks' / ('item-' + match[1])).is_dir()
         if not live and peer not in published:
             continue
+        # Keep hotfixes on main separate from dev and respect explicit base overrides.
+        configured = subprocess.run(['git', 'config', '--get', 'aes.preflightTarget.' + peer + '.base'],
+                                    capture_output=True, text=True).stdout.strip()
+        target = configured or 'dev'
+        if not configured and match[1].startswith('BUG-') and git('for-each-ref', 'refs/remotes/origin/main'):
+            spec = 'specs/' + match[1]
+            if not git('ls-tree', 'origin/dev', '--', spec) and git('ls-tree', 'origin/main', '--', spec):
+                target = 'main'
+        if base in ('origin/main', 'origin/dev') and base != 'origin/' + target:
+            continue
         peer_sha = git('rev-parse', ref)
         files = names('diff', '--name-only', '-z', base + '...' + peer_sha)
         pending = set()
@@ -59,7 +71,17 @@ def preview(branch, sha, base):
             continue
         status = 'pending'
         conflicts = []
-        if mine & files:
+        shared = mine & files
+        if shared:
+            # A stacked branch includes its parent's edits. Compare only the
+            # independent changes since their fork, never the inherited patch.
+            fork = git('merge-base', sha, peer_sha)
+            shared &= names('diff', '--name-only', '-z', fork, sha)
+            shared &= names('diff', '--name-only', '-z', fork, peer_sha)
+            paths = shared | (paths & (dirty | pending))
+            if not paths:
+                continue
+        if shared:
             # merge-tree writes objects; keep speculative trees out of the project's object store.
             with tempfile.TemporaryDirectory() as tmp:
                 env = dict(os.environ, GIT_OBJECT_DIRECTORY=tmp,
@@ -79,12 +101,25 @@ def preview(branch, sha, base):
 
 
 def main():
-    branch, sha, base = sys.argv[1:]
+    branch, sha, base = sys.argv[1:4]
     if not TASK.fullmatch(branch):
         return
     for key in git('rev-parse', '--local-env-vars').splitlines():
         os.environ.pop(key, None)
     rows = preview(branch, sha, base)
+    if '--push' in sys.argv:
+        print(json.dumps(rows))
+        try:
+            folder = Path(git('rev-parse', '--path-format=absolute', '--git-common-dir')) / 'aes-coordination'
+            folder.mkdir(exist_ok=True)
+            file = folder / (hashlib.sha256(branch.encode()).hexdigest() + '.jsonl')
+            event = dict(branch=branch, sha=sha, ms=round(time.time() * 1000),
+                         waiting=any(r['status'] == 'wait' for r in rows),
+                         compatible=sum(r['status'] == 'compatible' for r in rows))
+            with file.open('a') as stream:
+                stream.write(json.dumps(event) + '\n')
+        except OSError as error:
+            print('Cannot save coordination metrics:', error, file=sys.stderr)
     for row in rows:
         print(json.dumps(row), file=sys.stderr)
     if any(row['status'] == 'wait' for row in rows):

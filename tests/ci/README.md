@@ -31,3 +31,13 @@ bash tests/ci/local-review.sh
 ```
 
 These exercise the simulated GitHub API, workflow gates, legacy review adapter and required local review with fake model responses. None of these tests uploads application code to a provider.
+
+## Parallel orchestration
+
+Run from the repository root with Git 2.38+, Bash, Python 3, jq and Node.
+
+- `bash tests/ci/parallel.sh` races ID allocation and session hooks, checks recovery, and exercises provisional, independent, conflicting and integrated edits across worktrees.
+- `bash tests/ci/sync.sh` uses a temporary bare remote to check automatic backlog merges, incompatible rows and the absence of a push during preparation.
+- `bash tests/ci/combined.sh` also needs act, Docker, PyYAML and the debian:stable-slim image. It checks that a wait starts no build and that two individually valid changes can fail combined validation, then pass after repair.
+
+These fixtures use local Git repositories and synthetic hook events. They require neither GitHub credentials nor a model provider.
