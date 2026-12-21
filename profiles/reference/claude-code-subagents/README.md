@@ -69,7 +69,7 @@ It is a starting point, not a prescriptive profile. The stack-specific parts (.N
 | `ci/run-verify.sh` | L3 | Verification commands: RED in the specification, green in tasks, close and regression | Simulation |
 | `ci/label-approver.sh` | L3 | Who put on each approval label (not the agents' identity) | Simulation |
 | The workflow's SAST step | L3 | Semgrep with OWASP rules on what each task adds: `ERROR` fails the task; the rest is recorded as defects | `--baseline-commit` (only new findings) and `--error` by severity: tested with Semgrep 1.184 locally; the workflow step, in simulation |
-| `ci/ocr-review.sh`, `ci/ocr-report.mjs` | L3 | The second review of each task (Open Code Review in native mode, optional): annotates the PR, keeps one summary comment, fails only on a new critical finding unless you dismiss it with `aes:review-dismissed`, never on one that only says the code does not build (the build decides, 2.22.0); the same diff and context are reviewed once and the review is reused (actions/cache, 2.22.0); without a token it is skipped with a warning | Against a simulated GitHub and a stand-in OCR (AES `tests/ci/`) |
+| `.claude/scripts/aes-review.mjs` | L3 | Required incremental OpenCode review, with a per-commit check before verifier PASS | `tests/ci/local-review.sh` |
 | `ci/aes-comment-width.sh` | L3 | No comment line past the project's width (formatters do not wrap comments). The adapter's `stack_validate` calls it, so `validate.sh` catches it locally (2.8.0) | Tested on aes-todo (same result as its BUG-005.verify) |
 | `ci/stack.sh`, `.github/actions/aes-stack/`, `ci/stack.exempt` | — | **The stack adapter** (2.5, the project's seeds): the only place that knows the stack. Declares ecosystems, languages and tools; one audit per ecosystem; `stack_validate`. Both workflows use the same action. Written at inception with the `aes-stack` skill | Tested on aes-todo (npm + cargo) |
 | `ci/stack-check.sh`, `ci/ecosystems.tsv` | L3 | The stack contract (2.5): what the repository contains (18 package ecosystems, 18 languages) against the adapter; fails closed on anything undeclared, an ecosystem without audit or a missing tool | Tested on aes-todo, including a new language mid-project and an exemption |
@@ -227,7 +227,7 @@ It is also the manual for doing it by hand.
    - `AES_MINOR_LIMIT` (5 by default): open Minor defects allowed.
    - `AES_REQUIRE_VERIFIED` (`0` by default since 2.1): `1` requires `aes:verified` on tasks besides your merge.
    - `AES_SAST` (`0` turns it off) and `AES_SAST_CONFIG` (`p/owasp-top-ten` by default): the SAST step.
-   - The second review (Open Code Review, section "Code review"): the **secret** `AES_OCR_TOKEN` and the variables `AES_OCR_URL`, `AES_OCR_MODEL`, `AES_OCR_PROTOCOL` (`openai` by default, `anthropic` for Claude) and `AES_OCR_EFFORT` (`medium`); `AES_OCR_REVIEW=0` turns it off. Without the secret the step is skipped with a warning.
+   - Configure OpenCode locally and run `bash .claude/scripts/aes-machine.sh setup` on each clone.
    - `AES_REVIEW_LIMIT` (800): added lines of a task's PR above which the guard warns; `AES_INLINE_TESTS_RE`: where your stack's unit tests start inside a code file (Rust's `#[cfg(test)]` by default), so they count as tests (2.3).
    - `AES_UI_DETECT`: the interface detector, if impeccable is installed. By default it only annotates the PR; `block` makes findings fail the task; `0` turns it off.
 9. **The app's access** to the repository (`PUT /user/installations/<id>/repositories/<repo>`; by hand: *Settings → Applications → your app → Configure → Repository access*) and a check of its token.
@@ -407,18 +407,34 @@ On the close and specification PRs, CI runs the item's acceptance tests with a t
 [Open Code Review](https://github.com/alibaba/open-code-review) (OCR, Apache-2.0) does the deterministic part of a review: which files of the diff are reviewed and why the others are not, and which checklist applies to each one (its rules per language plus `.opencodereview/rule.json`). AES uses it in two ways:
 
 - **Delegation mode, always** (`AES_OCR=1`, no key, no network, no extra cost): OCR calls no model. The programmer reads the checklist of its surface before coding (`aes-ocr.sh rules`) and the verifier reviews the diff file by file with it and reports coverage (`aes-ocr.sh plan`). The fixed version (`AES_OCR_VERSION`) is installed once in `.aes/tools/` by `aes-doctor.sh`, with `OCR_NO_UPDATE=1` (the npm launcher updates itself by default) and without telemetry.
-- **The second review in CI, optional** (native mode): OCR reviews the task's diff with a model of its own, with the story and the task as context. Choose, if the budget allows, a model from a family that is neither the programmer's nor the verifier's; any works, Claude included, and you can change it from month to month. Each run costs tokens of that model. Examples of variables (the URL is the base; OCR adds `/chat/completions`):
+- **Required local second review.** OpenCode must be on PATH and authenticated. The default model is `deepseek/deepseek-flash`. Override it with `git config --local aes.ocrModel provider/model`, and the ten-minute timeout with `git config --local aes.ocrTimeout 5`. OpenCode runs locally with tools denied. The provider receives the selected committed patch, rules, task context and relevant open findings. Provider charges and OpenCode session retention apply. Review only projects whose data policy allows this.
 
-  | Provider | `AES_OCR_URL` | `AES_OCR_MODEL` | `AES_OCR_PROTOCOL` |
-  |---|---|---|---|
-  | Qwen (DashScope) | `https://dashscope.aliyuncs.com/compatible-mode/v1` | a Qwen coder model | `openai` |
-  | OpenRouter | `https://openrouter.ai/api/v1` | any model it offers | `openai` |
-  | DeepSeek | `https://api.deepseek.com` | the model's API name | `openai` |
-  | Anthropic | `https://api.anthropic.com` | a Claude model | `anthropic` |
+  After green CI the verifier runs `bash .claude/scripts/aes-ocr.sh review` in the task worktree alongside independent checks and collects the result before issuing one verdict. OCR selects files and rules. OpenCode reviews the first diff from the merge base, then changes since the last successful review. Use `review --full` for cross-cutting edits. A changed merge base, model, OCR version, rules or rewritten history also triggers a full review. An identical HEAD reuses the result. `status` reads it without inference. `aes-verified.sh` checks it before posting PASS. This is a local workflow check, not an independent GitHub check.
 
-  Write the family in `AES_OCR_CI_FAMILY` (`aes.env`): `aes-doctor.sh` warns if it is the programmer's. What it finds: a new critical finding fails CI (a FAIL cycle, or you dismiss it with `aes:review-dismissed` if it is a false positive); High and Medium go to the verifier, who confirms or refutes each one; Low ones are discarded or recorded as Minor (AES 05 §7.1, 02 §9.3). The code leaves for that provider: check its data terms before turning it on (06 §6.2).
+  State under the common Git directory in `aes-reviews/` records the branch, target, range, model, token counts when available and a history of open and resolved findings. A previously resolved ID that returns is flagged as a regression. IDs use path, symbol and category. Unmentioned findings stay open. Review proposed resolutions against the evidence. Exit 1 blocks on critical findings. Only a human who has checked a false positive may run `git config --local aes.ocrDismissed "$(git rev-parse HEAD)/<finding-id>"` (space-separated entries for several). Dismissals expire on commit change. Exit 2 indicates an incomplete review, including prompts over 320,000 bytes. Split oversized tasks. If a process is killed, remove its leftover lock directory only after confirming the review has stopped.
+
+On upgrade, reconcile any customized workflow with the new seed and remove the old OCR job.
 
 `.opencodereview/` is a protected path: the programmer cannot weaken the rules it is reviewed with.
+
+## Local CI before pushing
+
+On Linux with Python 3.9+, PyYAML, Docker and act (tested with 0.2.99), run the commands below in a trusted, initialized project with both protected branches on origin.
+
+```bash
+python3 .claude/scripts/aes-preflight.py --plan     # inspect the projected workflow without running it
+python3 .claude/scripts/aes-preflight.py            # test the current commit once
+python3 .claude/scripts/aes-preflight.py --install  # repair the required hook
+python3 .claude/scripts/aes-preflight.py --check-hook
+```
+
+Installation, upgrade and machine setup install the required hook for all worktrees. Every push runs checks even on a cache hit. Docker volumes named `aes-build-*` persist across retries including failed builds. Each clone, branch, target, image and stack configuration has a separate cache. Concurrent uses of the same cache serialize. Cargo outputs and downloads, Go builds and modules, npm, pip, NuGet, Gradle, Playwright and ccache use their own directories. The build tools decide which entries remain valid. Volumes remain after branch deletion and consume disk until removed. It checks each proposed origin branch tip, including pushes from another checkout. It ignores deletions and tags. It preserves existing hooks and refuses custom hooksPath configurations. Run it only after deploying the script on the branches used to push. A failed check cancels the push. Fix the issue and retry. GitHub still runs the authoritative workflow.
+
+For dev and main the hook simulates a push. For other branches it simulates a PR into dev, inferring main for BUG items present only there. For an initial hotfix or another exceptional target, set e.g. `git config --local aes.preflightTarget.spec/BUG-003.base main`. Use `--target main` from dev to test a release PR, or `--target dev` from main for a back-merge. Manual runs use local remote-tracking refs. The hook fetches both bases first.
+
+Each run creates an independent temporary repository, merges the committed changes into the target, and uses a separate Docker job and bridge network. No working files, local environment files or Docker socket are mounted. The container has outbound network access. This executes the project's workflow and dependencies, so use it only on trusted projects. The default runner image is `catthehacker/ubuntu:act-latest`. Set `aes.preflightImage` in local Git config to use a compatible prebuilt image. The first pull and cold builds can be expensive. Projects requiring Docker inside the job or GitHub credentials need a compatible local adapter.
+
+The projection uses the actual `checks` job from `.github/workflows/aes.yml`, including the stack action, branch context, conditions, verification, acceptance and audit. It omits GitHub API steps, publishing, OCR and other workflows. The local guard reports dependency, marker and budget exceptions as PENDING. Only GitHub validates human approvals. Technical failures still block the push. Mirror project variables as needed, e.g. `git config --local aes.preflight.AES-SAST 0` for a project where GitHub has AES_SAST=0. Supported keys are AES-SAST, AES-SAST-CONFIG, AES-UI-DETECT, AES-REVIEW-LIMIT, AES-INLINE-TESTS-RE, AES-MINOR-LIMIT and AES-RED-EXPECT-TIMEOUT.
 
 ## Verification commands
 
@@ -461,3 +477,40 @@ git merge-base --is-ancestor origin/main origin/dev && echo "main contained in d
 - Layers L1 and L2 are friction, not a guarantee: the terminal can write what the edit hook blocks. The guarantee is CI (L3).
 - The permission classifier of Claude Code's automatic mode acts as an additional L1 layer, not configured by the project. In the sandbox it denied overly broad actions (stopping every `dotnet`/`node` process).
 - Holdout tests are not implemented in this reference.
+
+### PostgreSQL for local CI
+
+When tests require PostgreSQL, declare the disposable service in `ci/preflight-postgres.json` during stack setup. Use only synthetic credentials matching the test clients. For example
+
+```json
+{"image":"public.ecr.aws/docker/library/postgres:17-alpine","port":55432,"user":"finanzas","password":"finanzas"}
+```
+
+The runner shares the database container's network namespace. Clients connect to 127.0.0.1 on the declared port. Probe that endpoint before attempting Docker startup. No host port, persistent data volume or Docker socket is needed. Each execution starts a clean service and removes it after success or failure. Remote CI retains its own setup.
+
+### Retry decisions
+
+Task launchers run `python3 .claude/scripts/aes-task.py check task/US-001/TASK-001`.
+The orchestrator records one cause per failed attempt with
+`python3 .claude/scripts/aes-task.py record task/US-001/TASK-001 code run-42`.
+After three code failures or five incidents excluding approvals, stop. The owner
+reviews the evidence and can resume at the exact count printed by the command,
+e.g. `git config --local aes.resume.task/US-001/TASK-001.through 5`.
+This local decision preserves history and never grants a GitHub approval.
+
+### Reading local measurements
+
+Run `node .claude/scripts/aes-metrics.mjs US-001` from any worktree.
+The close records cumulative operation time across the item's worktrees.
+Overlapping checks can add up to more than elapsed time. The local logs in
+Git's common directory stay on this machine.
+
+- OCR groups full and incremental attempts by model. Reusing a saved result
+  increments reuse. Status checks are free and excluded. Errors count failed
+  executions, including malformed responses. A valid critical finding is a
+  completed review. The fraction after input/output tokens shows how many
+  attempts supplied usage. Missing usage remains unknown.
+- Local CI groups act runs by whether the build volume already existed. This
+  measures availability, not compiler hit rate. It includes service startup
+  and cleanup, excludes queue time and Git snapshot preparation, and records
+  failed runs. Remote CI durations remain separate.

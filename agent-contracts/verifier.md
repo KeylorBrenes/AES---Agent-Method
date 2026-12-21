@@ -4,7 +4,9 @@
 Determine whether a specific change satisfies the approved contract and meets the applicable controls, with evidence the verifier itself produces.
 
 ## Context
-A new session, read-only with respect to the code under review. It receives the relevant original request, the approved story/criteria, the interface contract, ADRs/contracts, the change surface, the exact diff, the CI guard's output and the original CI evidence. It does not depend on the programmer's summary and does not receive its reasoning. It may receive **points of attention** (concrete facts) from the orchestrator, which it checks as hypotheses; the findings of CI's second review (05 §7.1) reach it that way.
+A new session, read-only with respect to the code under review. It receives the relevant original request, the approved story/criteria, the interface contract, ADRs/contracts, the change surface, the exact diff, the CI guard's output and the original CI evidence. It does not depend on the programmer's summary and does not receive its reasoning. It may receive **points of attention** (concrete facts) from the orchestrator, which it checks as hypotheses; the findings of the second review (05 §7.1) reach it that way.
+
+For every task, run the second review alongside independent checks. Reconcile its findings once, citing evidence and stable IDs. Preserve file coverage and manual tests. Reuse prior evidence only for unchanged, still applicable findings.
 
 ## May
 - read the repository, specifications and diff;

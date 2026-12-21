@@ -244,8 +244,8 @@ s_new_diff_reviews_again() {   # it holds today and must hold after any cache
 }
 
 # ==================================================================== aes.yml, as it is
-s_wf_ocr_in_job() { check "the second review is a step of aes.yml" wf 'job_of("Second review") is not None'; }
 s_wf_triggers() {
+  check "pushes and PRs never start native OCR" wf '"ocr" not in w["jobs"] and job_of("Second review") is None'
   check "a PR's labels re-run aes (aes:review-dismissed is read here)" wf '"labeled" in on["pull_request"]["types"]'
   check "a new run cancels the one in progress" wf 'w["concurrency"]["cancel-in-progress"] is True'
 }
@@ -261,16 +261,9 @@ p_build_claim_and_real_critical() {
   check "a real critical next to a build claim still fails" rc_is 1
   check "it counts one, not two" out_has '1 new critical'
 }
-# The required check stays "aes": a gate that waits for the checks and the second review, so the rulesets do not change.
 p_wf_gate() {
-  check "a job aes, the required check, needs the checks and the review" wf 'set(needs("aes")) >= {job_of("Build, lint and tests"), job_of("Second review")}'
-  check "the gate runs even when one of them failed" wf '"always()" in str(w["jobs"]["aes"].get("if", ""))'
-  check "the review job does not wait for the build" wf 'job_of("Build, lint and tests") not in needs(job_of("Second review"))'
-}
-# The cache in CI: restored before the review, saved after it even when it failed (a critical one is what gets dismissed).
-p_wf_cache() {
-  check "restored before the review" wf '0 <= next((i for i, s in enumerate(w["jobs"][job_of("Second review")]["steps"]) if "actions/cache/restore" in s.get("uses", "")), -1) < job_steps(job_of("Second review of the task")).index("Second review of the task (Open Code Review)")'
-  check "saved even when the review step failed" wf 'any("actions/cache/save" in s.get("uses", "") and "always()" in str(s.get("if", "")) for s in w["jobs"][job_of("Second review")]["steps"])'
+  check "aes requires the checks job" wf 'set(needs("aes")) == {job_of("Build, lint and tests")}'
+  check "aes reports failed checks" wf '"always()" in str(w["jobs"]["aes"].get("if", ""))'
 }
 # A language the adapter does not declare (PR #64, run 1: sql) is known in seconds, not after the stack's setup.
 p_wf_contract_before_setup() {
@@ -319,41 +312,14 @@ s_key_mode() {
   ocr --key OCR_LLM_TOKEN=
   check "--key without a token: nothing, exit 0" [ ! -s "$SIM/last.out" ]
 }
-# The gate's own script, as aes.yml has it, for each result of the two jobs.
-gate() {  # gate <checks result> <review result>
+gate() {
   python3 -c 'import sys, yaml; print(yaml.safe_load(open(sys.argv[1]))["jobs"]["aes"]["steps"][0]["run"])' "$WORKFLOW" > "$SIM/gate.sh"
-  CHECKS=$1 OCR=$2 bash "$SIM/gate.sh" > "$SIM/last.out" 2>&1
+  CHECKS=$1 bash "$SIM/gate.sh" > "$SIM/last.out" 2>&1
 }
 s_wf_gate_verdicts() {
-  check "checks green, review green → green" gate success success
-  check "checks green, no review (not a task) → green" gate success skipped
-  check "checks red → red" eval '! gate failure success'
-  check "review red → red" eval '! gate success failure'
-  check "cancelled → red (a newer run replaces it)" eval '! gate cancelled skipped'
-}
-
-# The review job copies only some of ci/ (its own list, in aes.yml): with just those, the context must still say
-# "task", or every review step is skipped and the job is green with no review at all.
-s_wf_review_job_has_its_scripts() {
-  task_pr
-  local ci=$SIM/review-ci f
-  mkdir -p "$ci"
-  for f in $(python3 -c 'import sys, re, yaml
-w = yaml.safe_load(open(sys.argv[1]))
-run = next(s["run"] for s in w["jobs"]["ocr"]["steps"] if s.get("name", "").startswith("AES scripts"))
-print(re.search(r"for f in ([^;]+);", run).group(1))' "$WORKFLOW"); do cp "$PROFILE/ci/$f" "$ci/$f"; done
-  git clone -q "$SIM/origin.git" "$SIM/rj"; git -C "$SIM/rj" checkout -q --detach origin/task/US-001/TASK-001
-  ( cd "$SIM/rj" && EVENT=pull_request HEAD_BRANCH=task/US-001/TASK-001 TARGET=dev BASE=origin/dev bash "$ci/aes-ctx.sh" ) > "$SIM/last.out" 2>&1
-  check "with the job's scripts only, the context says kind=task" grep -qx 'kind=task' "$SIM/last.out"
-  check "…and the item and the task" grep -qx 'task=TASK-001' "$SIM/last.out"
-  for f in label-approver.sh ocr-review.sh ocr-report.mjs aes-own-diff.sh; do check "the job copies $f" [ -f "$ci/$f" ]; done
-}
-
-# ==================================================================== 2.22.0 (a project's PR #64: ~28 of its 39 min of CI were OCR)
-# 1. OCR does not hold up the cheap checks: either in a job of its own, or after the stack contract and the build.
-p_cheap_checks_first() {
-  check "the stack contract and the build come before OCR, or OCR has its own job" \
-    wf 'job_of("Second review") != job_of("Build, lint and tests") or (0 <= idx("Stack contract") < idx("Second review") and 0 <= idx("Build, lint and tests") < idx("Second review"))'
+  check "green" gate success
+  check "red" eval '! gate failure'
+  check "cancelled" eval '! gate cancelled'
 }
 # 2. The same diff is not reviewed twice: a label, an approval, an edited description re-run CI on the same SHA.
 p_same_sha_reuses_review() {
@@ -392,7 +358,6 @@ scenario "no result: a warning with the code" s_no_result
 scenario "OCR cannot be installed: a warning" s_install_fails
 scenario "the context is cut at OCR's limit" s_background_cut
 scenario "a change to the diff is reviewed again" s_new_diff_reviews_again
-scenario "aes.yml: OCR is a step of the workflow" s_wf_ocr_in_job
 scenario "aes.yml: labels re-run it, a new run cancels the old" s_wf_triggers
 scenario "aes-ci.sh: the review still running is still running" s_ci_wait_running
 scenario "aes-ci.sh: a red review is red" s_ci_wait_review_red
@@ -400,17 +365,14 @@ scenario "a change to the task's context is reviewed again" s_context_change_rev
 scenario "a partial review is not reused" s_partial_review_not_kept
 scenario "ocr-review.sh --key" s_key_mode
 scenario "aes.yml: the gate's verdicts" s_wf_gate_verdicts
-scenario "aes.yml: the review job has the scripts it runs" s_wf_review_job_has_its_scripts
 
-scenario "aes.yml: the cheap checks do not wait for OCR" p_cheap_checks_first
 scenario "same SHA again (a label, an edit): the review is reused" p_same_sha_reuses_review
 scenario "aes:review-dismissed does not call the model" p_dismiss_does_not_call_model
 scenario "dev came in, the task's diff is the same: reused" p_dev_merge_same_task_diff
 scenario "a reused critical still fails" p_cached_critical_still_fails
 scenario "a 'does not compile' claim does not block: the build decides" p_build_claim_does_not_block
 scenario "a real critical next to a build claim still fails" p_build_claim_and_real_critical
-scenario "aes.yml: the gate aes waits for the checks and the review" p_wf_gate
-scenario "aes.yml: the review's cache is restored and saved" p_wf_cache
+scenario "aes.yml: the gate aes requires checks" p_wf_gate
 scenario "aes.yml: the stack's declarations before its setup" p_wf_contract_before_setup
 scenario "ci/validate.sh checks the stack contract" p_local_validate_checks_contract
 scenario "aes-ci.sh: red checks are red now, the review need not end" p_ci_wait_red_checks_now

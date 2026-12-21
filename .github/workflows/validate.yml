@@ -47,7 +47,9 @@ jobs:
           git config --global user.name ci; git config --global user.email ci@example.com
           bash tests/flow/run.sh
       - name: The project's CI against a simulated GitHub and a fake OCR (tests/ci)
-        run: bash tests/ci/run.sh
+        run: |
+          bash tests/ci/run.sh
+          bash tests/ci/local-review.sh
       - name: Valid JSON and YAML
         run: |
           shopt -s nullglob
@@ -59,6 +61,26 @@ jobs:
             python3 -c "import sys, yaml; yaml.safe_load(open(sys.argv[1]))" "$f" || exit 1
             echo "ok $f"
           done
+
+  preflight:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Replay Git and Cargo changes offline
+        run: python3 tests/ci/replay.py
+      - name: Docker preflight, parallel worktrees, cache reuse and remote failures
+        run: |
+          curl -fsSL https://github.com/nektos/act/releases/download/v0.2.99/act_Linux_x86_64.tar.gz -o "$RUNNER_TEMP/act.tar.gz"
+          echo "244abf6b011257ae959be907d618a8243863991020190c9107e151b545e32cdd  $RUNNER_TEMP/act.tar.gz" | sha256sum -c -
+          tar xzf "$RUNNER_TEMP/act.tar.gz" -C "$RUNNER_TEMP" act
+          docker pull debian:stable-slim
+          export PATH="$RUNNER_TEMP:$PATH"
+          bash tests/ci/preflight.sh
+          bash tests/ci/postgres.sh
+          bash tests/ci/tasks.sh
+          bash tests/ci/parallel.sh
+          bash tests/ci/combined.sh
+          bash tests/ci/sync.sh
 
   # What belongs to the machine (2.21.0): the same project on Linux and on Windows (Git Bash), as on a disk both
   # systems share. macOS is documented, not tested here: AES needs bash 4+ there (brew install bash).
