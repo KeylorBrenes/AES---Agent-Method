@@ -77,6 +77,7 @@ jobs:
           export PATH="$RUNNER_TEMP:$PATH"
           bash tests/ci/preflight.sh
           bash tests/ci/postgres.sh
+          bash tests/ci/postgres-update.sh
           bash tests/ci/tasks.sh
           bash tests/ci/parallel.sh
           bash tests/ci/combined.sh

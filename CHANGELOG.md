@@ -2,6 +2,10 @@
 
 Entries from 2.0.0 on are in English; earlier ones are kept in Spanish, as published.
 
+## [2.23.1] — 2026-12-20
+
+The updater now prepares isolated PostgreSQL before the first push when test fixtures declare an official Docker image, a fixed loopback port and matching disposable user and password. Existing project configuration is preserved. Conflicting declarations require explicit configuration.
+
 ## [2.23.0] — 2026-12-20
 
 - Run incremental OCR locally through OpenCode and reuse saved reviews for unchanged commits.
