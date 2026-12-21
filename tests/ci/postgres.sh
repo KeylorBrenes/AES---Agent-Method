@@ -25,6 +25,7 @@ jobs:
       - uses: actions/checkout@v7
       - run: |
           test ! -S /var/run/docker.sock
+          if PGPASSWORD=wrong psql -h 127.0.0.1 -p 55432 -U finanzas -d postgres -c "select 1"; then exit 1; fi
           PGPASSWORD=finanzas psql -h 127.0.0.1 -p 55432 -U finanzas -d postgres -v ON_ERROR_STOP=1 -c 'create table isolated(id int)'
           test ! -f broken
 YAML

@@ -150,6 +150,7 @@ def local_network(job, sandbox):
             yield job
             return
         docker(['docker', 'run', '-d', '--name', db, '--network', job,
+                '-e', 'POSTGRES_INITDB_ARGS=--auth-host=scram-sha-256',
                 '-e', 'POSTGRES_USER=' + config['user'], '-e', 'POSTGRES_PASSWORD=' + config['password'],
                 config['image'], '-p', str(port), '-c', 'listen_addresses=127.0.0.1'],
                stdout=subprocess.DEVNULL, check=True)
