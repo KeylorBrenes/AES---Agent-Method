@@ -33,6 +33,8 @@ for i in {1..12}; do node "$s/aes-items.mjs" allocate CH > "$tmp/id$i" & done
 wait
 test "$(sort -u "$tmp"/id* | grep -c '^CH-0[12][0-9]$')" = 12
 grep -qx CH-022 "$tmp"/id*
+chmod -x "$s/aes-wt.sh"
+wt run qa/US-009 -- git branch --show-current | grep -qx qa/US-009
 for i in 1 2; do
   git branch "qa/US-00$i"
   echo "{\"session_id\":\"s$i\"}" | CLAUDE_ENV_FILE="$tmp/env$i" bash "$h/session.sh"
@@ -49,6 +51,16 @@ test "$(git -C "$b" branch --show-current)" = qa/US-002
 echo "$b" > .aes/active-worktree
 hook s1 "$a" | reject bash "$h/subagent-gate.sh"
 hook s2 "$b" | bash "$h/subagent-gate.sh"
+acc="$b/tests/acceptance"
+mkdir -p "$acc/node_modules/.bin"
+echo '{"devDependencies":{"typescript":"1","prettier":"1"}}' > "$acc/package.json"
+touch "$acc/tsconfig.json"
+for tool in prettier tsc; do
+  printf '#!/bin/bash\nexit 1\n' > "$acc/node_modules/.bin/$tool"
+  chmod +x "$acc/node_modules/.bin/$tool"
+done
+hook s2 "$b" | reject bash "$h/subagent-gate.sh"
+rm -rf "$acc"
 hook s1 "$b" | reject bash "$h/subagent-gate.sh"
 hook s2 "$a" | reject bash "$h/worktree-remove.sh"
 reject wt close qa/US-001

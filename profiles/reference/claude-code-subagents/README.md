@@ -524,3 +524,21 @@ AppArmor and system path restrictions for nested mounts. Its API is available
 through a job-specific Unix socket. The host daemon socket stays outside the
 runner. Use trusted project code only. Nested images are removed with the job.
 Test the host with `bash tests/ci/docker-verify.sh` from the AES repository.
+
+### Local usage and cost estimates
+
+The item claim records AES_SESSION_ID in Git's common directory. At close,
+aes-metrics.mjs reads linked Claude transcripts and subagents, Codex session IDs
+from the costs ledger and OCR events from aes-reviews. For an older item pass
+`--claude-session <id> --start "YYYY-MM-DD HH:MM" --end "YYYY-MM-DD HH:MM"`
+in local time. Use one orchestrator session per item. Only aggregates belong
+in the record. Account quota changes may include concurrent sessions.
+
+Claude token counts are input/output/cache read/5-minute write/1-hour write.
+Standard API estimates for Opus and Sonnet 5.6 use
+[Anthropic pricing](https://platform.claude.com/docs/en/about-claude/pricing).
+Override or extend them in the main checkout's untracked `.aes/model-prices.json`
+with model IDs mapped to five USD-per-million rates in that order. Missing rates
+remain unknown. DeepSeek Flash uses AES_OC_LIST_PRICE and AES_OC_PEAK_UTC.
+Older reviews without timestamps or cache counters use base input/output rates.
+Estimates exclude subscription charges and external tools.

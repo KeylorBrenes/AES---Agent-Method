@@ -35,6 +35,7 @@ jobs:
           test -d .git
           test ! -e dirty
           test ! -S /var/run/docker.sock
+          test "$PIPX_BIN_DIR" = /usr/local/bin
           test -e base
       - if: ${{ github.event_name == 'pull_request' }}
         run: |
