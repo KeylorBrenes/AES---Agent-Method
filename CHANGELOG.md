@@ -2,6 +2,12 @@
 
 Entries from 2.0.0 on are in English; earlier ones are kept in Spanish, as published.
 
+## [2.23.3] — 2026-12-22
+
+- Run worktree helpers through Bash and expose pipx-installed Semgrep in local CI. The doctor verifies the runner image.
+- Reject missing commands as verification evidence in both RED and green checks. Run declared acceptance formatting and TypeScript checks before QA handoff.
+- Report linked Claude token estimates, observed Codex account quota and OCR usage at close.
+
 ## [2.23.2] — 2026-12-21
 
 Local PostgreSQL checks now require a password over loopback. Docker-based verification scripts get a disposable rootless daemon with its own Unix socket. See the reference profile for Linux requirements.
