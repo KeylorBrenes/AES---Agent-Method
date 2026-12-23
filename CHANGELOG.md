@@ -2,6 +2,12 @@
 
 Entries from 2.0.0 on are in English; earlier ones are kept in Spanish, as published.
 
+## [2.23.4] — 2026-12-22
+
+- Scope orchestrator instructions to the main session. Retry an empty BLOCKED programming or QA turn once and preserve the selected Codex model and effort. Record observed turn models from local sessions.
+- Release native verifier and auditor worktrees at successful handoff. Count each failure control once.
+- Set 30-second OpenSSH keepalives during local preflight setup for SSH pushes without a custom transport.
+
 ## [2.23.3] — 2026-12-22
 
 - Run worktree helpers through Bash and expose pipx-installed Semgrep in local CI. The doctor verifies the runner image.
