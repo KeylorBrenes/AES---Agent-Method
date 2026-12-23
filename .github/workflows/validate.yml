@@ -51,6 +51,7 @@ jobs:
           bash tests/ci/run.sh
           bash tests/ci/local-review.sh
           bash tests/ci/closure.sh
+          bash tests/ci/stabilization.sh
       - name: Valid JSON and YAML
         run: |
           shopt -s nullglob
