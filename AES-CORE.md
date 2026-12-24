@@ -987,6 +987,27 @@ unexpected failures separately. Run both suites green on final code, persist
 minimal counterexamples and record the replay command. Verifier checks both
 reports, risk changes and independent expected results.
 
+
+### Sequence and mutation checks after GREEN
+For changed rules with persistent state, retries or interacting operations,
+QA specifies commands, preconditions and observable invariants. The programmer
+uses the stack's property framework to generate valid sequences and compares
+each step to an independent model (for example, a journal instead of a balance
+counter). Include repeated and distinct identities with equal payloads. Record
+the seed and preserve minimized failures as ordinary regression tests.
+
+For changed business decisions or state transitions, the verifier runs the
+focused suite on a clean baseline, then challenges each changed invariant with
+a plausible single behavioral change in a disposable copy. Use the stack's
+mutation tool or a reviewed local fixture. Never mutate the working tree or
+accept arbitrary commands from proposals. Reuse dependencies, isolate outputs
+and rerun the clean control. Only a relevant assertion failure counts as caught.
+A survivor requires a stronger test or recorded proof of equivalent behavior.
+Build errors, timeouts, stale binaries and zero matching tests are inconclusive
+and must be resolved before claiming success. Record target, baseline revision,
+seed, result and replay command. Reuse evidence only for identical inputs.
+This is a focused check at closure, never a full campaign on each push.
+
 ### 3.2 Test code is code: shared helpers (2.6.2)
 
 A helper that two test files need (signing in, a field's locator, the accessibility report, the test server) lives in **one** shared module of its suite (for Playwright, `tests/acceptance/support/`; for Rust's integration tests, `tests/common/`) and is imported. Copied, every new suite drags the previous one's helpers along: in aes-todo, seven helpers were repeated in two to four acceptance files, and a one-point story's `qa/` PR had 633 lines of tests, which makes the PR longer to read without testing anything more (US-003). The guard fails a change whose new top-level helper already exists in another test file of the same suite (05 §10); moving it to the shared module is a `struct:` commit.

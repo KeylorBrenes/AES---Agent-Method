@@ -23,3 +23,13 @@ It never executes a model's replay instructions. For per-model coverage run
 The labels describe observed input classes, not a general ranking. A zero
 cursor is an important boundary because truthiness can disable filtering.
 This exercise does not invoke external providers, PR automation or live CI.
+
+## P2 stateful Rust example
+From the AES root, prepare dependencies with
+`cargo fetch --locked --manifest-path tests/adversarial/state/Cargo.toml`.
+Run `python3 tests/adversarial/state/check.py` offline. Three fixed seeds exercise
+256 sequences each on the unchanged implementation. Four local variants should
+pass the isolated example but fail the sequence property on each seed. The
+runner prints the reduced witnesses and deletes the temporary build directory.
+This fixture illustrates a method. Consumer projects supply their own domain
+models and targeted mutations.

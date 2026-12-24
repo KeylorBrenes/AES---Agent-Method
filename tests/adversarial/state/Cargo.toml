@@ -1,0 +1,6 @@
+[package]
+name = "aes-state-example"
+version = "0.1.0"
+edition = "2021"
+[dev-dependencies]
+proptest = "1"

@@ -210,3 +210,23 @@ After checking the actual observed value, a trusted adapter must emit exactly
 `AES_ASSERT_PASS <case-id>` and exit 0 on success. Infrastructure errors exit 2.
 Do not echo model output as evidence. Do not run model-supplied replay strings.
 Reject unresolved oracle conflicts. Keep preserved properties outside RED.
+
+### Sequence and mutation checks after GREEN
+For changed rules with persistent state, retries or interacting operations,
+QA specifies commands, preconditions and observable invariants. The programmer
+uses the stack's property framework to generate valid sequences and compares
+each step to an independent model (for example, a journal instead of a balance
+counter). Include repeated and distinct identities with equal payloads. Record
+the seed and preserve minimized failures as ordinary regression tests.
+
+For changed business decisions or state transitions, the verifier runs the
+focused suite on a clean baseline, then challenges each changed invariant with
+a plausible single behavioral change in a disposable copy. Use the stack's
+mutation tool or a reviewed local fixture. Never mutate the working tree or
+accept arbitrary commands from proposals. Reuse dependencies, isolate outputs
+and rerun the clean control. Only a relevant assertion failure counts as caught.
+A survivor requires a stronger test or recorded proof of equivalent behavior.
+Build errors, timeouts, stale binaries and zero matching tests are inconclusive
+and must be resolved before claiming success. Record target, baseline revision,
+seed, result and replay command. Reuse evidence only for identical inputs.
+This is a focused check at closure, never a full campaign on each push.

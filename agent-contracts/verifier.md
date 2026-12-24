@@ -57,3 +57,5 @@ The report is written in the project's language (`AES_LANG`); the result keyword
 
 ## Risk review (AES 05 §3.1)
 Check both reports, classification and the architect’s boundary decision. Require an independent oracle.
+
+For changed state or business rules, apply AES 05 §3.1 sequence and mutation checks after GREEN. Require reproducible evidence for survivors and the clean control.
