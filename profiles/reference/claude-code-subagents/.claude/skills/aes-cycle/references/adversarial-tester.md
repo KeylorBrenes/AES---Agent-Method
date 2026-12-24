@@ -1,6 +1,10 @@
 # Three independent passes before RED
 
-The orchestrator uses the project's approved QA provider for all three passes.
+Resolve `bash .claude/scripts/aes-bind.sh adversarial` for all three passes.
+Use the approved QA provider unless AES_BIND_ADVERSARIAL explicitly selects
+claude or codex. This is a tool-free review session, separate from the QA writer.
+Launch the resolved model and effort explicitly in a fresh session per pass.
+Verify the actual binding before accepting each report. Never inherit a task override.
 Claude uses claude-sonnet-5-6 with medium effort. Codex uses gpt-6.2-sol
 with medium effort. These are policy choices, not a claim of equal quality.
 Never switch providers silently. Report an unavailable binding as BLOCKED.

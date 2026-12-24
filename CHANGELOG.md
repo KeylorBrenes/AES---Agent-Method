@@ -2,6 +2,12 @@
 
 Entries from 2.0.0 on are in English; earlier ones are kept in Spanish, as published.
 
+## [2.24.0] — 2026-12-24
+
+- Require independent design, review and challenge for classified code changes. Keep QA writing on its configured model. Review uses Sonnet 5.6 or GPT-6.2 Sol at medium effort. OpenCode QA projects must explicitly choose an approved review provider with AES_BIND_ADVERSARIAL.
+- Check structured proposals, conflicting expectations and protected adversarial RED/GREEN evidence.
+- Add stateful testing and targeted mutation guidance. Bound local libFuzzer campaigns for applicable targets with Linux user systemd and shared corpus storage.
+
 ## [2.23.4] — 2026-12-22
 
 - Scope orchestrator instructions to the main session. Retry an empty BLOCKED programming or QA turn once and preserve the selected Codex model and effort. Record observed turn models from local sessions.
