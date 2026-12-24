@@ -25,3 +25,6 @@ It defines the observable entry point QA will write the tests against: an endpoi
 
 ## Delivery
 Context, the requirement that motivates the change, the interface contract (if applicable), simple alternatives, impacts, risks, migration/compatibility, reversibility, suggested change surface and the approval needed.
+
+## Risk review (AES 05 §3.1)
+Specify domain invariants and the reference oracle. Decide whether a boundary candidate is applicable.

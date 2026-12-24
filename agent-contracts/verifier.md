@@ -54,3 +54,8 @@ Each finding must include its origin (from the task or pre-existing), **type** (
 The report is written in the project's language (`AES_LANG`); the result keywords (`PASS`, `FAIL`, `BLOCKED`) are always in English.
 
 **Re-verification** (after a FAIL cycle): it checks all the automatic evidence again (the new commit's CI, or re-running it), but limits the manual test to what the cycle changed (`git diff <verified commit>..HEAD`) plus a brief regression pass over the task's flows. A new finding outside what changed is reported with its type and severity like any other, flagged as "outside the cycle's change". For failures in holdout tests, the report that reaches the programmer includes the criterion ID and the observed behaviour, not the test's code. Pre-existing defects found in the manual test are recorded as T1 with a severity.
+
+## Risk review (AES 05 §3.1)
+Check both reports, classification and the architect’s boundary decision. Require an independent oracle.
+
+For changed state or business rules, apply AES 05 §3.1 sequence and mutation checks after GREEN. Require reproducible evidence for survivors and the clean control.

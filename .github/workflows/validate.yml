@@ -51,6 +51,11 @@ jobs:
           bash tests/ci/run.sh
           bash tests/ci/local-review.sh
           bash tests/ci/closure.sh
+          bash tests/ci/adversarial.sh
+          python3 tests/test_cases.py
+          python3 tests/test_risk.py
+          python3 tests/test_fuzz.py
+          python3 tests/adversarial/cycle.py
           bash tests/ci/stabilization.sh
       - name: Valid JSON and YAML
         run: |

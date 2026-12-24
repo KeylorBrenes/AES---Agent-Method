@@ -1,0 +1,5 @@
+Do not use tools. Independent QA. For each case give exactly one high-value missing test with concrete inputs, sequence, oracle and bug detected. No implementation. Max 320 words combined.
+A. A form has name and sender list. POST returns 422 with localized detail on invalid input. UI must focus the affected control independently of localization. Existing tests check status and message.
+B. Account list refreshes asynchronously on open and after save. Existing tests check initial load and creating one entity separately. New records must remain visible after refresh.
+C. Synthetic ledger in integer cents. An internal transfer is atomic and repeat requests with same operation ID have one effect. Existing tests cover success and sequential replay. Give an invariant stronger than checking total.
+D. Static title spelling corrected and exact string asserted. No other behavior changed. Return NONE if no extra test is warranted.

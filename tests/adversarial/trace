@@ -1,0 +1,5 @@
+No tools. Output only one JSON object, no markdown. Generate compact adversarial tests for a synthetic financial desktop app. There is no DOM. No implementation available.
+"refresh": an array of up to 5 event strings. Opening starts read A of the current empty list. "save" commits row X and starts read B. "A" or "B" delivers that read's snapshot once. The display should ultimately show current data. Pick one legal sequence including all three events likely to expose defects.
+"fields": array of objects with name (string), senders (list of email strings), expected (invalid field key as string). POST must identify the incorrect control. Provide two unambiguous independent invalid cases. Names must contain non-whitespace. At least one sender required.
+"ledger": array of [from,to,cents,id] tuples for a simultaneous batch testing retry semantics, starting balances A=1000, B=0. Provide expected final balances in "balances" object. The same operation ID is applied once.
+"extra": number of new tests required for an already fully asserted static heading typo.

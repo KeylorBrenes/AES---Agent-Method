@@ -52,3 +52,5 @@ If the task introduces a state (error, loading, editing), cover with technical t
 
 ## Delivery
 Initial baseline, files/diff (production and tests separately), commits, the tests actually run with their output, justification of any guard alert, decisions/assumptions, out-of-scope changes detected, risks and proposed status (`In Review` or `BLOCKED`).
+
+For stateful rules, compare generated operation sequences against an independent model after every step (AES 05 §3.1). Preserve minimized regressions.
