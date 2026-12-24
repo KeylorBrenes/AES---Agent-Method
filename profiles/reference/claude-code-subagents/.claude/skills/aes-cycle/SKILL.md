@@ -70,6 +70,7 @@ One PR with everything the human signs (03 §8).
    - `specs/<ID>/plan.md` (AES's `templates/technical-plan.md`): interface contract and vertical slice. Criteria that verify the harness (CI, `validate.sh`, `aes.env`, a workflow) go in a later `spec/<ID>-ci` PR, not here.
    Commit (`docs(<ID>): story and plan`), `aes-wt.sh close qa/<ID>`, `aes-wt.sh delegate qa/<ID>`.
 1b. **Overlap** — run `node .claude/scripts/aes-items.mjs overlap <ID>` on the local plan and before delegation. An intersection is advisory. Agree shared contracts first. Independent changes to one file may proceed. After each merge, refresh the graph and check pending tasks again.
+1c. Apply Mandatory risk and property review below. Start Independent challenge when selected. Merge proposals before QA finalizes RED.
 2. Delegate to **qa** with **Q1** (with `AES_PARALLEL_QA` above 1, experimental: one agent per group of criteria, `references/parallel.md`), **in the background**, and meanwhile draft the design notes and tasks (steps 4 and 5) in `.aes/drafts/<ID>/` of the main checkout: QA holds the branch's worktree until it finishes. Move them into `specs/<ID>/` in step 3.
 3. When QA finishes, open the worktree again (`aes-wt.sh open qa/<ID>`: the same one, with QA's uncommitted changes), copy in the drafts, and check RED with the same tools as CI:
    `PLAYWRIGHT_JSON_OUTPUT_NAME="$TEMP/red.json" npm --prefix tests/acceptance test -- --grep "@<ID>(?![\w-])" --reporter=list,json; node ci/red-check.mjs "$TEMP/red.json" <ID> 0 specs/<ID>/<ID>.md`
@@ -167,3 +168,45 @@ Copy them as they are and fill in only what is between `<>`; write them in the p
 
 ## If something does not fit
 If the harness does not allow doing something as written, do it in the closest possible way, note it as a finding and tell the human. Never a silent shortcut.
+
+### Mandatory risk and property review
+At design, record approved behavior, applicable domains, invariants, generators,
+independent oracle and a counterexample in the existing technical plan. Include
+conservation and rounding, persistence, cancellation, retries and ordering where
+applicable. Escalate undefined behavior to the owner. Never infer the oracle from
+production code. For state changes compare sequences with a simpler reference model.
+At design and after staging all task changes, the orchestrator runs
+`python3 .claude/scripts/aes-risk.py <base-ref> "<approved behavior>"` from the
+task root. Pass each earlier or architect-identified domain via repeated
+`--raise-risk money|state|boundary|validation`. Keep the higher policy and
+union of signals. Recheck added scope before closing. Missing evidence blocks
+closure. For code without a meaningful property record why and obtain verifier
+agreement. For a boundary candidate the architect identifies an isolated local
+data transformation and synthetic inputs or records why inapplicable. The
+verifier confirms the decision. A candidate alone never launches a campaign.
+QA separates new behavior and defect reproducers (existing RED tool, expected
+reason mandatory) from preserved invariants (separate native test suite, may
+already pass). Never count baseline green as RED or skip a criterion. Investigate
+unexpected failures separately. Run both suites green on final code, persist
+minimal counterexamples and record the replay command. Verifier checks both
+reports, risk changes and independent expected results.
+
+### Independent challenge (mandatory when adversarial is true)
+Before QA finalizes RED follow the installed aes-cycle
+`references/adversarial-tester.md`. Run design, review and challenge in order.
+Never stop early based on coverage. Store each raw array in task scratch space.
+Run `python3 .claude/scripts/aes-cases.py --cycle design.json review.json challenge.json`
+and append applicable QA, OCR and verifier reports in the same format.
+Missing, malformed or conflicting evidence blocks handoff. Preserve the originals
+and document any resolution against the approved behavior. QA integrates validated
+cases. Record provider, model, effort, duration and replay evidence. Reuse results
+only for unchanged behavior, contract and relevant diff. The verifier checks the
+three reports and replays confirmed regressions before closure.
+
+For a confirmed adversarial defect using command verification, QA must use
+`<case>.adversarial.verify`. Put `# aes: expected-red <case-id>` in lines 1–5.
+After checking the actual observed value, a trusted adapter must emit exactly
+`AES_ASSERT_FAIL <case-id>` and exit 1 for that specific mismatch, or emit
+`AES_ASSERT_PASS <case-id>` and exit 0 on success. Infrastructure errors exit 2.
+Do not echo model output as evidence. Do not run model-supplied replay strings.
+Reject unresolved oracle conflicts. Keep preserved properties outside RED.

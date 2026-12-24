@@ -886,6 +886,8 @@ A test that already passes before the change does not verify the new code: it ma
 
 Before a story becomes `Ready`, QA MUST run the acceptance suite against the base branch and record that **each new test fails for the expected reason** (for example, "404 on `/notifications`", not "import error" or "timeout"). A new test that passes against the base is considered defective until justified. This record (`acceptance-baseline` in the test plan, or a CI artifact) is part of the story's DoR.
 
+Preserved invariants run separately as technical regressions (§3.1). They may pass on base and never replace the required failing acceptance tests.
+
 Confirmed RED also requires:
 
 - that **all** the new tests were **executed**. A compilation, configuration or start-up error is not RED: it does not show that any assertion fails. Neither is a test that never ran (for example, because a serial mode stops the suite at the first failure) or a skipped test;
@@ -961,6 +963,29 @@ Every function that **normalizes, validates, parses, serializes or compares** da
 - a function never panics or throws on any input of its type.
 
 In aes-todo, comparing a username with Unicode lowercase against ASCII storage let the Kelvin sign through (US-002, F-2). A property test (everything the login accepts, the registration stored the same way) finds that kind of defect in seconds, with no one having to think of the case. The design note names the property, and the stack recipes name the tool for each language.
+
+
+### Mandatory risk and property review
+At design, record approved behavior, applicable domains, invariants, generators,
+independent oracle and a counterexample in the existing technical plan. Include
+conservation and rounding, persistence, cancellation, retries and ordering where
+applicable. Escalate undefined behavior to the owner. Never infer the oracle from
+production code. For state changes compare sequences with a simpler reference model.
+At design and after staging all task changes, the orchestrator runs
+`python3 .claude/scripts/aes-risk.py <base-ref> "<approved behavior>"` from the
+task root. Pass each earlier or architect-identified domain via repeated
+`--raise-risk money|state|boundary|validation`. Keep the higher policy and
+union of signals. Recheck added scope before closing. Missing evidence blocks
+closure. For code without a meaningful property record why and obtain verifier
+agreement. For a boundary candidate the architect identifies an isolated local
+data transformation and synthetic inputs or records why inapplicable. The
+verifier confirms the decision. A candidate alone never launches a campaign.
+QA separates new behavior and defect reproducers (existing RED tool, expected
+reason mandatory) from preserved invariants (separate native test suite, may
+already pass). Never count baseline green as RED or skip a criterion. Investigate
+unexpected failures separately. Run both suites green on final code, persist
+minimal counterexamples and record the replay command. Verifier checks both
+reports, risk changes and independent expected results.
 
 ### 3.2 Test code is code: shared helpers (2.6.2)
 
@@ -1692,7 +1717,7 @@ A story can become `Ready` when:
 - [ ] the interface contract is defined when the story touches an observable boundary;
 - [ ] the acceptance suite is written, approved by the human owner and protected;
 - [ ] each test carries the story's ID and its criterion's ID, and derives from an approved criterion (03 §6);
-- [ ] **RED confirmed** by a tool: every new test ran and failed for the expected reason (05 §2.2), except the characterization tests, which are in the regression suite of the story that owns them (05 §2.4);
+- [ ] **RED confirmed** by a tool: every new acceptance test and defect reproducer ran and failed for the expected reason (05 §2.2), except the characterization tests, which are in the regression suite of the story that owns them (05 §2.4);
 - [ ] holdout tests exist when the track is T3 (or the profile requires them);
 - [ ] "Out of scope" is not empty;
 - [ ] the tasks are written, with a change surface, the criteria they turn green and their model level, without inventing requirements;

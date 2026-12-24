@@ -59,3 +59,37 @@ Coordinate the AES cycle and keep product, backlog, architecture, agents and evi
 
 ## Output format
 Status, track, goal, items/tasks, agents invoked, diffs/commits, what CI ran and with which result, guard alerts, verification, new defects with severity, recorded decisions, risks, blocks, pending approvals and new failure-log entries. Brief: the orchestrator's output is the most expensive part of the cycle.
+
+### Mandatory risk and property review
+At design, record approved behavior, applicable domains, invariants, generators,
+independent oracle and a counterexample in the existing technical plan. Include
+conservation and rounding, persistence, cancellation, retries and ordering where
+applicable. Escalate undefined behavior to the owner. Never infer the oracle from
+production code. For state changes compare sequences with a simpler reference model.
+At design and after staging all task changes, the orchestrator runs
+`python3 .claude/scripts/aes-risk.py <base-ref> "<approved behavior>"` from the
+task root. Pass each earlier or architect-identified domain via repeated
+`--raise-risk money|state|boundary|validation`. Keep the higher policy and
+union of signals. Recheck added scope before closing. Missing evidence blocks
+closure. For code without a meaningful property record why and obtain verifier
+agreement. For a boundary candidate the architect identifies an isolated local
+data transformation and synthetic inputs or records why inapplicable. The
+verifier confirms the decision. A candidate alone never launches a campaign.
+QA separates new behavior and defect reproducers (existing RED tool, expected
+reason mandatory) from preserved invariants (separate native test suite, may
+already pass). Never count baseline green as RED or skip a criterion. Investigate
+unexpected failures separately. Run both suites green on final code, persist
+minimal counterexamples and record the replay command. Verifier checks both
+reports, risk changes and independent expected results.
+
+### Independent challenge (mandatory when adversarial is true)
+Before QA finalizes RED follow the installed aes-cycle
+`references/adversarial-tester.md`. Run design, review and challenge in order.
+Never stop early based on coverage. Store each raw array in task scratch space.
+Run `python3 .claude/scripts/aes-cases.py --cycle design.json review.json challenge.json`
+and append applicable QA, OCR and verifier reports in the same format.
+Missing, malformed or conflicting evidence blocks handoff. Preserve the originals
+and document any resolution against the approved behavior. QA integrates validated
+cases. Record provider, model, effort, duration and replay evidence. Reuse results
+only for unchanged behavior, contract and relevant diff. The verifier checks the
+three reports and replays confirmed regressions before closure.
