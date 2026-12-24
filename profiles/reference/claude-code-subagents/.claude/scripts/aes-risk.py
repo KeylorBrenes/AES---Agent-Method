@@ -7,7 +7,7 @@ import subprocess
 RULES = {
     "money": r"balance|saldo|monet|transfer|currency|amount|importe|redonde|rounding|decimal|dinero",
     "state": r"concurr|retry|reintent|idempoten|async|await|transaction|transacci|atomic|race|carrera|estado|state|migration|persist",
-    "boundary": r"parse|deserial|decode|importer|importador|csv|codec|lector|json|format reader",
+    "boundary": r"parse|serializ|serialis|serde|decode|decodific|importer|importador|csv|codec|\blector\b|\bjson\b|format reader",
     "validation": r"valid|normaliz|serializ|compare|comparar|formulario|422",
 }
 

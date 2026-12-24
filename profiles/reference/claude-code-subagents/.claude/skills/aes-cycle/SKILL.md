@@ -230,3 +230,24 @@ Build errors, timeouts, stale binaries and zero matching tests are inconclusive
 and must be resolved before claiming success. Record target, baseline revision,
 seed, result and replay command. Reuse evidence only for identical inputs.
 This is a focused check at closure, never a full campaign on each push.
+
+### P3 local robustness campaigns
+The architect names the changed pure parser, decoder or serializer, its round-trip
+or domain invariant, synthetic seeds and reviewed libFuzzer executable in the plan.
+The verifier checks applicability even when automated classification missed it.
+For unrelated changes record why no target applies. For an applicable change run
+`python3 .claude/scripts/aes-fuzz.py task <binary> <seed-directory>` after GREEN,
+then use `closure` on the integrated revision before closure. Use `scheduled`
+for separate maintenance runs only. The budgets are 15, 60 and 600 seconds.
+Do not repeat unchanged campaigns on push. Key evidence by source revision,
+target digest, seed set and phase. Rebuild the target after source changes.
+Use trusted local CPU-only adapters, never network clients, production data or
+generated shell commands. Linux user systemd limits the campaign to 80% of
+one core, 1 GiB and 32 tasks. One campaign per user runs across checkouts.
+Keep build work under existing project controls. The runner shares only
+successful corpus entries between worktrees in the same Git repository.
+Exit 75 defers under pressure. Missing isolation or instrumentation, timeouts
+and resource failures block evidence. Do not count them as product defects.
+Replay a saved failure on the exact target, reduce to a minimal example and
+add a regression before closing. A passing campaign proves only the tested
+invariant for the explored inputs. Never use it to skip independent review.
