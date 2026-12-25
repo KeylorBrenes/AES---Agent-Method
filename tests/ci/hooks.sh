@@ -59,6 +59,9 @@ for role in programmer mechanic verifier auditor qa ""; do
 done
 allow "the verifier refutes a finding" verifier "bash .claude/scripts/aes-ocr.sh refute 59176df199d99b48 'Masked hides it' crates/store/a.rs:1-1"
 block "who wrote the code does not refute the review" programmer "bash .claude/scripts/aes-ocr.sh refute 59176df199d99b48 'no' crates/store/a.rs:1-1" "verifier"
+block "a wait that needs the verifier's own PASS to end" verifier 'gh pr checks 3 --watch --interval 20' "aes-ci.sh"
+block "the same, from the orchestrator" "" 'gh pr checks --watch 3' "aes-ci.sh"
+allow "the checks, without waiting" verifier 'gh pr checks 3'
 allow "one read of CI" verifier $'gh pr view 1\n'
 allow "one read of CI, shortened (Akashic_finance, 9 refusals)" verifier 'gh run view 50657960563 --json headSha,jobs 2>&1 | head -60'
 allow "one read of CI, filtered" verifier "gh run view 5 --log 2>/dev/null | grep -E 'test result|FAIL' | tail -n 5"

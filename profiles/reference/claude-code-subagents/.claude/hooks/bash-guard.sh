@@ -125,6 +125,13 @@ if [[ -z "$AES_ROLE" && "$cmd" =~ (^|[;&|[:space:]])git([[:space:]]+-C[[:space:]
   fi
 fi
 
+# It waits for every check, aes/verifier included, which only the verifier's report ends (2.25.0: a verifier hung on it).
+watch_re='(^|[;&|[:space:]])gh[[:space:]]+pr[[:space:]]+checks[^;&|]*[[:space:]]--watch'
+if [[ "$cmd" =~ $watch_re ]]; then
+  aes_block "gh pr checks --watch never ends on a task's PR: it also waits for aes/verifier." \
+    "bash .claude/scripts/aes-ci.sh <PR number> (it waits for the rest)." "${BASH_REMATCH[0]}"
+fi
+
 # The verifier's reads are one command per call (2.18.1, Akashic_finance FL-BUG-001-4: "gh pr checks 24; gh pr view …"
 # was refused as "publishing", and the verifier re-ran everything instead of reading CI).
 if [[ "$AES_ROLE" == verifier && $verifier_reads_ci -eq 0 && "$cmd" =~ (^|[;&|[:space:]])gh[[:space:]]+(run[[:space:]]+(view|list)|pr[[:space:]]+(view|checks|diff)) && ! "$cmd" =~ $gh_write_re ]]; then
