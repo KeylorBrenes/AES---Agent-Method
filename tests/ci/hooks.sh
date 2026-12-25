@@ -175,6 +175,7 @@ echo "The contracts say the same as the hooks"
 for f in "$profile"/.claude/agents/{programmer,mechanic,qa,verifier}.md "$profile"/../../../agent-contracts/{programmer,mechanic,qa-test-designer,verifier}.md; do
   check "$f: a refusal with a way out is a correction, not a blocker" grep -q 'Do this instead' "$f"
 done
+# shellcheck disable=SC2016
 check "its mutations have no brace that Claude Code asks about" bash -c '! grep -q "^ *{\"test\"" "$1"' _ "$profile/.claude/agents/verifier.md"
 check "the verifier mutates with aes-mutate.py" grep -q 'aes-mutate\.py' "$profile/.claude/agents/verifier.md"
 old_rule=$(grep -nE 'refuses something you need, report BLOCKED' "$profile"/.claude/scripts/*.sh)
