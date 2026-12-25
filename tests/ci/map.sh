@@ -93,6 +93,10 @@ has "visible in the crate" 'pub(crate) unsafe fn raw()' outline
 has "a macro" 'macro_rules! money' outline
 hasnt "what is private" 'private_helper' outline
 hasnt "the tests" 'only_in_tests' outline
+mkdir -p zz; echo 'const hidden = 1' > zz/a.ts; echo 'export const shown = 1' > zz/b.ts; git add zz; git commit -qm zz
+check "a file without signatures does not end the list" bash -c 'bash .claude/scripts/aes-outline.sh HEAD zz | grep -q "export const shown"'
+check "a long one is cut without failing" bash -c 'AES_OUTLINE_MAX=8 bash .claude/scripts/aes-outline.sh HEAD . > "$1"' _ "$tmp/cut"
+check "and says so" grep -q 'more lines' "$tmp/cut"
 
 echo "The map"
 check "it installs the fixed version" map install

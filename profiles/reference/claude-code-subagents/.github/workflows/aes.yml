@@ -8,7 +8,7 @@
 #   qa/<ID>           stabilization gate + build/test + RED of the tests of <ID> (with traceability)
 #                     and of its new verification commands + the regression of accepted items (green)
 #   chore/<ID>-…      T0 maintenance (04 §10): build/test + the audit (blocking if it changes dependencies)
-#                     + a warning if it changes code
+#                     + a warning if it changes code + the regression of accepted items (AES's update is one)
 #   task/<ID>/<TASK>  (or an integration group, task/<ID>/TASK-001+TASK-002) invalidate old approvals + gate (Critical only) + guard (from the base)
 #                     + build/test + SAST of what is new
 #                     + the task's criteria (.criteria; without it, the whole item)

@@ -76,6 +76,6 @@ signatures() {  # signatures <path> : prints the file's public signatures at <re
     dir=$(dirname "$f")
     if [[ "$dir" != "$current_dir" ]]; then echo; echo "## $dir/"; current_dir="$dir"; fi
     echo "- $(basename "$f")"
-    signatures "$f"
+    signatures "$f" || true  # grep finds none in a file with nothing public
   done <<< "$files"
-} | head -n "$max"
+} | awk -v max="$max" 'NR <= max { print } END { if (NR > max) print "… " NR - max " more lines: name fewer paths, or raise AES_OUTLINE_MAX" }'

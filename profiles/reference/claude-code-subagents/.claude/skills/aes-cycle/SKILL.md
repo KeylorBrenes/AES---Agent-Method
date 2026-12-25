@@ -153,7 +153,7 @@ Copy them as they are and fill in only what is between `<>`; write them in the p
 **P1 — Implementing a task**
 > Project language: `<AES_LANG>`. Task `<ID>/<TASK>`. You work in your own worktree of `task/<ID>/<TASK>`. Read `specs/<ID>/<TASK>.md`, `specs/<ID>/<TASK>.scope` and `specs/<ID>/<TASK>.criteria` if it exists, and follow your contract and the task's commit plan.
 
-**V1 and V1r, required** — Append: "Start `bash .claude/scripts/aes-ocr.sh review` once alongside your independent checks and collect it before your verdict. Confirm or refute actionable findings in the same report. Reuse prior evidence for unchanged IDs only when supplied and still applicable." Include the previous findings and their evidence on V1r.
+**V1 and V1r, required** — Append: "Start `bash .claude/scripts/aes-ocr.sh review` once alongside your independent checks and collect it before your verdict. Confirm or refute actionable findings in the same report, and record each one you refute with `bash .claude/scripts/aes-ocr.sh refute` (your contract, step 3), or the next review raises it again. Reuse prior evidence for unchanged IDs only when supplied and still applicable." Include the previous findings and their evidence on V1r.
 
 **V1 — Verifying a task**
 > Project language: `<AES_LANG>`. Verify the task `<ID>/<TASK>` on the current branch against its specification, following your contract. CI: PR `#<n>`, run `<run link>` on commit `<sha>` (`<steps and result>`); if it is green on that commit, do not re-run validate.sh or the regression (your contract, step 1). Points of attention (facts, not conclusions; optional, 3 at most, plus the second review's High and Medium findings): `<commit or file — what changed>`; `<R-n — severity, file:line, the finding's text>`.

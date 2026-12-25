@@ -115,9 +115,10 @@ PY
 mkdir -p specs/US-001; printf '| ID | Title | Severity | Status |\n|---|---|---|---|\n| US-001 | a | | Accepted |\n' > docs/backlog.md
 printf '#!/usr/bin/env bash\ngrep -q "" .github/workflows/aes.yml && test -x target/debug/server\n' > specs/US-001/US-001-AC-01.verify
 printf '#!/usr/bin/env bash\ngrep -q "" .github/workflows/aes.yml && ! grep -q "^stack_task" ci/stack.sh\n' > specs/US-001/US-001-AC-02.verify
+printf '#!/usr/bin/env bash\ngrep -q "" .github/workflows/aes.yml && sleep 30\n' > specs/US-001/US-001-AC-03.verify
 echo US-001 > specs/regression; git add -A; git commit -qm project
 git clone -q --bare . "$tmp/q.git"; git remote add origin "$tmp/q.git"; git fetch -q origin
-bash "$aes/scripts/aes-update.sh" --aes "$tmp/aes" --no-pr --no-agent --force "$tmp/q" > "$tmp/update" 2>&1
+AES_VERIFY_TIMEOUT=3 bash "$aes/scripts/aes-update.sh" --aes "$tmp/aes" --no-pr --no-agent --force "$tmp/q" > "$tmp/update" 2>&1
 new=$(git show chore/aes-2.25.0:ci/stack.sh 2>/dev/null)
 # shellcheck disable=SC2016
 check "it has the Rust stack_task" grep -q 'aes-crates.sh "$1"' <<< "$new"
@@ -125,6 +126,7 @@ check "and not the example's of another stack" bash -c '! grep -q "web/" <<< "$1
 check "only one" test "$(grep -c '^stack_task()' <<< "$new")" = 1
 check "a check the update breaks is announced" grep -q 'US-001-AC-02.verify fails on the updated tree' "$tmp/update"
 check "one that fails without it too is not blamed on it" bash -c '! grep -q "AC-01.verify fails on the updated" "$1" && grep -q "AC-01.verify.*without the update" "$1"' _ "$tmp/update"
+check "one with no time to end is not checked, and not blamed" grep -q 'AC-03.verify did not end in 3 s.*not checked here' "$tmp/update"
 (( failed == 0 )) || tail -n 60 "$tmp/update"
 
 echo; echo "stack_task: $pass passed, $failed failed."

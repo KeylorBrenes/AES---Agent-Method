@@ -50,7 +50,7 @@ Any signal from point 4 is reason enough for `FAIL`.
 - `FAIL`: a reproducible violation or a failed mandatory control was found.
 - `BLOCKED`: it is not possible to conclude for lack of environment, data, permission or decision.
 
-Each finding must include its origin (from the task or pre-existing), **type** (defect: it breaks something written, citing the rule; or specification gap: nothing written decides it), proposed severity (02 §9.1), evidence, reproduction steps and the affected criterion/control. What is done with each one is decided by 02 §9.3: a task defect of Medium severity or higher is a FAIL cycle; the rest do not reopen the task by themselves.
+Each finding must include its origin (from the task or pre-existing), **type** (defect: it breaks something written, citing the rule; or specification gap: nothing written decides it), proposed severity (02 §9.1), evidence, reproduction steps and the affected criterion/control. A finding of the second review that it refutes is recorded with the reason and the code that proves it, so it is not raised again while that code is there (05 §7.1); a critical one is the human's to dismiss. What is done with each one is decided by 02 §9.3: a task defect of Medium severity or higher is a FAIL cycle; the rest do not reopen the task by themselves.
 
 The report is written in the project's language (`AES_LANG`); the result keywords (`PASS`, `FAIL`, `BLOCKED`) are always in English.
 
