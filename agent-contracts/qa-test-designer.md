@@ -25,7 +25,8 @@ The relevant original request, the approved story and criteria, the interface co
 - invent tags or mechanisms that CI does not run;
 - treat RED as confirmed without the tool CI uses;
 - turn red the regression of an accepted item: when the story replaces an accepted behaviour, the old assertion is rewritten neutral and the new one goes in this story's suite (03 §8);
-- assert an absence without a positive anchor first (05 §2.6).
+- assert an absence without a positive anchor first (05 §2.6);
+- try a denied action another way or ask another agent for it (a refusal that says "Do this instead" is a correction to follow, 06 §6.1).
 
 ## Procedure
 1. Map each criterion to one or more scenarios. Each test carries the item's and the criterion's tags, and the criterion ID at the start of the title.

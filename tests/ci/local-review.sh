@@ -116,4 +116,45 @@ echo '{' >> .git/aes-reviews/incomplete.jsonl
 node "$metrics" US-001 --write > "$tmp/metrics" 2> "$tmp/warn"
 grep -q 'Incomplete AES metric skipped' "$tmp/warn"
 test "$(grep -c 'OCR deepseek' docs/records/US-001.md)" = 1
+
+# A refuted finding stays refuted while the code its refutation quotes is there (2.25.0). Before, a review that
+# started over (dev merged in) asked for the same refutation again (Akashic_finance US-003, 59176df199d99b48).
+git config --unset aes.ocrModel
+git switch -q dev; git switch -qc task/US-001/TASK-002
+printf 'struct Account {\n  last4: Masked,\n}\n\nfn other() {}\n' > c.rs
+printf 'impl Debug for Masked {\n  hidden\n}\n' > masked.rs
+git add .; git commit -qm account
+finding() { printf '{"findings":[{"path":"c.rs","symbol":"Account","category":"last4 in debug","severity":"%s","detail":"prints it"}],"resolved":[]}' "$1"; }
+none='{"findings":[],"resolved":[]}'
+REPLY=$(finding medium) expect 0 ocr review
+grep -q '"recheck": true' "$tmp/output"
+id=$(grep -o '"id": "[0-9a-f]*"' "$tmp/output" | cut -d'"' -f4)
+expect 2 ocr refute "$id" "Masked hides it"                       # no evidence
+expect 2 ocr refute "$id" "Masked hides it" masked.rs:1-3         # nothing of the file the finding is about
+expect 2 ocr refute "$id" "Masked hides it" c.rs:40-41            # lines that do not exist
+expect 2 ocr refute "$id" "" c.rs:1-3
+expect 2 ocr refute 0000000000000000 "Masked hides it" c.rs:1-3
+expect 0 ocr refute "$id" "Masked hides it" c.rs:1-3 masked.rs:1-3
+: > "$CALLS"
+expect 0 ocr status
+grep -q "refuted $id c.rs Account: Masked hides it" "$tmp/output"
+if grep -q '"recheck"' "$tmp/output"; then cat "$tmp/output"; exit 1; fi
+sed -i '1i // moved down' c.rs; echo 'fn more() {}' >> c.rs; git commit -qam "unrelated change in the same file"
+REPLY=$none expect 0 ocr review
+grep -q "refuted $id" "$tmp/output"
+grep -q 'Masked hides it' "$CALLS"                                # the model knows it, whatever name it would use
+REPLY=$(finding medium) expect 0 ocr review --full
+grep -q "refuted $id" "$tmp/output"
+if grep -q '"recheck"' "$tmp/output"; then cat "$tmp/output"; exit 1; fi
+REPLY=$(finding critical) expect 1 ocr review --full              # worse than what was refuted
+grep -q '"recheck": true' "$tmp/output"
+expect 2 ocr refute "$id" "Masked hides it" c.rs:1-3
+grep -q 'human' "$tmp/output"                                     # a critical is not an agent's to clear
+git switch -q dev; git switch -qc task/US-001/TASK-003 task/US-001/TASK-002
+REPLY=$(finding high) expect 0 ocr review
+expect 0 ocr refute "$id" "Masked hides it" c.rs:2-4 masked.rs:1-3
+sed -i 's/hidden/shown/' masked.rs; git commit -qam "the evidence changes, the finding's file does not"
+REPLY=$none expect 0 ocr review
+grep -q '"recheck": true' "$tmp/output"
+grep -q '"refutedBefore": "Masked hides it"' "$tmp/output"
 echo 'Local review tests passed'

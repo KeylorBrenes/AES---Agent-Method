@@ -14,6 +14,7 @@
 #   <eco>_audit   one per ecosystem: receives the tracked files of that ecosystem (manifests and
 #                 lockfiles) as arguments; exit ≠ 0 if there are vulnerabilities at AES_AUDIT_LEVEL
 #   stack_validate  build, lint and tests of everything (what `bash ci/validate.sh` runs)
+#   stack_task      lint and tests of what a task's change can break (the role's gate runs it, 2.25.0)
 #   stack_setup   optional: local installs a fresh clone needs (npm ci…). CI installs runtimes with
 #                 .github/actions/aes-stack (the same action in aes.yml and aes-audit.yml)
 #
@@ -61,6 +62,17 @@ stack_validate() {
   if [[ -f web/package.json ]]; then
     (cd web && npm ci --no-audit --no-fund && npm run lint && npm test --if-present && npm run build) || return 1
   fi
+}
+
+# What a task's change can break, for the end of the programmer's work. $1 is the task's base. When it cannot
+# tell (a manifest, a file of no known part), it validates everything. Rust: bash ci/aes-crates.sh "$1".
+stack_task() {
+  local changed
+  changed=$(git diff --name-only --no-renames "$1...HEAD" | grep -vE '^(docs|specs)/|^[^/]*\.md$' || true)
+  [[ -n "$changed" ]] || return 0
+  if grep -qvE '^web/' <<< "$changed" || grep -qE '(^|/)package(-lock)?\.json$' <<< "$changed"; then stack_validate; return; fi
+  [[ -d web/node_modules ]] || (cd web && npm ci --no-audit --no-fund) || return 1
+  (cd web && npm run lint && npm test --if-present) || return 1
 }
 # ---------- end of the project's declaration ----------
 

@@ -43,7 +43,7 @@ def fixture():
     Path('ci/baseline.txt').write_text('protected baseline')
     Path('ci/stack.sh').write_text("""case "$1" in
 declared) echo 'ecosystems: cargo'; echo 'languages: rust' ;;
-functions) echo stack_validate; echo cargo_audit ;;
+functions) echo stack_validate; echo stack_task; echo cargo_audit ;;
 esac
 """)
     command('cargo', 'generate-lockfile', '--offline')

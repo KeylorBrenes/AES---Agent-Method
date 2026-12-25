@@ -2,6 +2,43 @@
 
 Entries from 2.0.0 on are in English; earlier ones are kept in Spanish, as published.
 
+## [2.25.0] — 2026-12-24
+
+Hooks and contracts, from the failures of Akashic_finance's US-003.
+
+- Every refusal of the hooks names the refused part and the allowed way, or says there is none and who decides. The contracts and 06 §6.1 now separate a correction (follow the way the refusal gives) from a denial (`BLOCKED`).
+- `bash-guard.sh` reads each line as its own command. Removing a tool's leftover before running a `ci/` script is no longer refused, and a `git push` on a second line no longer gets through. `cp` out of a protected folder is a read. QA can write its own files in `specs/` from the terminal.
+- The verifier and the auditor can write outside the repository, and can no longer delete or overwrite the repository's files from the terminal.
+- The verifier may shorten or save one read of CI (`gh run view … 2>&1 | head -60`).
+- New `aes-mutate.py`: runs the tests against mutations in a disposable copy of a commit, with a control before and after, and removes everything at the end. The mutations are plain `key: value` text: Claude Code asks for approval of JSON on every run.
+- A branch's reservation ends with its role, also when it ends `BLOCKED`. Delegating again needs no manual release, and a refusal says which session or which files are in the way.
+- Exceeding the budget no longer makes the programmer end `BLOCKED`: it finishes `In Review` with the figures as a pending approval, up to twice the budget. CI still fails until the human puts the label or the task is split.
+- The hooks refuse `gh pr checks --watch`: it also waits for `aes/verifier`, so it never ends on a task's PR. The refusal names `aes-ci.sh`.
+- `aes-ci.sh` no longer gives the result of the commit before the last push while GitHub still shows it. A verifier's PASS that arrives after the merge no longer leaves a red `aes-flow` run.
+- `run-verify.sh` detects a missing command on machines whose language is not English.
+
+What runs where, from the same story and the 57 pre-push runs of that project (270 minutes, 6 failures).
+
+- The pre-push hook takes seconds. It refuses what CI would refuse first (a conflict, the route, the surface, the format) and no longer runs CI's whole job in containers. `AES_PREFLIGHT="full"` in `.claude/aes.env`, or `git config aes.preflightMode full`, keeps the previous behaviour.
+- The role's gate runs the tests again, once, at the end of the programmer's work. It runs `stack_task` of `ci/stack.sh`: only the tests that the change can break. **`stack_task` is now required**, and `stack-check.sh` fails without it. `aes-update.sh` writes it in Rust workspaces, with the new `ci/aes-crates.sh` (the changed crates and those that depend on them). In another stack the update stops and says how to add it. Tests that take more than `AES_GATE_SECONDS` (780) stop the role from ending. Before, the hook ran out of time and the role ended with nothing tested.
+- A PR into `dev` with only documents (a specification, a close, a T0) skips the build, the tests and the audit in CI. The push to `dev` still runs them. A close of this kind is no longer tested before it merges, only on `dev` after it, and it no longer publishes the evidence artifact and its comment. The orchestrator waits for that run, and a red `dev` stops the other merges.
+- A task can be stacked on another of the same item that is finished and not merged yet (`aes-wt.sh open <task> <parent task>`). The guard, the budget and the pre-push compare it with its parent, and with `dev` once the parent is merged. `aes-graph.mjs` no longer reports the pair as an overlap.
+- The flow brings `dev` into a PR whose `Depends on: #N` has just merged. Before, with disjoint files, it was left with its red check and nothing ran it again.
+- An interrupted pre-push run removes its containers, network and folder. The next run removes what a killed one left, and the build caches of branches that no longer exist.
+- `aes-doctor.sh` and `aes-task.py` ask for Docker, act and PyYAML only in full mode. `aes-metrics.mjs` counts quick runs apart.
+
+Navigation and reviews.
+
+- New `aes-map.sh`, the code map, for every role and in every project: `find` (where something is), `file` (what a file declares, with its lines) and `symbol` (who uses it). It uses Graphify at a fixed version, installed by `aes-doctor.sh`, updates itself on each call, and completes the graph with an exact text search. It replaces the optional Graphify pilot and its git hook.
+- The map is an aid. A role that cannot use it searches the text, says so and goes on: it never ends `BLOCKED` for it.
+- `aes-outline.sh` gives the signatures of Rust code. It no longer ends the list, without a word, at the first file with nothing public, and it says when it cuts a long one.
+- New `aes-ocr.sh refute <id> "<reason>" <path>:<from>-<to>…`: a finding the verifier refutes stays refuted while the lines that prove it are there. Before, merging `dev` started the review over and asked for the same refutation again. A critical finding is still only the human's to dismiss.
+- `aes-update.sh` no longer blames the update for a `.verify` that fails the same without it, or that has no time to end.
+
+The launchers' prompts for Codex and Claude say the same. If the verifier runs in Claude Code without a person to grant permissions, allow the commands its mutations need, as for any other test.
+
+When upgrading, merge the five agents in `.claude/agents/`, the guard and code map lines of `CLAUDE.md`, the permission of `.claude/settings.json` and `.github/workflows/aes.yml` from their `.aes-new` copies. Without the workflow's change, documents keep running the whole CI. The pre-push changes to quick by itself: `aes-update.sh` adds `AES_PREFLIGHT` to `.claude/aes.env`.
+
 ## [2.24.0] — 2026-12-24
 
 - Require independent design, review and challenge for classified code changes. Keep QA writing on its configured model. Review uses Sonnet 5.6 or GPT-6.2 Sol at medium effort. OpenCode QA projects must explicitly choose an approved review provider with AES_BIND_ADVERSARIAL.

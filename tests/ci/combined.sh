@@ -12,6 +12,7 @@ cd "$tmp/repo"
 git config user.name AES
 git config user.email local@example.org
 git config aes.preflightImage debian:stable-slim
+git config aes.preflightMode full
 mkdir -p .github/workflows ci
 cat > .github/workflows/aes.yml <<'YAML'
 name: aes

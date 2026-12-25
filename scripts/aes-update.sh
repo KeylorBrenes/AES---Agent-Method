@@ -339,14 +339,24 @@ update_one() {
   fi
   # Run them on the updated tree (2.12.1): a .verify that reads what changed turned dev red after the
   # update was merged (aes-todo US-007 P6, EN-001.verify after 2.12.0). Better to see it in the update's PR.
+  local before="" out limit=${AES_VERIFY_TIMEOUT:-180}
+  without_update() {  # without_update <verify>: it fails too in a checkout like this one that has no update (2.25.0)
+    if [[ -z "$before" ]]; then before=$(mktemp -d); git -C "$proj" worktree add -q --detach "$before/base" "$base" 2>/dev/null || return 1; fi
+    ! (cd "$before/base" && AES_VERIFY_TIMEOUT=$limit bash ci/run-verify.sh green HEAD "$1" >/dev/null 2>&1)
+  }
   for f in "${hits[@]}"; do
     [[ -f "$wt/$f" ]] || continue
-    if (cd "$wt" && AES_VERIFY_TIMEOUT=${AES_VERIFY_TIMEOUT:-180} bash ci/run-verify.sh green HEAD "$f" >/dev/null 2>&1); then
+    if out=$(cd "$wt" && AES_VERIFY_TIMEOUT=$limit bash ci/run-verify.sh green HEAD "$f" 2>&1); then
       ok "$f passes on the updated tree"
+    elif grep -q 'had to pass and exited with code 124\.$' <<< "$out"; then
+      info "$f did not end in $limit s (a fresh checkout has nothing built): not checked here, the PR's CI runs it"
+    elif without_update "$f"; then
+      info "$f fails here with or without the update (a fresh checkout has nothing built): the PR's CI runs it"
     else
       warn "$f fails on the updated tree (it reads what this update changes): fix it before merging, in a spec/ PR with # aes: no-red merged to dev first"; bad=1
     fi
   done
+  if [[ -n "$before" ]]; then git -C "$proj" worktree remove --force "$before/base" 2>/dev/null; rm -rf "$before"; fi
   (( bad )) || ok "scripts parse$([[ -f "$wt/ci/stack-check.sh" ]] && echo ', stack contract OK')"
 
   # The automatic part of the aes-harness checklist (2.8.1), with the new version's checks: each gap is a

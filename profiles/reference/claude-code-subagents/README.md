@@ -1,6 +1,6 @@
 # Reference implementation — Claude Code with subagents
 
-An implementation of AES 2.24.0 with **Claude Code** as the orchestrator's harness: the main session is the orchestrator (on the most capable model available, because it also decides each task's design) and the `qa`, `programmer`, `mechanic` and `verifier` roles are subagents with their own context, model and permissions, or, according to the binding, they run in **OpenCode** with another provider (section "Roles in OpenCode"). GitHub hosts the repository, the CI and the branch protection.
+An implementation of AES 2.25.0 with **Claude Code** as the orchestrator's harness: the main session is the orchestrator (on the most capable model available, because it also decides each task's design) and the `qa`, `programmer`, `mechanic` and `verifier` roles are subagents with their own context, model and permissions, or, according to the binding, they run in **OpenCode** with another provider (section "Roles in OpenCode"). GitHub hosts the repository, the CI and the branch protection.
 
 It comes out of the [aes-sandbox-gastos](https://github.com/KeylorBrenes/aes-sandbox-gastos) experiment, an expense-tracking app in .NET 10 + React where AES was applied with real agents on four items (EN-001, US-001, CH-001, US-002), and was hardened in [aes-todo](https://github.com/KeylorBrenes/aes-todo) (Rust + React). What says "tested" was used there; what says "simulation" was tested with test repositories and data when publishing a version, but not yet in a real cycle.
 
@@ -20,6 +20,7 @@ It is a starting point, not a prescriptive profile. The stack-specific parts (.N
 | `.claude/scripts/with-servers.sh` | — | Starts the servers with temporary data, runs a command and always stops them; fails if the port is taken | Tested on Windows and Linux (reading `.claude/aes.env`: simulation) |
 | `.claude/scripts/aes-board.mjs`, `aes-board.html` | — | Backlog views from `docs/backlog.md`: a self-contained HTML board (`.aes/board.html`: a "Next" sign with the phrase for the orchestrator, gate, dependencies, releases, metrics and a naming guide) or JSON for an adapter (GitHub Projects, Trello, GitLab) | Tested |
 | `.claude/scripts/aes-outline.sh` | — | Structural outline (files and public signatures, without implementations) so the orchestrator decides the design with facts | Simulation |
+| `.claude/scripts/aes-map.sh`, `aes-map.mjs` | — | The code map (2.25.0): what a file declares, where a symbol is and who uses it, for every role to read only the lines it needs | Tested with the real Graphify (`tests/ci/map.sh`) |
 | `.claude/scripts/aes-wt.sh` | — | Each role's own checkout (worktrees): `open`, `close`, `run`, `delegate`, `deps`. The main checkout stays on `dev`. Since 2.3 it never returns a leftover folder as a worktree (Windows), and roles' worktrees get their dependencies (`npm ci --prefer-offline`, or `AES_WT_DEPS`) | Tested; the leftover cleanup in a simulation on Linux |
 | `.claude/hooks/worktree-create.sh`, `worktree-remove.sh` | L2 | The subagent with `isolation: worktree` works on the real work branch (the one the orchestrator named with `delegate`); with no branch named, it does not start | Tested |
 | `.claude/scripts/aes-note.sh` | — | The orchestrator's notes with the real time; `consolidate` moves them into `docs/` at close; `clear` empties them after it | Notes: tested; `consolidate`: simulation |
@@ -353,22 +354,27 @@ Tested first with a simulated model (an OpenAI-compatible server that requests s
 - **Personal skills:** OpenCode also sees your user's skills (`~/.claude/skills/`); `opencode.json` denies them all except the role's.
 - **Parallel:** as with the subagents, one role at a time until the profile solves ports and data per checkout (06 §10).
 
-## Code graph with Graphify (optional, in pilot)
+## The code map, with Graphify (2.25.0)
 
-[Graphify](https://github.com/Graphify-Labs/graphify) builds a graph of the code with tree-sitter, locally and without a model, and can serve the orchestrator as an additional fact for the design note (AES 10 §5). It is used as a **tool** (06 §6.2), from the terminal:
+Every role finds code with `aes-map.sh`, not by opening whole files:
 
 ```bash
-uv tool install graphifyy           # or pipx install graphifyy
-graphify update .                   # first graph, local and without a model
-graphify hook install               # rebuilds it in the background after each commit and checkout;
-                                    # installed in the main checkout, it also covers the worktrees
+bash .claude/scripts/aes-map.sh find create account        # where something is, by the words of its name
+bash .claude/scripts/aes-map.sh file crates/store/src/lib.rs   # what a file declares, with lines and signatures
+bash .claude/scripts/aes-map.sh symbol create_account      # where it is declared, and every place that uses it
 ```
 
-- Add `graphify-out/` to `.gitignore`.
-- **Do not use `graphify watch`:** it leaves a process alive between roles (06 §10). The git hook is enough.
-- For the design note only the relationships Graphify marks as extracted from the code count as facts, not the inferred ones.
-- Do not install its assistant integration (`graphify install`) without testing it first: it adds its own read hook to Claude Code, which has to coexist with AES's. That is what remains to be checked in the sandbox.
-- Register it in the profile like any third-party skill or tool.
+[Graphify](https://github.com/Graphify-Labs/graphify) extracts the graph with tree-sitter: locally, without a model. AES uses it as a **tool** (06 §6.2), at a fixed version (`AES_GRAPHIFY_VERSION`) that `aes-doctor.sh` installs once per machine, apart from any Graphify of yours.
+
+- **Always up to date.** Each call updates the graph first, uncommitted changes included, in about a second. There is no git hook to install and no `graphify watch` to leave running.
+- **One per checkout.** It lives in the checkout's git directory. It adds nothing to the project, a worktree has its own, and it goes away with it.
+- **Complete.** Graphify does not resolve every call: in Akashic_finance it said nobody used a function that two crates call. `symbol` adds an exact text search, and uses the graph to say which function each use is in.
+- **Without Graphify** it answers by text only, and says so.
+- **Is it used?** The item's metrics count its calls, and what the files it summarized would have cost whole.
+
+Measured there: the 37 files over 2,000 characters take 86,555 tokens whole and 6,773 in the map. The saving is in not opening whole files. For the name of one symbol, a text search costs about the same.
+
+Do not run `graphify install`, `graphify claude install` or `graphify hook install` in a project of AES: they write their own instructions and hooks over AES's, and nothing here needs them.
 
 ## Flow of a story
 
@@ -396,11 +402,11 @@ T0 PRs start with your approval. When you trust the track record (`node .claude/
 - no manifest (`Cargo.toml`, `package.json`…): a lockfile alone is an update within the declared ranges, a new dependency is not;
 - no protected path and no migration.
 
-Anything else gets a comment saying why, and waits for you; a later commit that breaks a rule takes the flow's approval back. The label `aes:human` keeps a PR for you. An AES update changes protected paths, which only you approve (CODEOWNERS): `aes-update.sh` approves it with your `gh` when you run it, unless something in it is left for a person (`--no-approve` to read it first). `aes-record.sh` already did the same. A revert or an escaped defect is the cue to turn it off (`--no-t0`).
+With only documents, its CI skips the build, the tests and the audit (2.25.0, "Before pushing"). Anything else gets a comment saying why, and waits for you; a later commit that breaks a rule takes the flow's approval back. The label `aes:human` keeps a PR for you. An AES update changes protected paths, which only you approve (CODEOWNERS): `aes-update.sh` approves it with your `gh` when you run it, unless something in it is left for a person (`--no-approve` to read it first). `aes-record.sh` already did the same. A revert or an escaped defect is the cue to turn it off (`--no-t0`).
 
 ## Evidence to look at (2.6)
 
-On the close and specification PRs, CI runs the item's acceptance tests with a trace and publishes the Playwright report as the artifact `aes-evidence-<ID>` (traces, screenshots and the list of criteria), with a comment on the PR that links to it. It complements reading the code, it does not replace it: PRs stay small enough to be read (AES 05 §9).
+On the close and specification PRs that are not only documents (2.25.0), CI runs the item's acceptance tests with a trace and publishes the Playwright report as the artifact `aes-evidence-<ID>` (traces, screenshots and the list of criteria), with a comment on the PR that links to it. It complements reading the code, it does not replace it: PRs stay small enough to be read (AES 05 §9).
 
 ## Code review (Open Code Review, 2.2)
 
@@ -417,18 +423,38 @@ On upgrade, reconcile any customized workflow with the new seed and remove the o
 
 `.opencodereview/` is a protected path: the programmer cannot weaken the rules it is reviewed with.
 
-## Local CI before pushing
+## Before pushing: quick checks (2.25.0)
 
-On Linux with Python 3.9+, PyYAML, Docker and act (tested with 0.2.99), run the commands below in a trusted, initialized project with both protected branches on origin.
+The pre-push hook refuses, in seconds, what CI would refuse first. It merges the commit into its target in a disposable copy and checks there: the route, the stack's declarations, the surface, the budget and the markers (`--preflight`: missing labels are `PENDING`), byte order marks, the stabilization gate and, for `qa/`, the tests' helpers. Then it runs the adapter's `stack_quick` in the checkout that holds the commit, if its packages are installed. It needs Git 2.38+, Bash and Python 3.9+, and no container.
+
+It does not build or test. Each thing runs once, where it is cheapest:
+
+| Where | What | When it fails |
+|---|---|---|
+| The role's gate | The task's tests: `<TASK>.checks`, or `stack_task` in `ci/stack.sh` (required), for 13 minutes at most (`AES_GATE_SECONDS`) | The role fixes it before ending |
+| The pre-push | What takes seconds | The push stops |
+| CI on the PR | Everything. For a PR with only documents, everything but the build, the tests and the audit | The PR does not merge |
+| CI on `dev` | Everything, always | `dev` is red |
+
+In three stories of Akashic_finance, the whole CI job ran before each of 57 pushes: 270 minutes, for 6 failures.
+
+**Only documents.** CI marks a PR into `dev` as `docs_only` when it changes only `docs/**/*.md`, Markdown at the root or in the harness's folders, an item's story, plan, surface and criteria, or `specs/active/`. It never does for a task, a `qa/` branch, a hotfix or a release, nor when the product or a `.verify` names one of the changed documents by its path. A close is usually one: its acceptance already ran on its tasks' PRs, and it runs again on `dev` after the merge.
+
+**The whole job locally.** `AES_PREFLIGHT="full"` in `.claude/aes.env` (or `git config aes.preflightMode full` on one machine) runs CI's own job in containers before each push. It is for private repositories whose CI minutes cost money. `python3 .claude/scripts/aes-preflight.py --full` does it once.
 
 ```bash
-python3 .claude/scripts/aes-preflight.py --plan     # inspect the projected workflow without running it
-python3 .claude/scripts/aes-preflight.py            # test the current commit once
+python3 .claude/scripts/aes-preflight.py            # check the current commit once, without pushing
+python3 .claude/scripts/aes-preflight.py --mode     # quick or full
 python3 .claude/scripts/aes-preflight.py --install  # repair the required hook
 python3 .claude/scripts/aes-preflight.py --check-hook
+python3 .claude/scripts/aes-preflight.py --plan     # full mode: the projected workflow, without running it
 ```
 
-Installation, upgrade and machine setup install the required hook for all worktrees. Every push runs checks even on a cache hit. Docker volumes named `aes-build-*` persist across retries including failed builds. Each clone, branch, target, image and stack configuration has a separate cache. Concurrent uses of the same cache serialize. Cargo outputs and downloads, Go builds and modules, npm, pip, NuGet, Gradle, Playwright and ccache use their own directories. The build tools decide which entries remain valid. Volumes remain after branch deletion and consume disk until removed. It checks each proposed origin branch tip, including pushes from another checkout. It ignores deletions and tags. It preserves existing hooks and refuses custom hooksPath configurations. Run it only after deploying the script on the branches used to push. A failed check cancels the push. Fix the issue and retry. GitHub still runs the authoritative workflow.
+A run that is interrupted removes its containers, network and temporary folder. What a killed one leaves is removed by the next. The build caches (`aes-build-*` volumes) of branches that no longer exist are removed too.
+
+### The full mode
+
+It needs Linux, Python 3.9+, PyYAML, Docker and act (tested with 0.2.99), in a trusted, initialized project with both protected branches on origin. Installation, upgrade and machine setup install the hook for all worktrees. Every push runs checks even on a cache hit. Docker volumes named `aes-build-*` persist across retries including failed builds. Each clone, branch, target, image and stack configuration has a separate cache. Concurrent uses of the same cache serialize. Cargo outputs and downloads, Go builds and modules, npm, pip, NuGet, Gradle, Playwright and ccache use their own directories. The build tools decide which entries remain valid. It checks each proposed origin branch tip, including pushes from another checkout. It ignores deletions and tags. It preserves existing hooks and refuses custom hooksPath configurations. Run it only after deploying the script on the branches used to push. A failed check cancels the push. Fix the issue and retry. GitHub still runs the authoritative workflow.
 
 For dev and main the hook simulates a push. For other branches it simulates a PR into dev, inferring main for BUG items present only there. For an initial hotfix or another exceptional target, set e.g. `git config --local aes.preflightTarget.spec/BUG-003.base main`. Use `--target main` from dev to test a release PR, or `--target dev` from main for a back-merge. Manual runs use local remote-tracking refs. The hook fetches both bases first.
 
@@ -452,7 +478,7 @@ If it is impossible for it to fail before the change, its first line is `# aes: 
 ## Trying it locally
 
 ```bash
-BASE_REF=origin/dev TASK_SCOPE_FILE=specs/US-005/TASK-014.scope bash ci/aes-guard.sh
+BASE_REF=origin/dev TASK_SCOPE_FILE=specs/US-005/TASK-014.scope bash ci/aes-guard.sh --preflight
 BASE=origin/dev bash ci/defect-gate.sh start US-006
 EVENT=pull_request HEAD_BRANCH=task/US-005/TASK-014 TARGET=dev BASE=origin/dev bash ci/aes-ctx.sh
 bash ci/run-verify.sh green origin/dev specs/CH-002/CH-002.verify
@@ -510,7 +536,11 @@ Git's common directory stay on this machine.
   executions, including malformed responses. A valid critical finding is a
   completed review. The fraction after input/output tokens shows how many
   attempts supplied usage. Missing usage remains unknown.
-- Local CI groups act runs by whether the build volume already existed. This
+- The code map counts its calls, and for `file` the tokens of the answer against
+  those of the whole files (2.25.0).
+- Pre-push runs in quick mode are counted apart, with their failures and their
+  duration (2.25.0).
+- Local CI (the full mode) groups act runs by whether the build volume already existed. This
   measures availability, not compiler hit rate. It includes service startup
   and cleanup, excludes queue time and Git snapshot preparation, and records
   failed runs. Remote CI durations remain separate.

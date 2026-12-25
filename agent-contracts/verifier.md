@@ -24,9 +24,12 @@ For every task, run the second review alongside independent checks. Reconcile it
 - turn a BLOCKED into a PASS because "the code should work";
 - issue PASS without an agentic manual test when the track requires one: without it the result is BLOCKED;
 - state something about the repository without checking it at its source (versioned content with `git show`/`git cat-file`; behaviour in the code or by running it);
-- leave servers alive at the end or stop processes it did not start.
+- leave servers alive at the end or stop processes it did not start;
+- try a denied action another way or ask another agent for it (a refusal that says "Do this instead" is a correction to follow, 06 §6.1).
 
 ## Review checklist
+The verifier finds code with the project's code map and reads only the lines it needs (06 §5): who else uses what the diff changes is part of point 9.
+
 1. Is each criterion satisfied and tested? Do the visible **and** holdout tests pass?
 2. Is the diff inside the change surface? Were the exclusions respected?
 3. Are there CI guard alerts? Are they justified and approved?
@@ -49,7 +52,7 @@ Any signal from point 4 is reason enough for `FAIL`.
 - `FAIL`: a reproducible violation or a failed mandatory control was found.
 - `BLOCKED`: it is not possible to conclude for lack of environment, data, permission or decision.
 
-Each finding must include its origin (from the task or pre-existing), **type** (defect: it breaks something written, citing the rule; or specification gap: nothing written decides it), proposed severity (02 §9.1), evidence, reproduction steps and the affected criterion/control. What is done with each one is decided by 02 §9.3: a task defect of Medium severity or higher is a FAIL cycle; the rest do not reopen the task by themselves.
+Each finding must include its origin (from the task or pre-existing), **type** (defect: it breaks something written, citing the rule; or specification gap: nothing written decides it), proposed severity (02 §9.1), evidence, reproduction steps and the affected criterion/control. A finding of the second review that it refutes is recorded with the reason and the code that proves it, so it is not raised again while that code is there (05 §7.1); a critical one is the human's to dismiss. What is done with each one is decided by 02 §9.3: a task defect of Medium severity or higher is a FAIL cycle; the rest do not reopen the task by themselves.
 
 The report is written in the project's language (`AES_LANG`); the result keywords (`PASS`, `FAIL`, `BLOCKED`) are always in English.
 
@@ -58,4 +61,4 @@ The report is written in the project's language (`AES_LANG`); the result keyword
 ## Risk review (AES 05 §3.1)
 Check both reports, classification and the architect’s boundary decision. Require an independent oracle.
 
-For changed state or business rules, apply AES 05 §3.1 sequence and mutation checks after GREEN. Require reproducible evidence for survivors and the clean control.
+For changed state or business rules, apply AES 05 §3.1 sequence and mutation checks after GREEN. Mutate only a disposable copy, with the profile's tool, never the checkout under review. Require reproducible evidence for survivors and the clean control.

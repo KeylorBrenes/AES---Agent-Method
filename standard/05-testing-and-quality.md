@@ -149,8 +149,9 @@ the seed and preserve minimized failures as ordinary regression tests.
 
 For changed business decisions or state transitions, the verifier runs the
 focused suite on a clean baseline, then challenges each changed invariant with
-a plausible single behavioral change in a disposable copy. Use the stack's
-mutation tool or a reviewed local fixture. Never mutate the working tree or
+a plausible single behavioral change in a disposable copy. Use the profile's
+runner (`aes-mutate.py` in the reference profile), the stack's mutation tool or
+a reviewed local fixture. Never mutate the working tree or
 accept arbitrary commands from proposals. Reuse dependencies, isolate outputs
 and rerun the clean control. Only a relevant assertion failure counts as caught.
 A survivor requires a stronger test or recorded proof of equivalent behavior.
@@ -257,8 +258,8 @@ This mode calls no model: the reviewer is the role that already reviews (the ver
 
 Every task MUST receive a local **second review** alongside verification after green checks. Pushes MUST first run the applicable deterministic checks on an isolated snapshot with persistent build caches. Cache hits never replace checks. GitHub runs the authoritative checks after push. The verifier reconciles findings in one report before issuing its verdict. A second review does not require repeating the file checklist or the manual test. A local reviewer MUST reuse results for the same commit and context, review subsequent corrections incrementally, and repeat the full review when the base, context or history invalidates the earlier range. It MUST retain unresolved findings across partial reviews and check the reviewed commit before publishing PASS. Its value is independence, so its model SHOULD be from a family that is neither the programmer's nor the verifier's; the profile records which one it uses, and it may change it according to the budget. Each run costs tokens and sends the diff to that provider (06 §6.2). Its findings are treated like any reviewer's, with one difference, because the severity a model gives is a claim and not a fact:
 
-- an unresolved **critical** finding blocks local PASS or fails the task's CI. If it is real it is a `FAIL` cycle; if it is a false positive, the human dismisses it for the reviewed commit and finding locally or with a CI approval label, validated like the others (06 §8), and a new commit removes it. A finding that only claims the code does not build fails nothing: the build is a check of its own and decides that with a compiler, not a model;
-- **high** and **medium** ones go to the verifier as points of attention, which it confirms with evidence or refutes. A confirmed one is a verifier finding and 02 §9.3 decides: a task defect of Medium or higher is a `FAIL` cycle before merging;
+- an unresolved **critical** finding blocks local PASS or fails the task's CI. If it is real it is a `FAIL` cycle; if it is a false positive, the human dismisses it for the reviewed commit and finding locally or with a CI approval label, validated like the others (06 §8), and a new commit removes it. No agent clears a critical one. A finding that only claims the code does not build fails nothing: the build is a check of its own and decides that with a compiler, not a model;
+- **high** and **medium** ones go to the verifier as points of attention, which it confirms with evidence or refutes. A refutation is recorded with its reason and the code it rests on, and it holds while that code is there (2.25.0): the finding is not raised again, not even by a full review. When that code changes, or the finding comes back with a higher severity, it is open again. Who wrote the code does not refute its findings. A confirmed one is a verifier finding and 02 §9.3 decides: a task defect of Medium or higher is a `FAIL` cycle before merging;
 - **low** ones are discarded or recorded as Minor defects.
 
 An incomplete local review blocks PASS. The verifier still checks the task independently.
@@ -345,9 +346,11 @@ CI decides which tests to run by branch type and target branch (`dev` or `main`,
 | `dev` and `main` | Regression of every item closed on that branch |
 | Release (`dev` → `main`) | Full regression + stabilization gate + `main` contained in `dev` (07 §8) |
 | Back-merge (`main` → `dev`) | Full regression of `dev` |
+| A PR into `dev` with only documents (a specification, a close, a T0; 2.25.0) | Everything of its phase except the build, the tests and the audit |
 
 Rules:
 
+- **Only documents** (2.25.0). A script of the protected branch decides it from the diff, never the PR or its author: every changed file is prose, a surface or a criteria file, and none is read by the product or by a verification command. A task, a `qa/` branch, a hotfix or a release never qualifies. The item's acceptance ran on its tasks' PRs, and the push to `dev` after the merge runs the whole regression with the item in it: a red `dev` after a close is corrected before anything else is merged.
 - Each task's criteria file is read from the **protected branch**, like the change surface.
 - The regression suite includes the acceptance tests **and** the verification commands of every closed item.
 - A **verification command** is a criterion that is not checked with an acceptance test (configuration, tools, scripts, build). It is a versioned script in the item's protected path that exits with code 0 if the criterion is met. It is treated as a protected test: whoever writes the tests writes it, the human approves it and CI runs it from the protected branch. Its name says which criterion it checks: `<ID>.verify` (the whole item), `<ID>-AC-NN.verify` or `AC-NN.verify` (one criterion, which can then be listed in a task's criteria file) and `BUG-NNN.verify` (one defect).
@@ -366,6 +369,7 @@ Agents run the same commands many times: a slow suite is paid on every run, by e
 - **Start servers once per run**, not once per test, when data isolation (§2.5) allows it: each test creates its own data, so they can share a server.
 - **Parallelize only what is isolated.** Parallel workers with shared data produce flaky tests (§6). Tests that are isolated (§2.5) run in parallel, with one server per worker on a port of its own (the base port plus the worker's index, or a free one). A suite held to a single worker by a fixed port pays for it on every run: in aes-todo the acceptance suite took 3 of the 5.5 minutes of a task's CI (BUG-008, 2.7.4).
 - **A rule about the code goes in the linter.** A rule about the code itself (the width of comments, a forbidden import, a naming rule) is checked by the stack adapter's lint, so `validate.sh` catches it on the role's machine. A `.verify` that checks such a rule only runs in CI: in aes-todo, a 103-column comment cost a FAIL cycle that `validate.sh` would have caught in seconds (BUG-008, 2.7.4). When a defect's `.verify` checks a rule about the code, the same rule goes into the adapter (a `spec/` PR, §14).
+- **Run each check once, where it is cheapest** (2.25.0). The role's gate runs the tests the task can break. The pre-push refuses only what takes seconds: the merge into the target, the surface, the format. CI runs everything, and it is the evidence. A copy of CI's whole job before each push repeats it: in Akashic_finance, 57 of those runs took 270 minutes and found 6 failures.
 - **Measure it.** The metrics separate the model's time from the commands' time (09 §6); a retrospective that sees commands dominate proposes a feedback rule, not a different model.
 
 **Feedback budget.** The profile sets it, for example: a focused test under 30 seconds, the item's acceptance suite under 2 minutes, a task's CI under 5 minutes. It is a target, not a gate: when a retrospective finds it exceeded, the fix is a feedback rule in the project (a cache, a reused build, a fixture change), tracked like any other control (09 §3).
@@ -378,6 +382,7 @@ The methodology does not depend on the language, so nothing in AES's controls ma
 - what the project uses: its package ecosystems and its source languages;
 - how each one is installed;
 - how everything is validated (build, lint, tests);
+- how a task's change is tested: only the parts it can break, and those that depend on them (2.25.0). The role's gate runs it when the programmer ends, so a failure costs a correction and not a CI cycle. When it cannot tell what a file affects, it validates everything;
 - how each ecosystem's dependencies are audited;
 - which tools that needs.
 
@@ -386,6 +391,7 @@ CI and every role run the same adapter, and the two workflows that need the stac
 The adapter is checked against the repository by a script of AES, and the check **fails closed**:
 - an ecosystem or a language present in the repository and not declared;
 - a declared ecosystem without an audit;
+- no way to test a task's change;
 - a tool the adapter needs that is not installed.
 
 Any of these stops CI with the exact fix, before anything can pass green without having been checked. A path that is not the product (a one-off script, vendored code) is exempted explicitly, with a reason. The ecosystems and languages AES can recognise are a table of AES's; adding a row is a change to AES, proposed by the project, never a silent gap.
