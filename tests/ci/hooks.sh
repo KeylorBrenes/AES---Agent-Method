@@ -94,6 +94,12 @@ block "the test command of a mutation is a command (verifier)" verifier "$(run_i
 block "the test command of a mutation is a command (programmer)" programmer "$(run_in_copy '["git", "reset", "--hard"]')" "git reset"
 block "the test command cannot write in the repository" verifier "$(run_in_copy "[\"rm\", \"$root/crates/store/a.rs\"]")" "aes-mutate.py"
 block "mutations that cannot be read are not skipped" verifier $'python3 .claude/scripts/aes-mutate.py - <<\'EOF\'\nnot json; git push\nEOF' "git push"
+text=$'python3 .claude/scripts/aes-mutate.py - <<\'EOF\'\ntest: true\nmutation: m\nfile: crates/store/a.rs\nold: git push\nnew: a > crates/store\n| test: rm crates/store/a.rs\nEOF'
+allow "the same as text" verifier "$text"
+block "the test command, as text" verifier "${text/test: true/test: git push}" "git push"
+block "a second test command, as text" verifier "${text/test: true/test: true$'\n'test: git push}" "git push"
+block "text that is not mutations is not skipped" verifier "${text/mutation: m/git push}" "git push"
+block "a command after the text" verifier "$text"$'\nrm crates/store/a.rs' "aes-mutate.py"
 block "the repository by absolute path, after cd out of it" verifier "cd /tmp && rm $root/crates/store/a.rs" "rm crates/store/a.rs"
 allow "the repository's .aes, after cd out of it" verifier "cd /tmp && cp shot.png $root/.aes/shot.png"
 allow "read the repository, after cd out of it" verifier "cd /tmp && cp $root/crates/store/a.rs copy.rs && rm copy.rs"
@@ -169,6 +175,7 @@ echo "The contracts say the same as the hooks"
 for f in "$profile"/.claude/agents/{programmer,mechanic,qa,verifier}.md "$profile"/../../../agent-contracts/{programmer,mechanic,qa-test-designer,verifier}.md; do
   check "$f: a refusal with a way out is a correction, not a blocker" grep -q 'Do this instead' "$f"
 done
+check "its mutations have no brace that Claude Code asks about" bash -c '! grep -q "^ *{\"test\"" "$1"' _ "$profile/.claude/agents/verifier.md"
 check "the verifier mutates with aes-mutate.py" grep -q 'aes-mutate\.py' "$profile/.claude/agents/verifier.md"
 old_rule=$(grep -nE 'refuses something you need, report BLOCKED' "$profile"/.claude/scripts/*.sh)
 check "the launchers' prompts say it too" test -z "$old_rule"

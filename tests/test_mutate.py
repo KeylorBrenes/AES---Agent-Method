@@ -49,6 +49,27 @@ class Mutate(unittest.TestCase):
         self.assertEqual(self.git("status", "--porcelain"), "", "the repository changed")
         return result.returncode, result.stdout + result.stderr
 
+    def run_text(self, text):
+        result = subprocess.run([sys.executable, SCRIPT, "-"], cwd=self.repo, input=text, text=True, capture_output=True)
+        return result.returncode, result.stdout + result.stderr
+
+    def test_text_format(self):
+        """Claude Code asks for approval of a quote after a brace, so the contract gives the mutations as text."""
+        code, out = self.run_text(f"test: '{sys.executable}' suite.py\n\nmutation: strict\nfile: rule.py\nold: >=\nnew: >\n"
+                                  "mutation: both: lines\nfile: rule.py\nold: ok = balance >= amount\n| log = 1\nnew: ok = 1\n| log = 1\n")
+        self.assertEqual(code, 0, out)
+        self.assertIn("CAUGHT strict: test boundary ... FAILED", out)
+        self.assertIn("CAUGHT both: lines", out)
+
+    def test_text_mistakes(self):
+        for text, why in (("tests: x\n", "line 1"), ("test: a\ntest: b\nmutation: m\n", "twice"), ("test: a\nold: x\n", "mutation:"),
+                          ("test: a\nmutation: m\nfile: rule.py\n", "name, file, old and new"),
+                          # The guard reads lines by "\n" only: another separator must not hide a command from it.
+                          ("mutation: m\nfile: rule.py\nold: x\nnew: y\x0ctest: rm x\n", "one item per argument")):
+            code, out = self.run_text(text)
+            self.assertEqual(code, 2, out)
+            self.assertIn(why, out)
+
     def test_caught(self):
         code, out = self.run_spec(("strict", "rule.py", ">=", ">"))
         self.assertEqual(code, 0, out)

@@ -13,13 +13,17 @@ cmd=$(aes_get '.tool_input.command')
 
 # The mutations given to aes-mutate.py on stdin are data: their text may contain "git push" or "> crates/". Only
 # with a quoted delimiter (nothing in it expands). Its test command does run, so it stays in what is checked, and so
-# does whatever follows the delimiter. Mutations jq cannot read are checked whole.
+# does whatever follows the delimiter. Mutations that cannot be read are checked whole.
 mutate_re=$'(^|[;&|[:space:]])python3?[[:space:]]+\\.claude/scripts/aes-mutate\\.py[[:space:]][^\n]*<<[[:space:]]*[\'"]([A-Za-z_]+)[\'"][^\n]*\n'
 if [[ "$cmd" =~ $mutate_re ]]; then
   data=${cmd#*"${BASH_REMATCH[0]}"}; head=${cmd%"$data"}
   rest=$'\n'"$data"$'\n'
   end=$'\n'"${BASH_REMATCH[2]}"$'\n'
-  if [[ "$rest" == *"$end"* ]] && runs=$(jq -er '[(.env // {} | to_entries[] | "\(.key)=\(.value)"), .test[]] | join(" ")' <<< "${rest%%"$end"*}" 2>/dev/null); then
+  spec=${rest%%"$end"*}
+  # As text (2.25.0): "key: value" lines, and "| " continues a value. The same rules as aes-mutate.py's read_text.
+  if [[ "$rest" == *"$end"* ]] && ! grep -qvE '^((test|mutation|file|old|new|runs|timeout|touch|env):( .*)?|\|( .*)?|[[:space:]]*)$' <<< "$spec"; then
+    cmd=$head$(sed -nE 's/^(test|env): //p' <<< "$spec")$'\n'${rest#*"$end"}
+  elif [[ "$rest" == *"$end"* ]] && runs=$(jq -er '[(.env // {} | to_entries[] | "\(.key)=\(.value)"), .test[]] | join(" ")' <<< "$spec" 2>/dev/null); then
     cmd=$head$runs$'\n'${rest#*"$end"}
   fi
 fi

@@ -2,20 +2,28 @@
 """AES - Do the tests notice a broken rule? Runs them against small mutations, in a disposable copy of a commit.
 
     python3 .claude/scripts/aes-mutate.py - <<'EOF'
-    {"test": ["cargo", "test", "-p", "store", "--test", "accounts"],
-     "mutations": [{"name": "strict limit", "file": "crates/store/src/lib.rs", "old": "a >= b", "new": "a > b"}]}
+    test: cargo test -p store --test accounts
+    mutation: strict limit
+    file: crates/store/src/lib.rs
+    old: a >= b
+    new: a > b
     EOF
+
+One "key: value" per line, and "mutation:" starts each one. A text of several lines goes on in lines that start with
+"| ". The same as JSON works too, but Claude Code asks for approval of a quote after a brace on every run:
+
+    {"test": ["cargo", "test"], "mutations": [{"name": "strict limit", "file": "…", "old": "a >= b", "new": "a > b"}]}
 
 The copy is made from the commit (HEAD, or --ref) outside the repository and removed at the end: no working tree
 changes, no git command is left to the role, and what a tool leaves behind (a *.proptest-regressions) dies with it.
 Put every mutation in ONE call: they share the copy and its build.
 
-  test       the command, as a list. The environment is the caller's.
+  test       the command (JSON: as a list). The environment is the caller's. No shell reads it.
   mutations  name, file (tracked), old (must appear exactly once) and new.
   runs       how many times each mutation is tested (default 1; more for a generative test).
   timeout    seconds for one run (default 900).
-  touch      tracked files to touch before each run: the .rs that embeds a mutated .sql, for example.
-  env        variables for the test. A Rust build goes to its own directory unless CARGO_TARGET_DIR is here.
+  touch      tracked files (text: separated by spaces) to touch before each run: the .rs that embeds a mutated .sql, for example.
+  env        variables for the test (text: KEY=value, one per line). A Rust build goes to its own directory unless CARGO_TARGET_DIR is here.
   failed_re, ran_re   what a failed test and a finished suite print, when the tool is not a known one.
 
 The same command must pass on the unchanged copy before and after (the control). Prints one line per mutation:
@@ -29,6 +37,7 @@ import json
 import os
 from pathlib import Path
 import re
+import shlex
 import shutil
 import signal
 import subprocess
@@ -56,11 +65,48 @@ def git(where, *args):
     return result.stdout.rstrip('\n')
 
 
+def read_text(text):
+    """The "key: value" format. bash-guard.sh reads the same lines: keep both alike."""
+    spec, last = {'mutations': []}, None
+    for number, line in enumerate(text.split('\n'), 1):  # by "\n" only, like the guard
+        if not line.strip():
+            continue
+        if line == '|' or line.startswith('| '):
+            if last is None:
+                raise Problem(f'line {number}: "| " continues an "old:" or a "new:"')
+            last[0][last[1]] += '\n' + line[2:]
+            continue
+        found = re.fullmatch(r'(test|mutation|file|old|new|runs|timeout|touch|env):(?: (.*))?', line)
+        if not found:
+            raise Problem(f'line {number} is not "key: value" (test, mutation, file, old, new, runs, timeout, touch, env): {line}')
+        key, value, last = found[1], found[2] or '', None
+        if key == 'mutation':
+            spec['mutations'].append({'name': value})
+        elif key in ('file', 'old', 'new'):
+            if not spec['mutations']:
+                raise Problem(f'line {number}: "{key}:" goes after a "mutation:"')
+            one = spec['mutations'][-1]
+            if key in one:
+                raise Problem(f'line {number}: "{key}:" twice in one mutation')
+            one[key], last = value, (one, key)
+            if key == 'file':
+                last = None
+        elif key == 'env':
+            name, _, rest = value.partition('=')
+            spec.setdefault('env', {})[name] = rest
+        elif key in spec:
+            raise Problem(f'line {number}: "{key}:" twice')
+        else:
+            spec[key] = shlex.split(value) if key in ('test', 'touch') else int(value)
+    return spec
+
+
 def read_spec(source):
     try:
-        spec = json.loads(sys.stdin.read() if source == '-' else Path(source).read_text(encoding='utf-8'))
+        text = sys.stdin.read() if source == '-' else Path(source).read_text(encoding='utf-8')
+        spec = json.loads(text) if text.lstrip()[:1] in ('{', '[') else read_text(text)
     except (OSError, ValueError) as error:
-        raise Problem(f'the mutations are not valid JSON: {error}')
+        raise Problem(f'the mutations cannot be read: {error}')
     if not isinstance(spec, dict) or not isinstance(spec.get('mutations'), list) or not spec['mutations']:
         raise Problem('"mutations" must be a list with at least one mutation')
     unknown = set(spec) - {'test', 'mutations', 'runs', 'timeout', 'touch', 'env', 'failed_re', 'ran_re'}

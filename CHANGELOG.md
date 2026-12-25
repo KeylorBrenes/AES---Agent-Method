@@ -10,7 +10,7 @@ Hooks and contracts, from the failures of Akashic_finance's US-003.
 - `bash-guard.sh` reads each line as its own command. Removing a tool's leftover before running a `ci/` script is no longer refused, and a `git push` on a second line no longer gets through. `cp` out of a protected folder is a read. QA can write its own files in `specs/` from the terminal.
 - The verifier and the auditor can write outside the repository, and can no longer delete or overwrite the repository's files from the terminal.
 - The verifier may shorten or save one read of CI (`gh run view … 2>&1 | head -60`).
-- New `aes-mutate.py`: runs the tests against mutations in a disposable copy of a commit, with a control before and after, and removes everything at the end.
+- New `aes-mutate.py`: runs the tests against mutations in a disposable copy of a commit, with a control before and after, and removes everything at the end. The mutations are plain `key: value` text: Claude Code asks for approval of JSON on every run.
 - A branch's reservation ends with its role, also when it ends `BLOCKED`. Delegating again needs no manual release, and a refusal says which session or which files are in the way.
 - Exceeding the budget no longer makes the programmer end `BLOCKED`: it finishes `In Review` with the figures as a pending approval, up to twice the budget. CI still fails until the human puts the label or the task is split.
 - `run-verify.sh` detects a missing command on machines whose language is not English.
@@ -28,6 +28,7 @@ What runs where, from the same story and the 57 pre-push runs of that project (2
 Navigation and reviews.
 
 - New `aes-map.sh`, the code map, for every role and in every project: `find` (where something is), `file` (what a file declares, with its lines) and `symbol` (who uses it). It uses Graphify at a fixed version, installed by `aes-doctor.sh`, updates itself on each call, and completes the graph with an exact text search. It replaces the optional Graphify pilot and its git hook.
+- The map is an aid. A role that cannot use it searches the text, says so and goes on: it never ends `BLOCKED` for it.
 - `aes-outline.sh` gives the signatures of Rust code. It no longer ends the list, without a word, at the first file with nothing public, and it says when it cuts a long one.
 - New `aes-ocr.sh refute <id> "<reason>" <path>:<from>-<to>…`: a finding the verifier refutes stays refuted while the lines that prove it are there. Before, merging `dev` started the review over and asked for the same refutation again. A critical finding is still only the human's to dismiss.
 - `aes-update.sh` no longer blames the update for a `.verify` that fails the same without it, or that has no time to end.

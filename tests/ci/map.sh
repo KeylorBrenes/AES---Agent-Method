@@ -136,5 +136,11 @@ has "a file" 'create_account' without file crates/store/src/lib.rs
 has "each query is counted" '"command":"symbol"' cat .git/aes-map-uses/dev.jsonl
 has "and it is in the item's metrics" 'code map=' bash -c 'git switch -qc task/US-001/TASK-001 -f; bash .claude/scripts/aes-map.sh file crates/store/src/lib.rs >/dev/null; mkdir -p docs/records; node .claude/scripts/aes-metrics.mjs US-001'
 
+echo "It never stops a task"
+# A headless programmer ended BLOCKED because Claude Code refused the map (sandbox of 2.25.0): it is an aid.
+for role in programmer verifier mechanic auditor; do
+  has "$role goes on without it" 'is never a reason for `BLOCKED`' cat "$profile/.claude/agents/$role.md"
+done
+
 echo; echo "Code map: $pass passed, $failed failed."
 (( failed == 0 ))
