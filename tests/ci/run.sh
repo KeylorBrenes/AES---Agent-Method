@@ -274,6 +274,7 @@ p_local_validate_checks_contract() {
 }
 # The PASS that arrives after the merge has nothing to do: that is not a red run (sandbox of 2.25.0).
 s_wf_flow_pass_after_merge() {
+  # shellcheck disable=SC2016
   check "aes-flow.yml: no open PR is not a failure" bash -c '! grep -qE "^ *\[\[ -n .*prs.* \]\] && " "$1"' _ "$PROFILE/.github/workflows/aes-flow.yml"
 }
 
