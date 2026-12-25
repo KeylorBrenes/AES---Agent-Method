@@ -88,5 +88,44 @@ refuse "a contract change that breaks the API" "four" task
 change migrations/1.sql
 check "a migration: the whole validation" bash -c "$(declare -f task); task 2>&1 | grep 'validates everything'"
 
+echo "A whole update of a Rust project that is on 2.24.0"
+version() { sed -i -E "/^\*\*Version:/s/[0-9]+\.[0-9]+\.[0-9]+/$1/" "$2/README.md"; }
+mkdir "$tmp/aes"; (cd "$aes" && git ls-files -z -c -o --exclude-standard | xargs -0 cp --parents -t "$tmp/aes" 2>/dev/null)
+(
+  cd "$tmp/aes" || exit 1; git init -qb main .; git config user.name T; git config user.email t@example.org
+  cp "profiles/reference/claude-code-subagents/ci/stack.sh" "$tmp/seed"
+  python3 -c "
+import re
+p='profiles/reference/claude-code-subagents/ci/stack.sh'; t=open(p).read()
+i=t.index('\n# What a task'); open(p,'w').write(t[:i]+t[t.index('# ---------- end of the project',i):])"
+  version 2.24.0 .; git add -A; git commit -qm old; git tag v2.24.0
+  cp "$tmp/seed" profiles/reference/claude-code-subagents/ci/stack.sh; version 2.25.0 .; git commit -qam new; git tag v2.25.0
+) || exit 1
+export AES_REPO_URL="$tmp/aes" XDG_CACHE_HOME="$tmp/cache" AES_LANG=en
+git clone -q "$tmp/aes" "$tmp/old" -b v2.24.0 2>/dev/null
+git init -qb dev "$tmp/q"; cd "$tmp/q" || exit 1; git config user.name T; git config user.email t@example.org
+echo x > a.txt; git add .; git commit -qm start
+bash "$tmp/old/scripts/install-aes.sh" "$tmp/q" >/dev/null 2>&1
+cp -r "$tmp/p/crates" "$tmp/p/Cargo.toml" "$tmp/p/Cargo.lock" "$tmp/p/migrations" .; echo target/ >> .gitignore
+python3 - <<'PY'
+p = 'ci/stack.sh'; t = open(p).read()
+i, j = t.index('ECOSYSTEMS=('), t.index("# ---------- end of the project's declaration")
+open(p, 'w').write(t[:i] + 'ECOSYSTEMS=(cargo)\nLANGUAGES=(rust sql)\nTOOLS=(cargo)\ncargo_audit() { true; }\nstack_validate() {\n  cargo test -q --workspace --locked || return 1\n}\n' + t[j:])
+PY
+mkdir -p specs/US-001; printf '| ID | Title | Severity | Status |\n|---|---|---|---|\n| US-001 | a | | Accepted |\n' > docs/backlog.md
+printf '#!/usr/bin/env bash\ngrep -q "" .github/workflows/aes.yml && test -x target/debug/server\n' > specs/US-001/US-001-AC-01.verify
+printf '#!/usr/bin/env bash\ngrep -q "" .github/workflows/aes.yml && ! grep -q "^stack_task" ci/stack.sh\n' > specs/US-001/US-001-AC-02.verify
+echo US-001 > specs/regression; git add -A; git commit -qm project
+git clone -q --bare . "$tmp/q.git"; git remote add origin "$tmp/q.git"; git fetch -q origin
+bash "$aes/scripts/aes-update.sh" --aes "$tmp/aes" --no-pr --no-agent --force "$tmp/q" > "$tmp/update" 2>&1
+new=$(git show chore/aes-2.25.0:ci/stack.sh 2>/dev/null)
+# shellcheck disable=SC2016
+check "it has the Rust stack_task" grep -q 'aes-crates.sh "$1"' <<< "$new"
+check "and not the example's of another stack" bash -c '! grep -q "web/" <<< "$1"' _ "$(sed -n '/^stack_task()/,/^}/p' <<< "$new")"
+check "only one" test "$(grep -c '^stack_task()' <<< "$new")" = 1
+check "a check the update breaks is announced" grep -q 'US-001-AC-02.verify fails on the updated tree' "$tmp/update"
+check "one that fails without it too is not blamed on it" bash -c '! grep -q "AC-01.verify fails on the updated" "$1" && grep -q "AC-01.verify.*without the update" "$1"' _ "$tmp/update"
+(( failed == 0 )) || tail -n 60 "$tmp/update"
+
 echo; echo "stack_task: $pass passed, $failed failed."
 (( failed == 0 ))

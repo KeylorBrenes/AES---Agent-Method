@@ -4,6 +4,12 @@
 set -uo pipefail
 cd "$1" || exit 0
 [[ -f ci/stack.sh ]] || exit 0
+# The merge of the seeds may have just brought AES's example, which is for a web/ folder. Without one it would validate
+# everything on every task: it is not this project's.
+if sed -n '/^stack_task() {/,/^}/p' ci/stack.sh | grep -qF "'^web/'" && [[ ! -d web ]]; then
+  awk '/^# What a task.s change can break, for the end of/ { skip = 1 } !skip { print } skip && /^}/ { skip = 0 }' ci/stack.sh > ci/stack.sh.new
+  cat ci/stack.sh.new > ci/stack.sh; rm -f ci/stack.sh.new
+fi
 if bash ci/stack.sh functions 2>/dev/null | grep -qx stack_task; then echo "ok|ci/stack.sh already has stack_task"; exit 0; fi
 line=$(grep -nE "^# -+ end of the project's declaration|^files_of\(\)|^case " ci/stack.sh | head -n1 | cut -d: -f1)
 if [[ -f Cargo.toml && -n "$line" && " $(bash ci/stack.sh declared 2>/dev/null | sed -n 's/^ecosystems: *//p') " == *" cargo "* ]]; then

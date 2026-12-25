@@ -30,6 +30,7 @@ Navigation and reviews.
 - New `aes-map.sh`, the code map, for every role and in every project: `find` (where something is), `file` (what a file declares, with its lines) and `symbol` (who uses it). It uses Graphify at a fixed version, installed by `aes-doctor.sh`, updates itself on each call, and completes the graph with an exact text search. It replaces the optional Graphify pilot and its git hook.
 - `aes-outline.sh` gives the signatures of Rust code.
 - New `aes-ocr.sh refute <id> "<reason>" <path>:<from>-<to>…`: a finding the verifier refutes stays refuted while the lines that prove it are there. Before, merging `dev` started the review over and asked for the same refutation again. A critical finding is still only the human's to dismiss.
+- `aes-update.sh` no longer blames the update for a `.verify` that fails the same without it.
 
 The launchers' prompts for Codex and Claude say the same. If the verifier runs in Claude Code without a person to grant permissions, allow the commands its mutations need, as for any other test.
 
