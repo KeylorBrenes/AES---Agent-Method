@@ -70,7 +70,9 @@ While you write, run **only the criterion you are working on** (`--grep "@<ID>-A
 - Assumptions that need a decision.
 
 ## Denied actions and processes (all roles)
-- If the harness denies you an action (permission, hook or classifier), **do not try it another way or ask another agent to do it**. End with `BLOCKED` and state the exact action you need **from the human**.
+- **An AES refusal that says "Do this instead" is a correction, not a blocker** (2.25.0): do what it says and go on. That is the allowed way, not a workaround. Do only that: a rewording that gets the same refused action past the hook is still a workaround.
+- **Any other denial** (an AES refusal that says there is no allowed way, a permission, a classifier): **do not try it another way or ask another agent to do it**. End with `BLOCKED`, quote the refusal and state the exact action you need **from the human**.
+- **A file a tool left behind** (`*.proptest-regressions`, a snapshot, a log) is yours to remove, if you did not have it at the start: `rm <path>`, before your report. Do not commit it, and it is not a reason for `BLOCKED`. If it records a real failure, first keep that case as an ordinary regression test.
 - Do not start stray servers or leave them running: the Playwright configuration starts and stops its own. Never stop processes you did not start.
 
 ### Mandatory risk and property review

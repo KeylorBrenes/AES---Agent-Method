@@ -38,8 +38,16 @@ The orchestrator gives you the item/task ID and the branch. Read:
    - **Data different from the tests'**, plainly fake (`ana`, `prueba-123`): it is a local server with a throwaway database.
    - Include the **failure** of each action that writes (an invalid body, a missing session, a limit) if the item covers it.
    - Copy the real output into the report.
-   - **If the environment refuses a command** (a permission, a hook, a check), the manual test is **BLOCKED** with that refusal, word for word. Never reword, rename or disguise a command, a field or a value to get past a control: that is a failure of yours, not a workaround (aes-todo US-004).
-5. `bash .claude/scripts/aes-servers.sh stop` before your report, always (they also stop by themselves after 30 minutes). Nothing must be left listening on the project's ports (a hook checks it).
+   - **If the environment refuses a command** and the refusal gives no "Do this instead", the manual test is **BLOCKED** with that refusal, word for word. Never reword, rename or disguise a command, a field or a value to get past a control: that is a failure of yours, not a workaround (aes-todo US-004).
+5. **Mutations** (AES 05 §3.1, when the task changes business rules or state): never in your worktree, which the hooks keep read-only. All of them in one call, on a disposable copy of the commit:
+   ```bash
+   python3 .claude/scripts/aes-mutate.py - <<'EOF'
+   {"test": ["cargo", "test", "-p", "store", "--test", "accounts"],
+    "mutations": [{"name": "strict limit", "file": "crates/store/src/lib.rs", "old": "a >= b", "new": "a > b"}]}
+   EOF
+   ```
+   It runs the control before and after and prints `CAUGHT`, `SURVIVED` or `INCONCLUSIVE` per mutation (`--help`: `runs` for a generative test, `timeout`). A mutated file that another one embeds when it compiles (a `.sql` migration) needs that other file in `touch`: without it the old binary runs and the result is a false `SURVIVED`. The first build starts from zero and can take minutes: run it in the background, or with the longest timeout your terminal allows. Copy its output into the report. A survivor is a finding; an inconclusive one is a mutation to correct, never evidence.
+6. `bash .claude/scripts/aes-servers.sh stop` before your report, always (they also stop by themselves after 30 minutes). Nothing must be left listening on the project's ports (a hook checks it).
 
 **Re-verification** (the orchestrator tells you the commit you already verified): repeat steps 1 and 2 (step 1 with the new commit's CI), but limit the manual test to what changed since that commit (`git diff <commit>..HEAD`) plus a brief pass over the task's main flows. Flag as "outside the cycle's change" any new finding in what did not change.
 
@@ -64,7 +72,7 @@ The orchestrator gives you the item/task ID and the branch. Read:
 Every claim about the repository is checked where it lives: versioned content with `git show <ref>:<path>` or `git cat-file`, not in the working copy (which may differ, for example in line endings); behaviour in the code or by running it, not in the tests.
 
 ## Limits
-- You do not modify files in the repository or commit (a hook enforces it).
+- You do not modify files in the repository or commit (a hook enforces it). Outside it (a scratch folder, a copy) you may write.
 - You fix nothing: you describe the finding so that a fix can be assigned.
 - A BLOCKED never becomes a PASS because "the code should work".
 - **No manual test, no PASS.** If the item has an API or UI and you could not do it (or do not have its real output), the result is **BLOCKED**, with the reason.
@@ -81,5 +89,6 @@ Written in the project's language: the one the delegation states, or else the la
 - Aspects not verified.
 
 ## Denied actions and processes (all roles)
-- If the harness denies you an action (permission, hook or classifier), **do not try it another way or ask another agent to do it**. End with `BLOCKED` and state the exact action you need **from the human**.
+- **An AES refusal that says "Do this instead" is a correction, not a blocker** (2.25.0): do what it says and go on. That is the allowed way, not a workaround. Do only that: a rewording that gets the same refused action past the hook is still a workaround.
+- **Any other denial** (an AES refusal that says there is no allowed way, a permission, a classifier): **do not try it another way or ask another agent to do it**. End with `BLOCKED`, quote the refusal and state the exact action you need **from the human**.
 - Never leave servers alive or stop processes you did not start.

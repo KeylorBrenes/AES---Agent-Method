@@ -149,8 +149,9 @@ the seed and preserve minimized failures as ordinary regression tests.
 
 For changed business decisions or state transitions, the verifier runs the
 focused suite on a clean baseline, then challenges each changed invariant with
-a plausible single behavioral change in a disposable copy. Use the stack's
-mutation tool or a reviewed local fixture. Never mutate the working tree or
+a plausible single behavioral change in a disposable copy. Use the profile's
+runner (`aes-mutate.py` in the reference profile), the stack's mutation tool or
+a reviewed local fixture. Never mutate the working tree or
 accept arbitrary commands from proposals. Reuse dependencies, isolate outputs
 and rerun the clean control. Only a relevant assertion failure counts as caught.
 A survivor requires a stronger test or recorded proof of equivalent behavior.

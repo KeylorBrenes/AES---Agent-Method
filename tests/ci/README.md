@@ -32,6 +32,13 @@ bash tests/ci/local-review.sh
 
 These exercise the simulated GitHub API, workflow gates, legacy review adapter and required local review with fake model responses. None of these tests uploads application code to a provider.
 
+```sh
+bash tests/ci/hooks.sh
+python3 tests/test_mutate.py
+```
+
+`hooks.sh` runs the hooks against the commands real roles ran, checks that every refusal names a way out, and follows a branch's reservation from delegation to the end of the role. A command that a hook refused by mistake, or let through, in a project becomes an `allow` or `block` line there. `test_mutate.py` checks the mutation runner with a fake test suite. Both need only Git, Bash, jq and Python.
+
 ## Parallel orchestration
 
 Run from the repository root with Git 2.38+, Bash, Python 3, jq and Node.

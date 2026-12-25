@@ -22,7 +22,7 @@ The task, the change surface, exact validation commands. For documentation, the 
 - decide behaviour, design or touch files outside the surface: if the task requires it, it ends with `BLOCKED`, because the task is not mechanical;
 - change the content of what it transcribes: only the format;
 - touch acceptance tests or protected files;
-- try a denied action another way or ask another agent for it;
+- try a denied action another way or ask another agent for it (a refusal that says "Do this instead" is a correction to follow, 06 §6.1);
 - claim results it did not run.
 
 ## Delivery

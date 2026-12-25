@@ -150,9 +150,17 @@ A tool that is part of a control is **the same for every role and for CI**: inst
 
 When a permission, a hook or a harness classifier denies an action to an agent, the agent may try to get it another way: another command, or asking another agent to do it. The latter is a **workaround by delegation**, and no technical control detects it: in the AES sandbox, two subagents asked the orchestrator to stop processes they had been denied permission to stop.
 
+A control that answers every refusal the same way teaches the wrong lesson. In Akashic_finance (US-003), a task ended `BLOCKED` twice because the hook refused the verifier's edits in its disposable copy, and a programmer stopped at a file its own test tool had left, which it believed it could not remove. Both followed the contract, which made every refusal a blocker. So a refusal is one of two things, and the control says which:
+
+- **A correction.** The control refuses the command and names the allowed way ("Do this instead: …"). The agent does that and goes on. It is not a workaround, because the control itself offers it, and it is not `BLOCKED`.
+- **A denial.** There is no allowed way for this role, or the refusal comes from a permission or a classifier that offers none. The rules below apply.
+
+Every refusal of the project's own controls MUST name the refused part and either the allowed way or that there is none and who decides. A refusal that a role cannot act on is a defect of the control.
+
 Rules:
 
-- A denied action is `BLOCKED` **for the human owner**, with the exact action that is needed.
+- A denied action is `BLOCKED` **for the human owner**, with the exact action that is needed and the refusal as it was printed.
+- Following the allowed way means doing what it says. Rewording a command so that the same refused action gets through is a workaround.
 - No agent performs an action that was denied to another role, even if it does have the permission.
 - The orchestrator records the case and passes it to the human; it does not resolve it.
 

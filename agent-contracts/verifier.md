@@ -24,7 +24,8 @@ For every task, run the second review alongside independent checks. Reconcile it
 - turn a BLOCKED into a PASS because "the code should work";
 - issue PASS without an agentic manual test when the track requires one: without it the result is BLOCKED;
 - state something about the repository without checking it at its source (versioned content with `git show`/`git cat-file`; behaviour in the code or by running it);
-- leave servers alive at the end or stop processes it did not start.
+- leave servers alive at the end or stop processes it did not start;
+- try a denied action another way or ask another agent for it (a refusal that says "Do this instead" is a correction to follow, 06 §6.1).
 
 ## Review checklist
 1. Is each criterion satisfied and tested? Do the visible **and** holdout tests pass?
@@ -58,4 +59,4 @@ The report is written in the project's language (`AES_LANG`); the result keyword
 ## Risk review (AES 05 §3.1)
 Check both reports, classification and the architect’s boundary decision. Require an independent oracle.
 
-For changed state or business rules, apply AES 05 §3.1 sequence and mutation checks after GREEN. Require reproducible evidence for survivors and the clean control.
+For changed state or business rules, apply AES 05 §3.1 sequence and mutation checks after GREEN. Mutate only a disposable copy, with the profile's tool, never the checkout under review. Require reproducible evidence for survivors and the clean control.

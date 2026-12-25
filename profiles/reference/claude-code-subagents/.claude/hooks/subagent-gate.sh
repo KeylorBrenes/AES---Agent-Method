@@ -7,6 +7,8 @@
 #     (ci/validate.sh, if it exists).
 # It blocks ONCE (stop_hook_active avoids loops): if they keep failing, the agent must
 # finish reporting BLOCKED **for the human**, and the orchestrator will see it.
+# When the role really ends (approved, or BLOCKED the second time), its reservation of the branch ends too: a leftover
+# one stopped every later delegation until someone released it by hand (Akashic_finance ST-001, CH-020, US-003).
 set -uo pipefail
 # shellcheck source=/dev/null
 source "$(dirname "$0")/lib.sh"
@@ -14,14 +16,34 @@ source "$(dirname "$0")/lib.sh"
 aes_read_input
 AES_ROLE=$(aes_role)
 case "$AES_ROLE" in qa|programmer|mechanic|verifier|auditor) ;; *) exit 0 ;; esac
-[[ "$(aes_get '.stop_hook_active')" == "true" ]] && exit 0
+second=$(aes_get '.stop_hook_active')
 
 cwd=$(aes_get '.cwd'); [[ -z "$cwd" ]] && cwd=$PWD
-root=$(git -C "$cwd" rev-parse --show-toplevel 2>/dev/null) || { echo "AES: missing role checkout" >&2; exit 2; }
+root=$(git -C "$cwd" rev-parse --show-toplevel 2>/dev/null) || { [[ "$second" == true ]] && exit 0; echo "AES: missing role checkout" >&2; exit 2; }
 # If the subagent worked in a worktree, the checks are done there.
 main=$(dirname "$(git -C "$root" rev-parse --path-format=absolute --git-common-dir 2>/dev/null)")
 session=$(aes_get '.session_id')
 session=${session:-${AES_SESSION_ID:-}}
+# The end of a native role (a headless launcher ends its own reservation). The verifier and the auditor may never
+# receive WorktreeRemove: their clean worktree is closed too. The others' stays, with their work, for the orchestrator.
+finish_role() {
+  [[ -z ${AES_RUN_ID:-} && -n "$session" && "$root" != "$main" ]] || return 0
+  cd "$main" || return 1
+  if [[ $AES_ROLE =~ ^(verifier|auditor)$ ]]; then
+    jq -n --arg s "$session" --arg w "$root" '{session_id:$s,worktree_path:$w}' | bash "$main/.claude/hooks/worktree-remove.sh"
+  else
+    AES_SESSION_ID="$session" python3 "$main/.claude/scripts/aes-lease.py" finish "$(git -C "$root" branch --show-current)"
+  fi
+}
+if [[ "$second" == true ]]; then
+  # The harness may report the orchestrator's checkout: the session's only active branch says where the role was.
+  if [[ "$root" == "$main" && -n "$session" ]] &&
+     b=$(AES_SESSION_ID="$session" python3 "$main/.claude/scripts/aes-lease.py" gate "$(git -C "$root" branch --show-current)" "$root" 2>/dev/null); then
+    root=$(bash "$main/.claude/scripts/aes-wt.sh" path "$b")
+  fi
+  [[ -e "$root/.git" ]] && finish_role >&2
+  exit 0
+fi
 if [[ -n ${AES_RUN_ID:-} || -n "$session" ]]; then
   export AES_SESSION_ID="$session"
   actual=$(git -C "$root" branch --show-current) || exit 2
@@ -90,13 +112,7 @@ if [[ "$AES_ROLE" == "qa" || "$AES_ROLE" == "verifier" || "$AES_ROLE" == "audito
     for fl in "${failed_logs[@]}"; do echo "--- ${fl%%|*} ---" >&2; tail -n 30 "${fl#*|}" >&2; rm -f "${fl#*|}"; done
     rm -f "$log"; exit 2
   fi
-  # Native read-only roles may never receive WorktreeRemove. Close only
-  # their own clean tree after the final checks. Headless launchers own theirs.
-  if [[ $AES_ROLE =~ ^(verifier|auditor)$ && -z ${AES_RUN_ID:-} && -n "$session" && "$root" != "$main" ]]; then
-    cd "$main" || exit 2
-    jq -n --arg s "$session" --arg w "$root" '{session_id:$s,worktree_path:$w}' |
-      bash "$main/.claude/hooks/worktree-remove.sh" || exit 2
-  fi
+  finish_role || exit 2
   rm -f "$log"; exit 0
 fi
 
@@ -119,6 +135,12 @@ if [[ "$branch" == train/* ]]; then
 # 2. Uncommitted changes: the work must end up in commits.
 elif [[ -n "$(git status --porcelain --untracked-files=normal -- . ':!**/bin/**' ':!**/obj/**')" ]]; then
   failures+=("there are uncommitted changes (git status is not clean)")
+  { echo "=== your worktree"; git status --porcelain --untracked-files=normal -- . ':!**/bin/**' ':!**/obj/**' | head -n 20
+    echo "Your work: commit it. A file a tool left in this session (?? and not yours to keep: proptest-regressions,"
+    echo "a coverage report, a snapshot of a deliberate failure): remove it yourself, rm <path>. That is cleanup, inside"
+    echo "or outside the surface, and needs nobody's permission. If it records a real failure, first keep that case as a test."
+  } > "$log.tree"
+  failed_logs+=("tree|$log.tree")
 fi
 
 # 3. The project's validations (ci/validate.sh: build, tests, lint). Only on task branches:
@@ -138,6 +160,7 @@ if (( ${#failures[@]} > 0 )); then
   {
     echo "AES [$AES_ROLE]: you cannot finish yet. Failed: ${failures[*]}."
     echo "Fix it without touching protected tests or leaving the surface, or finish reporting BLOCKED with the cause."
+    echo "A PENDING line is a label the human puts on the PR: it stops nobody here. Copy it into your report."
     # The guard's verdicts first (its FAIL lines), then the end of each failed check's own output.
     for fl in "${failed_logs[@]}"; do
       echo "--- ${fl%%|*} ---"
@@ -150,4 +173,5 @@ if (( ${#failures[@]} > 0 )); then
   exit 2
 fi
 rm -f "$log"
+finish_role || exit 2
 exit 0

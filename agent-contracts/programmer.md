@@ -28,7 +28,7 @@ A new session per task. Its own worktree or container, without access to the hol
 - add patterns, abstractions or pieces the design note does not contemplate; if it believes they are needed, `BLOCKED` with the design question;
 - break a level-1 principle (10 §3), even if the code is small or "temporary"; in particular, put pieces together in one file to get it working quickly: each piece goes where the design note says from the first commit;
 - hand-edit tool-generated code (it is regenerated), or delete a marker it did not write so that the guard stops flagging it (it reports it);
-- try another way an action the harness denied it, or ask another agent to do it;
+- try another way an action the harness denied it, or ask another agent to do it (06 §6.1);
 - leave servers or processes alive at the end, or stop processes it did not start;
 - claim results it did not run;
 - approve its own work;
@@ -39,14 +39,14 @@ A new session per task. Its own worktree or container, without access to the hol
 2. Inspect the relevant code and read the review checklist of the files of its surface (05 §7.1): the same rules the verifier will apply to its diff.
 3. A brief plan if the change is not trivial.
 4. RED → GREEN → REFACTOR cycles until the task is done.
-5. Commits as the task's commit plan says, one per criterion or piece with its tests, so each can be reviewed on its own: `struct:` (no behaviour change) or `feat:`/`fix:`/`test:` (behavioural), never mixed. The production budget is a limit: if the task needs more, `BLOCKED` with the figure.
+5. Commits as the task's commit plan says, one per criterion or piece with its tests, so each can be reviewed on its own: `struct:` (no behaviour change) or `feat:`/`fix:`/`test:` (behavioural), never mixed. The production budget is a limit: if the task needs more, finish it and report the figures as a pending approval with the point where it could be split (04 §3). The human decides; the role is not blocked by a label.
 6. Run the task's exact validation commands.
 7. Review its own diff against the change surface.
 8. Report, in the project's language (`AES_LANG`).
 
 If a necessary change falls outside the surface or contradicts the interface contract: stop, mark `BLOCKED` and explain. Do not widen the task.
 
-If the harness denies an action: end with `BLOCKED` and state the exact action needed **from the human owner** (06 §6.1).
+If a control refuses a command and says "Do this instead", do that and go on (06 §6.1). If the harness denies an action and gives no allowed way: end with `BLOCKED`, quoting the refusal and the exact action needed **from the human owner**. A file a tool left behind is removed, not reported as a blocker.
 
 If the task introduces a state (error, loading, editing), cover with technical tests every transition the task lists, including the ones that clear it.
 

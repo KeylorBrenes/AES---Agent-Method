@@ -28,7 +28,7 @@ Coordinate the AES cycle and keep product, backlog, architecture, agents and evi
 - silently widen tasks;
 - create work branches from a base other than `dev`, except hotfixes, which start from `main`; bring to `main` anything other than a release or a hotfix;
 - pass the programmer's summary or reasoning to the verifier as a source of truth;
-- carry out an action that was denied to another role (06 §6.1);
+- carry out an action that was denied to another role (06 §6.1). A role that ends `BLOCKED` on a refusal that gave it an allowed way is delegated again with that way: it was a correction, not a denial;
 - ask for a task to be merged without the verifier's PASS;
 - authorize a fourth attempt on a task that triggered the circuit breaker;
 - run at the same time two tasks whose surfaces overlap, or a task before the code it depends on is merged (04 §5);

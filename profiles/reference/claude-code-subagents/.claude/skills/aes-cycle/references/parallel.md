@@ -37,7 +37,7 @@ Start with two, on items whose surfaces do not overlap (a server story and an in
 
 Allocate new IDs with `node .claude/scripts/aes-items.mjs allocate CH` (or the requested prefix). Allocations persist in this clone and gaps are safe. Different clones still need to coordinate IDs through the published backlog.
 
-SessionStart exports AES_SESSION_ID for native delegation. Launchers generate one AES_RUN_ID per execution. Never reuse another session's reservation. If a session is interrupted, inspect `python3 .claude/scripts/aes-lease.py list` and the worktree's status. Only after confirming the owner has stopped, run `AES_RUN_ID=<recorded-owner> python3 .claude/scripts/aes-lease.py release <branch>` to preserve files and allow resumption. No time limit evicts a live worker.
+SessionStart exports AES_SESSION_ID for native delegation. Launchers generate one AES_RUN_ID per execution. Never reuse another session's reservation. A reservation ends with its role: at the end-of-role gate (also when it ends BLOCKED), or when its worktree is closed. There is nothing to release by hand after a role that finished. Only if a session is interrupted, inspect `python3 .claude/scripts/aes-lease.py list` and the worktree's status. Only after confirming the owner has stopped, run `AES_RUN_ID=<recorded-owner> python3 .claude/scripts/aes-lease.py release <branch>` to preserve files and allow resumption. No time limit evicts a live worker.
 
 ### Shared code and integration
 

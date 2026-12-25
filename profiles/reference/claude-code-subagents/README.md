@@ -452,7 +452,7 @@ If it is impossible for it to fail before the change, its first line is `# aes: 
 ## Trying it locally
 
 ```bash
-BASE_REF=origin/dev TASK_SCOPE_FILE=specs/US-005/TASK-014.scope bash ci/aes-guard.sh
+BASE_REF=origin/dev TASK_SCOPE_FILE=specs/US-005/TASK-014.scope bash ci/aes-guard.sh --preflight
 BASE=origin/dev bash ci/defect-gate.sh start US-006
 EVENT=pull_request HEAD_BRANCH=task/US-005/TASK-014 TARGET=dev BASE=origin/dev bash ci/aes-ctx.sh
 bash ci/run-verify.sh green origin/dev specs/CH-002/CH-002.verify

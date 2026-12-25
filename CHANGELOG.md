@@ -2,6 +2,23 @@
 
 Entries from 2.0.0 on are in English; earlier ones are kept in Spanish, as published.
 
+## [Unreleased]
+
+Hooks and contracts, from the failures of Akashic_finance's US-003.
+
+- Every refusal of the hooks names the refused part and the allowed way, or says there is none and who decides. The contracts and 06 §6.1 now separate a correction (follow the way the refusal gives) from a denial (`BLOCKED`).
+- `bash-guard.sh` reads each line as its own command. Removing a tool's leftover before running a `ci/` script is no longer refused, and a `git push` on a second line no longer gets through. `cp` out of a protected folder is a read. QA can write its own files in `specs/` from the terminal.
+- The verifier and the auditor can write outside the repository, and can no longer delete or overwrite the repository's files from the terminal.
+- The verifier may shorten or save one read of CI (`gh run view … 2>&1 | head -60`).
+- New `aes-mutate.py`: runs the tests against mutations in a disposable copy of a commit, with a control before and after, and removes everything at the end.
+- A branch's reservation ends with its role, also when it ends `BLOCKED`. Delegating again needs no manual release, and a refusal says which session or which files are in the way.
+- Exceeding the budget no longer makes the programmer end `BLOCKED`: it finishes `In Review` with the figures as a pending approval, up to twice the budget. CI still fails until the human puts the label or the task is split.
+- `run-verify.sh` detects a missing command on machines whose language is not English.
+
+The launchers' prompts for Codex and Claude say the same. If the verifier runs in Claude Code without a person to grant permissions, allow the commands its mutations need, as for any other test.
+
+When upgrading, merge the four agents in `.claude/agents/` and the guard line of `CLAUDE.md` from their `.aes-new` copies.
+
 ## [2.24.0] — 2026-12-24
 
 - Require independent design, review and challenge for classified code changes. Keep QA writing on its configured model. Review uses Sonnet 5.6 or GPT-6.2 Sol at medium effort. OpenCode QA projects must explicitly choose an approved review provider with AES_BIND_ADVERSARIAL.

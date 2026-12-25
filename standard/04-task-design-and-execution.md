@@ -46,6 +46,8 @@ How lines are counted (2.3): production is the lines added outside tests, depend
 
 Each task also has a **test budget**: an estimate of the lines of the cases its note requires. Going over it only **warns**: a limit on tests would push towards writing fewer of them, and their volume is mostly decided by the note. What the owner has to read is the whole PR, so above a **review limit** (production plus tests, 800 lines by default, in the profile) CI also warns. Both warnings are signals for splitting the next item better, not reasons to stop this one.
 
+A role does not wait for an approval it cannot obtain: a missing label (dependencies, markers, budget) is a **pending approval**, not `BLOCKED`. The programmer whose necessary code exceeds the budget finishes the task and reports the figures and where the task could be split; past twice the budget with work left, it stops and reports. The orchestrator asks the human for every label the PR needs at once, or splits the task. CI stays red until one of the two happens. In Akashic_finance (US-003), a programmer stopped at 394 lines over a budget of 300 because its contract called this `BLOCKED`, while the guard only had the label pending.
+
 The owner's approval of a budget overrun holds for the commits it saw and for a small fix on top (at most 10 % of the budget in new production); a larger change asks for it again.
 
 Signals to split:
@@ -117,7 +119,7 @@ Rules:
 
 If the agent discovers a dependency, a contradiction or a necessary change outside the scope, it must stop that part, explain the blocker and propose options. It must not resolve it by unilaterally widening the task.
 
-A **denied action** (by a permission, a hook or a harness classifier) is also a blocker. The agent ends with `BLOCKED` and states the exact action it needs **from the human owner**. It does not try it another way or ask another agent to do it: that is a workaround by delegation (06 §6.1).
+A **denied action** (by a permission, a hook or a harness classifier, with no allowed way offered) is also a blocker. A refusal that names the allowed way is a correction: the agent does that and goes on (06 §6.1). The agent ends with `BLOCKED` and states the exact action it needs **from the human owner**. It does not try it another way or ask another agent to do it: that is a workaround by delegation (06 §6.1).
 
 ## 7. Closing a task
 

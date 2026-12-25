@@ -711,6 +711,8 @@ How lines are counted (2.3): production is the lines added outside tests, depend
 
 Each task also has a **test budget**: an estimate of the lines of the cases its note requires. Going over it only **warns**: a limit on tests would push towards writing fewer of them, and their volume is mostly decided by the note. What the owner has to read is the whole PR, so above a **review limit** (production plus tests, 800 lines by default, in the profile) CI also warns. Both warnings are signals for splitting the next item better, not reasons to stop this one.
 
+A role does not wait for an approval it cannot obtain: a missing label (dependencies, markers, budget) is a **pending approval**, not `BLOCKED`. The programmer whose necessary code exceeds the budget finishes the task and reports the figures and where the task could be split; past twice the budget with work left, it stops and reports. The orchestrator asks the human for every label the PR needs at once, or splits the task. CI stays red until one of the two happens. In Akashic_finance (US-003), a programmer stopped at 394 lines over a budget of 300 because its contract called this `BLOCKED`, while the guard only had the label pending.
+
 The owner's approval of a budget overrun holds for the commits it saw and for a small fix on top (at most 10 % of the budget in new production); a larger change asks for it again.
 
 Signals to split:
@@ -782,7 +784,7 @@ Rules:
 
 If the agent discovers a dependency, a contradiction or a necessary change outside the scope, it must stop that part, explain the blocker and propose options. It must not resolve it by unilaterally widening the task.
 
-A **denied action** (by a permission, a hook or a harness classifier) is also a blocker. The agent ends with `BLOCKED` and states the exact action it needs **from the human owner**. It does not try it another way or ask another agent to do it: that is a workaround by delegation (06 §6.1).
+A **denied action** (by a permission, a hook or a harness classifier, with no allowed way offered) is also a blocker. A refusal that names the allowed way is a correction: the agent does that and goes on (06 §6.1). The agent ends with `BLOCKED` and states the exact action it needs **from the human owner**. It does not try it another way or ask another agent to do it: that is a workaround by delegation (06 §6.1).
 
 ## 7. Closing a task
 
@@ -998,8 +1000,9 @@ the seed and preserve minimized failures as ordinary regression tests.
 
 For changed business decisions or state transitions, the verifier runs the
 focused suite on a clean baseline, then challenges each changed invariant with
-a plausible single behavioral change in a disposable copy. Use the stack's
-mutation tool or a reviewed local fixture. Never mutate the working tree or
+a plausible single behavioral change in a disposable copy. Use the profile's
+runner (`aes-mutate.py` in the reference profile), the stack's mutation tool or
+a reviewed local fixture. Never mutate the working tree or
 accept arbitrary commands from proposals. Reuse dependencies, isolate outputs
 and rerun the clean control. Only a relevant assertion failure counts as caught.
 A survivor requires a stronger test or recorded proof of equivalent behavior.
@@ -1427,9 +1430,17 @@ A tool that is part of a control is **the same for every role and for CI**: inst
 
 When a permission, a hook or a harness classifier denies an action to an agent, the agent may try to get it another way: another command, or asking another agent to do it. The latter is a **workaround by delegation**, and no technical control detects it: in the AES sandbox, two subagents asked the orchestrator to stop processes they had been denied permission to stop.
 
+A control that answers every refusal the same way teaches the wrong lesson. In Akashic_finance (US-003), a task ended `BLOCKED` twice because the hook refused the verifier's edits in its disposable copy, and a programmer stopped at a file its own test tool had left, which it believed it could not remove. Both followed the contract, which made every refusal a blocker. So a refusal is one of two things, and the control says which:
+
+- **A correction.** The control refuses the command and names the allowed way ("Do this instead: …"). The agent does that and goes on. It is not a workaround, because the control itself offers it, and it is not `BLOCKED`.
+- **A denial.** There is no allowed way for this role, or the refusal comes from a permission or a classifier that offers none. The rules below apply.
+
+Every refusal of the project's own controls MUST name the refused part and either the allowed way or that there is none and who decides. A refusal that a role cannot act on is a defect of the control.
+
 Rules:
 
-- A denied action is `BLOCKED` **for the human owner**, with the exact action that is needed.
+- A denied action is `BLOCKED` **for the human owner**, with the exact action that is needed and the refusal as it was printed.
+- Following the allowed way means doing what it says. Rewording a command so that the same refused action gets through is a workaround.
 - No agent performs an action that was denied to another role, even if it does have the permission.
 - The orchestrator records the case and passes it to the human; it does not resolve it.
 
