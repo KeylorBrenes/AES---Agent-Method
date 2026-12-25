@@ -43,6 +43,7 @@ ECOSYSTEMS=()
 LANGUAGES=(rust)
 TOOLS=(git)
 stack_quick() { ! grep -rn unformatted src; }
+stack_task() { echo "task $1" >> "$(git rev-parse --git-common-dir)/ran"; ! grep -rn broken src; }
 stack_validate() { echo validate >> "$(git rev-parse --git-common-dir)/ran"; ! grep -rn broken src; }
 case "${1:-}" in
   validate) stack_validate ;;
@@ -118,19 +119,11 @@ start_role() { bash $s/aes-wt.sh delegate "$1" >/dev/null && wt=$(echo '{"sessio
 ran() { cat .git/ran 2>/dev/null; rm -f .git/ran; }
 check "delegate" start_role task/US-001/TASK-001
 refuse "broken code does not leave the role" "broken" gate
-says "it ran the project's validations" validate ran
+says "it ran the task's tests, not everything" "task origin/dev" ran
 sed -i '/broken/d' "$wt/src/a.rs"; git -C "$wt" commit -qam "fix: a"
 check "a green task ends" gate
 ran >/dev/null
 git switch -q dev
-# shellcheck disable=SC2016
-sed -i 's/^stack_validate() /stack_task() { echo "task $1" >> "$(git rev-parse --git-common-dir)\/ran"; ! grep -rn broken src; }\n&/' ci/stack.sh
-git commit -qam "struct: stack_task"; git push -q origin dev; git switch -q hold
-wt=$(bash $s/aes-wt.sh path task/US-001/TASK-001)
-git -C "$wt" merge -q --no-edit origin/dev
-check "delegate again" start_role task/US-001/TASK-001
-check "with stack_task" gate
-says "it runs only the task's tests" "task origin/dev" ran
 adapter() { # adapter <the body of stack_task>: on dev, and in the task
   git switch -q dev; sed -i "s/^stack_task() .*/stack_task() { $1; }/" ci/stack.sh; git commit -qam "struct: stack_task"
   git push -q origin dev 2>/dev/null; git switch -q hold; git -C "$wt" merge -q --no-edit origin/dev

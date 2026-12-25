@@ -258,8 +258,8 @@ This mode calls no model: the reviewer is the role that already reviews (the ver
 
 Every task MUST receive a local **second review** alongside verification after green checks. Pushes MUST first run the applicable deterministic checks on an isolated snapshot with persistent build caches. Cache hits never replace checks. GitHub runs the authoritative checks after push. The verifier reconciles findings in one report before issuing its verdict. A second review does not require repeating the file checklist or the manual test. A local reviewer MUST reuse results for the same commit and context, review subsequent corrections incrementally, and repeat the full review when the base, context or history invalidates the earlier range. It MUST retain unresolved findings across partial reviews and check the reviewed commit before publishing PASS. Its value is independence, so its model SHOULD be from a family that is neither the programmer's nor the verifier's; the profile records which one it uses, and it may change it according to the budget. Each run costs tokens and sends the diff to that provider (06 §6.2). Its findings are treated like any reviewer's, with one difference, because the severity a model gives is a claim and not a fact:
 
-- an unresolved **critical** finding blocks local PASS or fails the task's CI. If it is real it is a `FAIL` cycle; if it is a false positive, the human dismisses it for the reviewed commit and finding locally or with a CI approval label, validated like the others (06 §8), and a new commit removes it. A finding that only claims the code does not build fails nothing: the build is a check of its own and decides that with a compiler, not a model;
-- **high** and **medium** ones go to the verifier as points of attention, which it confirms with evidence or refutes. A confirmed one is a verifier finding and 02 §9.3 decides: a task defect of Medium or higher is a `FAIL` cycle before merging;
+- an unresolved **critical** finding blocks local PASS or fails the task's CI. If it is real it is a `FAIL` cycle; if it is a false positive, the human dismisses it for the reviewed commit and finding locally or with a CI approval label, validated like the others (06 §8), and a new commit removes it. No agent clears a critical one. A finding that only claims the code does not build fails nothing: the build is a check of its own and decides that with a compiler, not a model;
+- **high** and **medium** ones go to the verifier as points of attention, which it confirms with evidence or refutes. A refutation is recorded with its reason and the code it rests on, and it holds while that code is there (2.25.0): the finding is not raised again, not even by a full review. When that code changes, or the finding comes back with a higher severity, it is open again. Who wrote the code does not refute its findings. A confirmed one is a verifier finding and 02 §9.3 decides: a task defect of Medium or higher is a `FAIL` cycle before merging;
 - **low** ones are discarded or recorded as Minor defects.
 
 An incomplete local review blocks PASS. The verifier still checks the task independently.
@@ -382,6 +382,7 @@ The methodology does not depend on the language, so nothing in AES's controls ma
 - what the project uses: its package ecosystems and its source languages;
 - how each one is installed;
 - how everything is validated (build, lint, tests);
+- how a task's change is tested: only the parts it can break, and those that depend on them (2.25.0). The role's gate runs it when the programmer ends, so a failure costs a correction and not a CI cycle. When it cannot tell what a file affects, it validates everything;
 - how each ecosystem's dependencies are audited;
 - which tools that needs.
 
@@ -390,6 +391,7 @@ CI and every role run the same adapter, and the two workflows that need the stac
 The adapter is checked against the repository by a script of AES, and the check **fails closed**:
 - an ecosystem or a language present in the repository and not declared;
 - a declared ecosystem without an audit;
+- no way to test a task's change;
 - a tool the adapter needs that is not installed.
 
 Any of these stops CI with the exact fix, before anything can pass green without having been checked. A path that is not the product (a one-off script, vendored code) is exempted explicitly, with a reason. The ecosystems and languages AES can recognise are a table of AES's; adding a row is a change to AES, proposed by the project, never a silent gap.

@@ -51,6 +51,8 @@ jobs:
           bash tests/ci/run.sh
           bash tests/ci/hooks.sh
           bash tests/ci/prepush.sh
+          bash tests/ci/stack-task.sh
+          bash tests/ci/map.sh
           bash tests/ci/local-review.sh
           bash tests/ci/closure.sh
           bash tests/ci/adversarial.sh

@@ -1,0 +1,92 @@
+#!/usr/bin/env bash
+# AES — stack_task (05 §14, 2.25.0): the contract requires it, ci/aes-crates.sh finds the crates a change can
+# break, and an update gives it to a project that does not have it. Real cargo on a small workspace, no network.
+#
+# Usage: bash tests/ci/stack-task.sh
+set -uo pipefail
+aes=$(cd "$(dirname "$0")/../.." && pwd); profile=$aes/profiles/reference/claude-code-subagents
+tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
+pass=0; failed=0
+ok() { pass=$((pass + 1)); }
+bad() { failed=$((failed + 1)); echo "  ✗ $1"; [[ -z "${2:-}" ]] || printf '      %s\n' "${2//$'\n'/$'\n      '}"; }
+check() { local name=$1; shift; if "$@" >"$tmp/check" 2>&1; then ok; else bad "$name" "$(tail -n 12 "$tmp/check")"; fi; }
+refuse() { local name=$1 text=$2 out; shift 2; if out=$("$@" 2>&1); then bad "$name: accepted"; elif [[ "$out" == *"$text"* ]]; then ok; else bad "$name: it does not say '$text'" "$out"; fi; }
+same() { local name=$1 want=$2 got; shift 2; got=$("$@" 2>&1); if [[ "$got" == "$want" ]]; then ok; else bad "$name: expected '$want'" "$got"; fi; }
+export CARGO_NET_OFFLINE=true CARGO_TERM_COLOR=never
+
+git init -qb dev "$tmp/p"; cd "$tmp/p" || exit 1
+git config user.name Test; git config user.email test@example.org
+cp -r "$profile/ci" .; mkdir -p docs specs .claude migrations
+printf '[workspace]\nmembers = ["crates/*"]\nresolver = "2"\n' > Cargo.toml
+crate() { # crate <name> <dependency>…
+  local name=$1 dep; shift; mkdir -p "crates/$name/src"
+  printf '[package]\nname = "%s"\nversion = "0.1.0"\nedition = "2021"\n\n[dependencies]\n' "$name" > "crates/$name/Cargo.toml"
+  for dep in "$@"; do printf '%s = { path = "../%s" }\n' "$dep" "$dep" >> "crates/$name/Cargo.toml"; done
+}
+crate contract; crate store; crate api contract store; crate server api; crate ui contract
+printf 'pub fn limit() -> u32 {\n    4\n}\n' > crates/contract/src/lib.rs
+echo '// notes' > crates/store/src/extra.rs; echo '// notes' > crates/ui/src/extra.rs
+echo 'pub fn save() {}' > crates/store/src/lib.rs
+printf 'pub fn max() -> u32 {\n    contract::limit()\n}\n\n#[test]\nfn four() {\n    store::save();\n    assert_eq!(max(), 4);\n}\n' > crates/api/src/lib.rs
+printf 'fn main() {\n    println!("{}", api::max());\n}\n' > crates/server/src/main.rs
+printf 'pub fn shown() -> u32 {\n    contract::limit()\n}\n' > crates/ui/src/lib.rs
+printf 'target/\n' > .gitignore; echo a > docs/a.md; echo 'select 1;' > migrations/1.sql
+cargo generate-lockfile -q || { echo "cargo is needed"; exit 1; }
+# The adapter of a Rust project before 2.25.0.
+python3 - <<'PY'
+import re
+t = open('ci/stack.sh').read()
+start, end = t.index('ECOSYSTEMS=('), t.index("# ---------- end of the project's declaration")
+open('ci/stack.sh', 'w').write(t[:start] + '''ECOSYSTEMS=(cargo)
+LANGUAGES=(rust sql)
+TOOLS=(cargo)
+cargo_audit() { true; }
+stack_quick() { cargo fmt --all --check; }
+stack_validate() {
+  echo "validates everything"
+  cargo test -q --workspace --locked || return 1
+}
+''' + t[end:])
+PY
+git add .; git commit -qm base; git branch base
+
+echo "The contract requires it"
+refuse "an adapter without stack_task" "has no stack_task" bash ci/stack-check.sh
+check "AES's own adapter has one" bash -c "bash '$profile/ci/stack.sh' functions | grep -qx stack_task"
+
+echo "An update adds it to a Rust project"
+check "the migration" bash -c "bash '$aes/scripts/migrations/2.25.0.sh' '$PWD' 2.24.0 2.25.0 | grep '^ok|'"
+check "the contract is met" bash ci/stack-check.sh
+check "the adapter still parses" bash -n ci/stack.sh
+cp ci/stack.sh "$tmp/once"; bash "$aes/scripts/migrations/2.25.0.sh" "$PWD" 2.24.0 2.25.0 >/dev/null
+check "twice changes nothing" cmp "$tmp/once" ci/stack.sh
+git commit -qam "struct: stack_task"; git branch -f base
+mkdir "$tmp/other"; (cd "$tmp/other" && git init -q && mkdir ci && sed 's/^stack_task() {/old_task() {/' "$profile/ci/stack.sh" > ci/stack.sh)
+check "another stack: the update stops and says how" bash -c "bash '$aes/scripts/migrations/2.25.0.sh' '$tmp/other' 2.24.0 2.25.0 | grep '^fail|.*stack_task'"
+
+echo "The crates a change can break"
+crates() { bash ci/aes-crates.sh base; }
+change() { git reset -q --hard base; for f in "$@"; do mkdir -p "$(dirname "$f")"; echo >> "$f"; done; git add -A; git commit -qm x; }
+change docs/a.md README.md specs/US-001/plan.md .claude/x.sh; same "documents: none" "" crates
+change crates/server/src/main.rs; same "a leaf: itself" "-p server" crates
+change crates/store/src/lib.rs; same "what depends on it, through others too" "-p api -p server -p store" crates
+change crates/contract/src/lib.rs; same "both sides of a contract" "-p api -p contract -p server -p ui" crates
+change crates/ui/src/new.rs docs/a.md; same "a new file" "-p ui" crates
+change Cargo.lock; same "the lockfile: everything" "all" crates
+change migrations/1.sql crates/ui/src/lib.rs; same "a file of no crate: everything" "all" crates
+git reset -q --hard base; git rm -q crates/store/src/extra.rs; git commit -qm x; same "a deleted file" "-p api -p server -p store" crates
+git reset -q --hard base; git mv crates/ui/src/extra.rs crates/store/src/moved.rs; git commit -qm x
+same "a file moved between crates: both" "-p api -p server -p store -p ui" crates
+git reset -q --hard base; same "nothing" "" crates
+refuse "a base that does not exist" "nowhere" bash ci/aes-crates.sh nowhere
+
+echo "stack_task runs them"
+task() { bash -c 'source ci/stack.sh functions >/dev/null; set -eo pipefail; stack_task base'; }
+change docs/a.md; check "documents" task
+git reset -q --hard base; sed -i 's/^    4/    5/' crates/contract/src/lib.rs; git commit -qam x
+refuse "a contract change that breaks the API" "four" task
+change migrations/1.sql
+check "a migration: the whole validation" bash -c "$(declare -f task); task 2>&1 | grep 'validates everything'"
+
+echo; echo "stack_task: $pass passed, $failed failed."
+(( failed == 0 ))

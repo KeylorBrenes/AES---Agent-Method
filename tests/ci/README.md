@@ -35,10 +35,12 @@ These exercise the simulated GitHub API, workflow gates, legacy review adapter a
 ```sh
 bash tests/ci/hooks.sh
 bash tests/ci/prepush.sh
+bash tests/ci/stack-task.sh
+bash tests/ci/map.sh
 python3 tests/test_mutate.py
 ```
 
-`hooks.sh` runs the hooks against the commands real roles ran, checks that every refusal names a way out, and follows a branch's reservation from delegation to the end of the role. A command that a hook refused by mistake, or let through, in a project becomes an `allow` or `block` line there. `prepush.sh` makes real pushes to a local remote and checks what the quick pre-push refuses, what the role's gate runs, which changes CI treats as only documents, and a task stacked on another. `test_mutate.py` checks the mutation runner with a fake test suite. Both need only Git, Bash, jq and Python.
+`hooks.sh` runs the hooks against the commands real roles ran, checks that every refusal names a way out, and follows a branch's reservation from delegation to the end of the role. A command that a hook refused by mistake, or let through, in a project becomes an `allow` or `block` line there. `prepush.sh` makes real pushes to a local remote and checks what the quick pre-push refuses, what the role's gate runs, which changes CI treats as only documents, and a task stacked on another. `stack-task.sh` runs real cargo on a small workspace: which crates a change tests, and the migration that adds `stack_task` to a project. `map.sh` runs the code map with the real Graphify, which it installs the first time. `test_mutate.py` checks the mutation runner with a fake test suite. Both need only Git, Bash, jq and Python.
 
 ## Parallel orchestration
 

@@ -170,6 +170,9 @@ if section aes "AES tools"; then
       bad "Semgrep ${AES_SEMGREP_VERSION:-1.187.0} could not be installed: bash .claude/scripts/aes-semgrep.sh install (it needs Python 3.9+ and pip)"
     fi
   fi
+  # The code map (10 §5, 2.25.0): every role finds code with it.
+  if bash .claude/scripts/aes-map.sh install >/dev/null 2>&1; then ok "code map: Graphify ${AES_GRAPHIFY_VERSION:-0.9.92} (this machine's cache)"
+  else bad "the code map's Graphify ${AES_GRAPHIFY_VERSION:-0.9.92} could not be installed: bash .claude/scripts/aes-map.sh install (it needs Python 3.10+ and pip)"; fi
   # The stack contract (05 §14, 2.5): what the repository contains against the adapter, and its tools.
   if [[ -f ci/stack-check.sh ]]; then
     if out=$(bash ci/stack-check.sh --tools 2>&1); then ok "stack: $(sed -n 's/^AES stack: OK — //p' <<< "$out")"

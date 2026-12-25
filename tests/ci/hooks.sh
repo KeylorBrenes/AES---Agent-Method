@@ -30,7 +30,7 @@ echo .aes/ > .gitignore
 echo AES_WT_DEPS=none > .claude/aes.env
 printf '# TASK-001\n\n- **Production budget:** 4\n' > specs/US-003/TASK-001.md
 echo 'crates/**' > specs/US-003/TASK-001.scope
-echo 'exit 0' > ci/validate.sh
+echo 'exit 0' > ci/validate.sh; echo 'exit 0' > ci/stack-check.sh; printf 'stack_task() { true; }\n' > ci/stack.sh
 git add .; git commit -qm base
 git clone -q --bare . "$tmp/origin.git"; git remote add origin "$tmp/origin.git"; git fetch -q origin
 python3 .claude/scripts/aes-preflight.py --install >/dev/null
@@ -53,6 +53,12 @@ allow "edit a test, then run it with an AES script" qa $'sed -i "s/a/b/" tests/a
 block "a protected file on the second line" programmer $'bash ci/stack-check.sh\nrm ci/validate.sh' "rm ci/validate.sh"
 block "a protected file after a continued line" programmer $'rm crates/store/a.rs \\\n  ci/validate.sh'
 block "a push on the second line" verifier $'gh pr view 1\ngit push' "git push"
+for role in programmer mechanic verifier auditor qa ""; do
+  allow "the code map ($role)" "$role" "bash .claude/scripts/aes-map.sh symbol create_account 2>&1 | head -40"
+  allow "the code map of a protected file ($role)" "$role" "bash .claude/scripts/aes-map.sh file tests/acceptance/fixture.ts ci/stack.sh"
+done
+allow "the verifier refutes a finding" verifier "bash .claude/scripts/aes-ocr.sh refute 59176df199d99b48 'Masked hides it' crates/store/a.rs:1-1"
+block "who wrote the code does not refute the review" programmer "bash .claude/scripts/aes-ocr.sh refute 59176df199d99b48 'no' crates/store/a.rs:1-1" "verifier"
 allow "one read of CI" verifier $'gh pr view 1\n'
 allow "one read of CI, shortened (Akashic_finance, 9 refusals)" verifier 'gh run view 50657960563 --json headSha,jobs 2>&1 | head -60'
 allow "one read of CI, filtered" verifier "gh run view 5 --log 2>/dev/null | grep -E 'test result|FAIL' | tail -n 5"

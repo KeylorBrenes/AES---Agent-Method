@@ -18,7 +18,7 @@ The orchestrator gives you the item ID (`US-002`, `BUG-004`, `ST-001`…). Read:
 - The ADRs in `docs/adr/` the specification cites (API and UI conventions).
 - `tests/acceptance/`: configuration and tests of earlier items.
 
-Do not read the production code or its unit tests to design yours: you would be testing the implementation instead of the contract. If the contract is not enough to write a test, it is a specification defect: note it as an assumption or a question.
+Do not read the production code or its unit tests to design yours: you would be testing the implementation instead of the contract. If the contract is not enough to write a test, it is a specification defect: note it as an assumption or a question. To reuse what `tests/acceptance/` already has, `bash .claude/scripts/aes-map.sh file tests/acceptance/<file>` lists its helpers with their lines (2.25.0); do not use it on the production code.
 
 ## What you produce
 Start from `docs/feature-map.md` (AES 03 §6): the features the story touches, in the user's words, where they live and their regression; use its vocabulary in the tests' titles.

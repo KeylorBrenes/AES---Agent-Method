@@ -20,6 +20,7 @@ It is a starting point, not a prescriptive profile. The stack-specific parts (.N
 | `.claude/scripts/with-servers.sh` | — | Starts the servers with temporary data, runs a command and always stops them; fails if the port is taken | Tested on Windows and Linux (reading `.claude/aes.env`: simulation) |
 | `.claude/scripts/aes-board.mjs`, `aes-board.html` | — | Backlog views from `docs/backlog.md`: a self-contained HTML board (`.aes/board.html`: a "Next" sign with the phrase for the orchestrator, gate, dependencies, releases, metrics and a naming guide) or JSON for an adapter (GitHub Projects, Trello, GitLab) | Tested |
 | `.claude/scripts/aes-outline.sh` | — | Structural outline (files and public signatures, without implementations) so the orchestrator decides the design with facts | Simulation |
+| `.claude/scripts/aes-map.sh`, `aes-map.mjs` | — | The code map (2.25.0): what a file declares, where a symbol is and who uses it, for every role to read only the lines it needs | Tested with the real Graphify (`tests/ci/map.sh`) |
 | `.claude/scripts/aes-wt.sh` | — | Each role's own checkout (worktrees): `open`, `close`, `run`, `delegate`, `deps`. The main checkout stays on `dev`. Since 2.3 it never returns a leftover folder as a worktree (Windows), and roles' worktrees get their dependencies (`npm ci --prefer-offline`, or `AES_WT_DEPS`) | Tested; the leftover cleanup in a simulation on Linux |
 | `.claude/hooks/worktree-create.sh`, `worktree-remove.sh` | L2 | The subagent with `isolation: worktree` works on the real work branch (the one the orchestrator named with `delegate`); with no branch named, it does not start | Tested |
 | `.claude/scripts/aes-note.sh` | — | The orchestrator's notes with the real time; `consolidate` moves them into `docs/` at close; `clear` empties them after it | Notes: tested; `consolidate`: simulation |
@@ -353,22 +354,27 @@ Tested first with a simulated model (an OpenAI-compatible server that requests s
 - **Personal skills:** OpenCode also sees your user's skills (`~/.claude/skills/`); `opencode.json` denies them all except the role's.
 - **Parallel:** as with the subagents, one role at a time until the profile solves ports and data per checkout (06 §10).
 
-## Code graph with Graphify (optional, in pilot)
+## The code map, with Graphify (2.25.0)
 
-[Graphify](https://github.com/Graphify-Labs/graphify) builds a graph of the code with tree-sitter, locally and without a model, and can serve the orchestrator as an additional fact for the design note (AES 10 §5). It is used as a **tool** (06 §6.2), from the terminal:
+Every role finds code with `aes-map.sh`, not by opening whole files:
 
 ```bash
-uv tool install graphifyy           # or pipx install graphifyy
-graphify update .                   # first graph, local and without a model
-graphify hook install               # rebuilds it in the background after each commit and checkout;
-                                    # installed in the main checkout, it also covers the worktrees
+bash .claude/scripts/aes-map.sh find create account        # where something is, by the words of its name
+bash .claude/scripts/aes-map.sh file crates/store/src/lib.rs   # what a file declares, with lines and signatures
+bash .claude/scripts/aes-map.sh symbol create_account      # where it is declared, and every place that uses it
 ```
 
-- Add `graphify-out/` to `.gitignore`.
-- **Do not use `graphify watch`:** it leaves a process alive between roles (06 §10). The git hook is enough.
-- For the design note only the relationships Graphify marks as extracted from the code count as facts, not the inferred ones.
-- Do not install its assistant integration (`graphify install`) without testing it first: it adds its own read hook to Claude Code, which has to coexist with AES's. That is what remains to be checked in the sandbox.
-- Register it in the profile like any third-party skill or tool.
+[Graphify](https://github.com/Graphify-Labs/graphify) extracts the graph with tree-sitter: locally, without a model. AES uses it as a **tool** (06 §6.2), at a fixed version (`AES_GRAPHIFY_VERSION`) that `aes-doctor.sh` installs once per machine, apart from any Graphify of yours.
+
+- **Always up to date.** Each call updates the graph first, uncommitted changes included, in about a second. There is no git hook to install and no `graphify watch` to leave running.
+- **One per checkout.** It lives in the checkout's git directory. It adds nothing to the project, a worktree has its own, and it goes away with it.
+- **Complete.** Graphify does not resolve every call: in Akashic_finance it said nobody used a function that two crates call. `symbol` adds an exact text search, and uses the graph to say which function each use is in.
+- **Without Graphify** it answers by text only, and says so.
+- **Is it used?** The item's metrics count its calls, and what the files it summarized would have cost whole.
+
+Measured there: the 37 files over 2,000 characters take 86,555 tokens whole and 6,773 in the map. The saving is in not opening whole files. For the name of one symbol, a text search costs about the same.
+
+Do not run `graphify install`, `graphify claude install` or `graphify hook install` in a project of AES: they write their own instructions and hooks over AES's, and nothing here needs them.
 
 ## Flow of a story
 
@@ -425,7 +431,7 @@ It does not build or test. Each thing runs once, where it is cheapest:
 
 | Where | What | When it fails |
 |---|---|---|
-| The role's gate | The task's tests: `<TASK>.checks`, or `stack_task` in `ci/stack.sh`, or `ci/validate.sh`, for 13 minutes at most (`AES_GATE_SECONDS`) | The role fixes it before ending |
+| The role's gate | The task's tests: `<TASK>.checks`, or `stack_task` in `ci/stack.sh` (required), for 13 minutes at most (`AES_GATE_SECONDS`) | The role fixes it before ending |
 | The pre-push | What takes seconds | The push stops |
 | CI on the PR | Everything. For a PR with only documents, everything but the build, the tests and the audit | The PR does not merge |
 | CI on `dev` | Everything, always | `dev` is red |
@@ -530,6 +536,8 @@ Git's common directory stay on this machine.
   executions, including malformed responses. A valid critical finding is a
   completed review. The fraction after input/output tokens shows how many
   attempts supplied usage. Missing usage remains unknown.
+- The code map counts its calls, and for `file` the tokens of the answer against
+  those of the whole files (2.25.0).
 - Pre-push runs in quick mode are counted apart, with their failures and their
   duration (2.25.0).
 - Local CI (the full mode) groups act runs by whether the build volume already existed. This

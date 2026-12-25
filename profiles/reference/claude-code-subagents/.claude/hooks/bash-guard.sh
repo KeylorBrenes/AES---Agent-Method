@@ -149,6 +149,11 @@ if [[ -n "$AES_ROLE" && ( "$cmd" =~ aes-verified\.sh || "$cmd" =~ aes/verifier |
   aes_block "only the orchestrator records the verifier's result (aes-verified.sh)." "give the result in your report."
 fi
 
+# The author of the code does not clear the review of it (2.25.0).
+if [[ "$AES_ROLE" =~ ^(programmer|qa|mechanic)$ && "$cmd" =~ aes-ocr\.sh[[:space:]]+refute ]]; then
+  aes_block "only the verifier refutes a finding of the second review." "give your reason and the lines that prove it in your report." "${BASH_REMATCH[0]}"
+fi
+
 # The orchestrator does not enter a worktree (aes-todo FL-016): its shell would stay there, and closing
 # the worktree fails ("Permission denied" on Windows). It runs commands inside with aes-wt.sh run or git -C.
 cd_wt_re='(^|[;&|({][[:space:]]*)(cd|pushd|Set-Location)[[:space:]]+[^;&|]*\.(claude|aes)[/\\]worktrees'
