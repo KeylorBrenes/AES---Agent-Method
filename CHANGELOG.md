@@ -2,7 +2,7 @@
 
 Entries from 2.0.0 on are in English; earlier ones are kept in Spanish, as published.
 
-## [Unreleased]
+## [2.25.0] — 2026-12-24
 
 Hooks and contracts, from the failures of Akashic_finance's US-003.
 
