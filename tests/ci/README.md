@@ -15,13 +15,13 @@ Each case commits a change, leaves a deliberate uncommitted edit behind, builds 
 
 To reproduce a new failure, add the smallest synthetic change to the case list in `replay.py` and specify its expected diagnostic. Each change starts from the approved baseline. Only history and the build cache persist between cases.
 
-## Full pre-push hook
+## Full mode of the pre-push hook
 
 ```sh
 bash tests/ci/preflight.sh
 ```
 
-Requires Docker, act 0.2.99, PyYAML and the Debian stable-slim image. This suite uses a bare local remote and real pushes. It covers parallel worktrees, stack changes and cache isolation, rejection and retry, multi-branch pushes, deleted bases, conflicts, tags and branch deletion. It removes temporary volumes and repositories on exit. It uses a small shell workflow to test container behavior. The separate replay above exercises Rust and AES controls.
+Requires Docker, act 0.2.99, PyYAML and the Debian stable-slim image. This suite uses a bare local remote and real pushes. It covers parallel worktrees, stack changes and cache isolation, rejection and retry, multi-branch pushes, deleted bases, conflicts, tags and branch deletion. It interrupts and kills a run and checks that nothing of it stays. It removes temporary volumes and repositories on exit. It uses a small shell workflow to test container behavior. The separate replay above exercises Rust and AES controls.
 
 ## Other checks
 
@@ -34,10 +34,11 @@ These exercise the simulated GitHub API, workflow gates, legacy review adapter a
 
 ```sh
 bash tests/ci/hooks.sh
+bash tests/ci/prepush.sh
 python3 tests/test_mutate.py
 ```
 
-`hooks.sh` runs the hooks against the commands real roles ran, checks that every refusal names a way out, and follows a branch's reservation from delegation to the end of the role. A command that a hook refused by mistake, or let through, in a project becomes an `allow` or `block` line there. `test_mutate.py` checks the mutation runner with a fake test suite. Both need only Git, Bash, jq and Python.
+`hooks.sh` runs the hooks against the commands real roles ran, checks that every refusal names a way out, and follows a branch's reservation from delegation to the end of the role. A command that a hook refused by mistake, or let through, in a project becomes an `allow` or `block` line there. `prepush.sh` makes real pushes to a local remote and checks what the quick pre-push refuses, what the role's gate runs, which changes CI treats as only documents, and a task stacked on another. `test_mutate.py` checks the mutation runner with a fake test suite. Both need only Git, Bash, jq and Python.
 
 ## Parallel orchestration
 

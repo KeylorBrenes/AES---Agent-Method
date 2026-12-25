@@ -5,7 +5,7 @@ script=$PWD/profiles/reference/claude-code-subagents/.claude/scripts/aes-preflig
 tmp=$(mktemp -d)
 cleanup() {
   while read -r vol; do
-    docker volume rm "$vol" >/dev/null || true
+    docker volume rm "$vol" >/dev/null 2>&1 || true
   done < <(awk '/^Build cache: aes-build-/ {print $3}' "$tmp"/*.log 2>/dev/null | sort -u)
   rm -rf "$tmp"
 }
@@ -64,6 +64,7 @@ EOF
 git add .; git commit -qm init
 git push -q origin dev dev:main
 git config aes.preflightImage debian:stable-slim
+git config aes.preflightMode full
 python3 "$script" --install
 branches=(unused task/US-001/TASK-001 task/US-001/TASK-002 qa/US-002)
 for i in 1 2 3; do
@@ -149,4 +150,38 @@ test -z "$(cache_key tag)$(cache_key delete)"
 python3 "$script" --check-hook
 sed -i 's/^  unrelated:/  ocr:/' .github/workflows/aes.yml
 if python3 "$script" --check-hook 2>/dev/null; then exit 1; fi
+git checkout -q -- .github
+git merge -q -X ours --no-edit origin/dev
+
+# Ended from outside (A7): nothing of the run may stay, neither after a signal nor after a kill -9.
+sed -i 's/sleep 0.2/sleep 40/' .github/workflows/aes.yml; git commit -qam slow
+start() { # start <log>: a run in the background, until its container works; its process in $run, its name in $job
+  python3 "$script" > "$tmp/$1.log" 2>&1 & run=$!
+  for _ in $(seq 60); do
+    job=$(sed -nE 's/^pull_request: .*\((aes[0-9a-f]{16})\)$/\1/p' "$tmp/$1.log")
+    if [[ -n "$job" && -n "$(docker ps -q --filter "name=$job")" ]]; then return 0; fi
+    kill -0 "$run" 2>/dev/null || break
+    sleep 0.5
+  done
+  cat "$tmp/$1.log"; return 1
+}
+left() { docker ps -aq --filter "name=$job"; docker network ls -q --filter "name=$job"; }
+start signal; kill -TERM "$run"; rc=0; wait "$run" || rc=$?
+test "$rc" = 143
+test -z "$(left)" || { echo "left after SIGTERM"; exit 1; }
+start killed; kill -KILL "$run"; wait "$run" 2>/dev/null || true
+test -n "$(left)"
+folder=$(cat "$(git rev-parse --git-common-dir)/aes-preflight-jobs/$job"); test -d "$folder"
+git reset -q --hard HEAD~
+python3 "$script" > "$tmp/after.log" 2>&1 || { cat "$tmp/after.log"; exit 1; }
+test -z "$(left)" || { echo "left after SIGKILL and another run"; exit 1; }
+test ! -d "$folder"
+
+# The build cache of a branch that no longer exists is removed; the others stay.
+gone=$(cache_key 2); kept=$(cache_key after)
+git -C "$tmp/project" worktree remove --force "$tmp/w2"; git branch -qD "${branches[2]}"
+git update-ref -d "refs/remotes/origin/${branches[2]}"
+python3 "$script" > "$tmp/prune.log" 2>&1
+if docker volume inspect "$gone" >/dev/null 2>&1; then echo "cache of a deleted branch kept"; exit 1; fi
+docker volume inspect "$kept" >/dev/null
 echo 'Preflight integration passed'

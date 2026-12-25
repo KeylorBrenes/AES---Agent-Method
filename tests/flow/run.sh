@@ -6,12 +6,25 @@
 # itself (auto-merge). The assertions read the simulation's log: merges, approvals, labels, comments.
 #
 # Usage: bash tests/flow/run.sh [scenario-name-filter]
+# Every scenario has its own folder, so they run in FLOW_JOBS groups at the same time (4 by default, 1: in order).
 set -uo pipefail
+jobs=${FLOW_JOBS:-4}
+if [[ -z ${FLOW_GROUP:-} && $jobs -gt 1 ]]; then
+  out=$(mktemp -d); trap 'rm -rf "$out"' EXIT; pids=(); bad=0
+  for (( g=0; g<jobs; g++ )); do FLOW_GROUP=$g FLOW_JOBS=$jobs bash "$0" "$@" > "$out/$g" 2>&1 & pids+=($!); done
+  for pid in "${pids[@]}"; do wait "$pid" || bad=1; done
+  cat "$out"/*
+  # The groups' own counts must add up to every scenario of the file: a group that died is not a pass.
+  ran=$(sed -nE 's/^Flow scenarios: ([0-9]+) passed, ([0-9]+) failed\.$/\1 \2/p' "$out"/* | awk '{ n += $1 + $2 } END { print n + 0 }')
+  all=$(grep -c '^scenario "' "$0"); [[ -n ${1:-} ]] && all=$ran
+  echo; echo "All groups: $ran of $all scenarios ran."
+  (( bad == 0 && ran == all && ran > 0 )); exit
+fi
 AES=$(cd "$(dirname "$0")/../.." && pwd)
 PROFILE=$AES/profiles/reference/claude-code-subagents
 SIMPY=$AES/tests/flow/sim.py
 filter=${1:-}
-pass=0; failed=0; failures=()
+pass=0; failed=0; failures=(); index=0
 
 # ---------- the world ----------
 setup() {
@@ -121,6 +134,7 @@ comments() { sim get "[.prs[\"$1\"].comments[] | select(.body | test(\"$2\"))] |
 
 scenario() {  # scenario <name> <function>
   [[ -n $filter && $1 != *$filter* ]] && return 0
+  index=$((index + 1)); (( index % jobs == ${FLOW_GROUP:-0} )) || return 0
   CASE_FAIL=0; setup
   echo "• $1"
   "$2"
@@ -202,6 +216,20 @@ s_sweep_idempotent() {
   branch spec/B "src/b.txt=+x"; m=$(open_pr spec/B); on_pr "$m"
   mark; flow sweep; flow sweep
   check "nothing new on a settled state" hasnt "AUTO|APPROVE|COMMENT|LABEL|MERGED|STATUS"
+}
+s_stacked_updated_when_parent_merges() {   # 2.25.0: its "Dependencies merged first" was red, and only a new commit runs it again
+  branch spec/A "src/a.txt=@3:a three A"; a=$(open_pr spec/A); on_pr "$a"
+  git -C "$SIM/dev" push -q origin origin/spec/A:refs/heads/spec/B
+  branch spec/B "src/d.txt=+d"; b=$(open_pr spec/B); GH_TOKEN=app gh pr edit "$b" --body "Second part.
+
+Depends on: #$a"; on_pr "$b"
+  mark; flow update dev; check "B waits for A: left alone" hasnt "UPDATE-BRANCH #$b"
+  green spec/A; sim approve "$a"; mark; on_review "$a"; settle
+  check "A merged" merged "$a"
+  check "B, stacked on A: updated, so its CI runs" has "UPDATE-BRANCH #$b"
+  branch spec/C "src/c.txt=+c"; c=$(open_pr spec/C); on_pr "$c"; green spec/C; sim approve "$c"; mark; on_review "$c"; settle
+  check "C merged" merged "$c"
+  check "only once: a later disjoint merge leaves B alone" hasnt "UPDATE-BRANCH #$b"
 }
 s_update_overlap_and_conflict() {
   branch spec/A "src/a.txt=@3:a three A"; a=$(open_pr spec/A); on_pr "$a"
@@ -446,6 +474,7 @@ scenario "merge retried when the head moved" s_merge_retry_out_of_date
 scenario "merge error: one comment, the sweep retries" s_merge_error_comment_then_sweep
 scenario "the sweep changes nothing when all went well" s_sweep_idempotent
 scenario "update: overlap updated, conflict marked, disjoint left" s_update_overlap_and_conflict
+scenario "update: a PR stacked on the merged one" s_stacked_updated_when_parent_merges
 scenario "update refused (workflows): told once" s_update_workflow_refused
 scenario "T0 docs: approved by the flow and merged" s_t0_docs_approved
 scenario "T0 lockfile yes, manifest no" s_t0_lockfile_ok_manifest_not

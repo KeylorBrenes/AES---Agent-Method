@@ -396,11 +396,11 @@ T0 PRs start with your approval. When you trust the track record (`node .claude/
 - no manifest (`Cargo.toml`, `package.json`…): a lockfile alone is an update within the declared ranges, a new dependency is not;
 - no protected path and no migration.
 
-Anything else gets a comment saying why, and waits for you; a later commit that breaks a rule takes the flow's approval back. The label `aes:human` keeps a PR for you. An AES update changes protected paths, which only you approve (CODEOWNERS): `aes-update.sh` approves it with your `gh` when you run it, unless something in it is left for a person (`--no-approve` to read it first). `aes-record.sh` already did the same. A revert or an escaped defect is the cue to turn it off (`--no-t0`).
+With only documents, its CI skips the build, the tests and the audit (2.25.0, "Before pushing"). Anything else gets a comment saying why, and waits for you; a later commit that breaks a rule takes the flow's approval back. The label `aes:human` keeps a PR for you. An AES update changes protected paths, which only you approve (CODEOWNERS): `aes-update.sh` approves it with your `gh` when you run it, unless something in it is left for a person (`--no-approve` to read it first). `aes-record.sh` already did the same. A revert or an escaped defect is the cue to turn it off (`--no-t0`).
 
 ## Evidence to look at (2.6)
 
-On the close and specification PRs, CI runs the item's acceptance tests with a trace and publishes the Playwright report as the artifact `aes-evidence-<ID>` (traces, screenshots and the list of criteria), with a comment on the PR that links to it. It complements reading the code, it does not replace it: PRs stay small enough to be read (AES 05 §9).
+On the close and specification PRs that are not only documents (2.25.0), CI runs the item's acceptance tests with a trace and publishes the Playwright report as the artifact `aes-evidence-<ID>` (traces, screenshots and the list of criteria), with a comment on the PR that links to it. It complements reading the code, it does not replace it: PRs stay small enough to be read (AES 05 §9).
 
 ## Code review (Open Code Review, 2.2)
 
@@ -417,18 +417,38 @@ On upgrade, reconcile any customized workflow with the new seed and remove the o
 
 `.opencodereview/` is a protected path: the programmer cannot weaken the rules it is reviewed with.
 
-## Local CI before pushing
+## Before pushing: quick checks (2.25.0)
 
-On Linux with Python 3.9+, PyYAML, Docker and act (tested with 0.2.99), run the commands below in a trusted, initialized project with both protected branches on origin.
+The pre-push hook refuses, in seconds, what CI would refuse first. It merges the commit into its target in a disposable copy and checks there: the route, the stack's declarations, the surface, the budget and the markers (`--preflight`: missing labels are `PENDING`), byte order marks, the stabilization gate and, for `qa/`, the tests' helpers. Then it runs the adapter's `stack_quick` in the checkout that holds the commit, if its packages are installed. It needs Git 2.38+, Bash and Python 3.9+, and no container.
+
+It does not build or test. Each thing runs once, where it is cheapest:
+
+| Where | What | When it fails |
+|---|---|---|
+| The role's gate | The task's tests: `<TASK>.checks`, or `stack_task` in `ci/stack.sh`, or `ci/validate.sh`, for 13 minutes at most (`AES_GATE_SECONDS`) | The role fixes it before ending |
+| The pre-push | What takes seconds | The push stops |
+| CI on the PR | Everything. For a PR with only documents, everything but the build, the tests and the audit | The PR does not merge |
+| CI on `dev` | Everything, always | `dev` is red |
+
+In three stories of Akashic_finance, the whole CI job ran before each of 57 pushes: 270 minutes, for 6 failures.
+
+**Only documents.** CI marks a PR into `dev` as `docs_only` when it changes only `docs/**/*.md`, Markdown at the root or in the harness's folders, an item's story, plan, surface and criteria, or `specs/active/`. It never does for a task, a `qa/` branch, a hotfix or a release, nor when the product or a `.verify` names one of the changed documents by its path. A close is usually one: its acceptance already ran on its tasks' PRs, and it runs again on `dev` after the merge.
+
+**The whole job locally.** `AES_PREFLIGHT="full"` in `.claude/aes.env` (or `git config aes.preflightMode full` on one machine) runs CI's own job in containers before each push. It is for private repositories whose CI minutes cost money. `python3 .claude/scripts/aes-preflight.py --full` does it once.
 
 ```bash
-python3 .claude/scripts/aes-preflight.py --plan     # inspect the projected workflow without running it
-python3 .claude/scripts/aes-preflight.py            # test the current commit once
+python3 .claude/scripts/aes-preflight.py            # check the current commit once, without pushing
+python3 .claude/scripts/aes-preflight.py --mode     # quick or full
 python3 .claude/scripts/aes-preflight.py --install  # repair the required hook
 python3 .claude/scripts/aes-preflight.py --check-hook
+python3 .claude/scripts/aes-preflight.py --plan     # full mode: the projected workflow, without running it
 ```
 
-Installation, upgrade and machine setup install the required hook for all worktrees. Every push runs checks even on a cache hit. Docker volumes named `aes-build-*` persist across retries including failed builds. Each clone, branch, target, image and stack configuration has a separate cache. Concurrent uses of the same cache serialize. Cargo outputs and downloads, Go builds and modules, npm, pip, NuGet, Gradle, Playwright and ccache use their own directories. The build tools decide which entries remain valid. Volumes remain after branch deletion and consume disk until removed. It checks each proposed origin branch tip, including pushes from another checkout. It ignores deletions and tags. It preserves existing hooks and refuses custom hooksPath configurations. Run it only after deploying the script on the branches used to push. A failed check cancels the push. Fix the issue and retry. GitHub still runs the authoritative workflow.
+A run that is interrupted removes its containers, network and temporary folder. What a killed one leaves is removed by the next. The build caches (`aes-build-*` volumes) of branches that no longer exist are removed too.
+
+### The full mode
+
+It needs Linux, Python 3.9+, PyYAML, Docker and act (tested with 0.2.99), in a trusted, initialized project with both protected branches on origin. Installation, upgrade and machine setup install the hook for all worktrees. Every push runs checks even on a cache hit. Docker volumes named `aes-build-*` persist across retries including failed builds. Each clone, branch, target, image and stack configuration has a separate cache. Concurrent uses of the same cache serialize. Cargo outputs and downloads, Go builds and modules, npm, pip, NuGet, Gradle, Playwright and ccache use their own directories. The build tools decide which entries remain valid. It checks each proposed origin branch tip, including pushes from another checkout. It ignores deletions and tags. It preserves existing hooks and refuses custom hooksPath configurations. Run it only after deploying the script on the branches used to push. A failed check cancels the push. Fix the issue and retry. GitHub still runs the authoritative workflow.
 
 For dev and main the hook simulates a push. For other branches it simulates a PR into dev, inferring main for BUG items present only there. For an initial hotfix or another exceptional target, set e.g. `git config --local aes.preflightTarget.spec/BUG-003.base main`. Use `--target main` from dev to test a release PR, or `--target dev` from main for a back-merge. Manual runs use local remote-tracking refs. The hook fetches both bases first.
 
@@ -510,7 +530,9 @@ Git's common directory stay on this machine.
   executions, including malformed responses. A valid critical finding is a
   completed review. The fraction after input/output tokens shows how many
   attempts supplied usage. Missing usage remains unknown.
-- Local CI groups act runs by whether the build volume already existed. This
+- Pre-push runs in quick mode are counted apart, with their failures and their
+  duration (2.25.0).
+- Local CI (the full mode) groups act runs by whether the build volume already existed. This
   measures availability, not compiler hit rate. It includes service startup
   and cleanup, excludes queue time and Git snapshot preparation, and records
   failed runs. Remote CI durations remain separate.

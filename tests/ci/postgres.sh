@@ -15,6 +15,7 @@ git config user.email aes@example.invalid
 mkdir -p ci .github/workflows
 image=public.ecr.aws/docker/library/postgres:17-alpine
 git config aes.preflightImage "$image"
+git config aes.preflightMode full
 echo '{"image":"public.ecr.aws/docker/library/postgres:17-alpine","port":55432,"user":"finanzas","password":"finanzas"}' > ci/preflight-postgres.json
 cat > .github/workflows/aes.yml <<'YAML'
 on: push

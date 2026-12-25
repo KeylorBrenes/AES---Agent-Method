@@ -122,7 +122,7 @@ def pr_json(s, n, p):
     return {"number": int(n), "head": {"sha": h, "ref": p["head"]}, "base": {"ref": p["base"]},
             "state": p["state"], "merged": p["merged"], "auto_merge": ({"merge_method": "merge"} if p["auto"] else None),
             "labels": [{"name": l} for l in p["labels"]], "draft": p.get("draft", False), "user": {"login": p["user"]},
-            "title": p.get("title", "")}
+            "title": p.get("title", ""), "body": p.get("body", "")}
 
 
 def out(data, jq):

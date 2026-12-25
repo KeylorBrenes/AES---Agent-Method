@@ -69,6 +69,18 @@ check() {  # check <name> <failure message> <command…>: runs it with its own l
   failures+=("$msg"); failed_logs+=("$name|$own"); return 1
 }
 
+# The tests, with a limit below this hook's own (900 s in settings.json): a hook that runs out of time does not
+# refuse anything, and the role would end with nothing tested (2.25.0).
+limit="${AES_GATE_SECONDS:-$(sed -n 's/^AES_GATE_SECONDS=//p' .claude/aes.env 2>/dev/null | tr -d '"\r' | head -n1)}"
+[[ "$limit" =~ ^[1-9][0-9]*$ ]] || limit=780
+# shellcheck disable=SC2317,SC2329  # check runs it
+limited() {
+  command -v timeout >/dev/null 2>&1 || { "$@"; return; }
+  local rc=0; timeout -k 10 "$limit" "$@" || rc=$?
+  (( rc == 124 || rc == 137 )) && echo "FAIL [time] They did not end in $limit s. End again: what is already built is reused. If they still do not fit, report BLOCKED: the orchestrator adds stack_task to ci/stack.sh (only the tests a task can break) or raises AES_GATE_SECONDS in .claude/aes.env and this hook's timeout in .claude/settings.json."
+  return "$rc"
+}
+
 # 0. Live servers on the project's ports.
 #    Linux: /proc/net/tcp(6) (does not depend on ss/netstat). Windows/macOS: netstat.
 if [[ -z "${AES_PORTS:-}" && -f .claude/aes.env ]]; then
@@ -150,10 +162,18 @@ fi
 #    ci/validate.sh, so each cycle does not rebuild the whole workspace for a change that does not touch it
 #    (Akashic_finance SP-001: Codex rebuilt GPUI on every cycle). CI still runs everything.
 if [[ -n "$scope" && -f "${scope%.scope}.checks" ]]; then
-  check checks "the task's checks (${scope%.scope}.checks)" bash "${scope%.scope}.checks" || true
-elif [[ -n "$scope" && -f ci/validate.sh ]] && ! python3 .claude/scripts/aes-preflight.py --check-hook >/dev/null 2>&1; then
-  # Legacy checkout without the mandatory pre-push hook. Keep the full fallback.
-  check validate "the project's validations (ci/validate.sh)" bash ci/validate.sh || true
+  check checks "the task's checks (${scope%.scope}.checks)" limited bash "${scope%.scope}.checks" || true
+elif [[ -n "$scope" && -f ci/validate.sh ]] && ! { python3 .claude/scripts/aes-preflight.py --check-hook >/dev/null 2>&1 &&
+    [[ "$(python3 .claude/scripts/aes-preflight.py --mode 2>/dev/null)" == full ]]; }; then
+  # Broken code stops here, with the role still at work, and not minutes later in CI. Only a full pre-push (2.25.0)
+  # already runs the tests. The adapter's stack_task, if the project has one, tests just what the branch changes.
+  # shellcheck source=/dev/null
+  if ( set +u; source ci/stack.sh functions >/dev/null 2>&1; declare -F stack_task >/dev/null ); then
+    check validate "the task's tests (stack_task in ci/stack.sh)" limited bash -c 'bash ci/stack-check.sh || exit 1
+      set +u; source ci/stack.sh functions >/dev/null 2>&1; set -eo pipefail; stack_task "$1"' _ "$(bash .claude/scripts/aes-base.sh)" || true
+  else
+    check validate "the project's validations (ci/validate.sh)" limited bash ci/validate.sh || true
+  fi
 fi
 
 if (( ${#failures[@]} > 0 )); then

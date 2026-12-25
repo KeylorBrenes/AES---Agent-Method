@@ -15,9 +15,19 @@ Hooks and contracts, from the failures of Akashic_finance's US-003.
 - Exceeding the budget no longer makes the programmer end `BLOCKED`: it finishes `In Review` with the figures as a pending approval, up to twice the budget. CI still fails until the human puts the label or the task is split.
 - `run-verify.sh` detects a missing command on machines whose language is not English.
 
+What runs where, from the same story and the 57 pre-push runs of that project (270 minutes, 6 failures).
+
+- The pre-push hook takes seconds. It refuses what CI would refuse first (a conflict, the route, the surface, the format) and no longer runs CI's whole job in containers. `AES_PREFLIGHT="full"` in `.claude/aes.env`, or `git config aes.preflightMode full`, keeps the previous behaviour.
+- The role's gate runs the tests again, once, at the end of the programmer's work. A project can add `stack_task` to `ci/stack.sh` to run only the tests that the change can break. Tests that take more than `AES_GATE_SECONDS` (780) stop the role from ending. Before, the hook ran out of time and the role ended with nothing tested.
+- A PR into `dev` with only documents (a specification, a close, a T0) skips the build, the tests and the audit in CI. The push to `dev` still runs them. A close of this kind is no longer tested before it merges, only on `dev` after it, and it no longer publishes the evidence artifact and its comment. The orchestrator waits for that run, and a red `dev` stops the other merges.
+- A task can be stacked on another of the same item that is finished and not merged yet (`aes-wt.sh open <task> <parent task>`). The guard, the budget and the pre-push compare it with its parent, and with `dev` once the parent is merged. `aes-graph.mjs` no longer reports the pair as an overlap.
+- The flow brings `dev` into a PR whose `Depends on: #N` has just merged. Before, with disjoint files, it was left with its red check and nothing ran it again.
+- An interrupted pre-push run removes its containers, network and folder. The next run removes what a killed one left, and the build caches of branches that no longer exist.
+- `aes-doctor.sh` and `aes-task.py` ask for Docker, act and PyYAML only in full mode. `aes-metrics.mjs` counts quick runs apart.
+
 The launchers' prompts for Codex and Claude say the same. If the verifier runs in Claude Code without a person to grant permissions, allow the commands its mutations need, as for any other test.
 
-When upgrading, merge the four agents in `.claude/agents/` and the guard line of `CLAUDE.md` from their `.aes-new` copies.
+When upgrading, merge the four agents in `.claude/agents/`, the guard line of `CLAUDE.md` and `.github/workflows/aes.yml` from their `.aes-new` copies. Without the workflow's change, documents keep running the whole CI. The pre-push changes to quick by itself: `aes-update.sh` adds `AES_PREFLIGHT` to `.claude/aes.env`.
 
 ## [2.24.0] — 2026-12-24
 

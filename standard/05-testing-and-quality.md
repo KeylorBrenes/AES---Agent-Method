@@ -346,9 +346,11 @@ CI decides which tests to run by branch type and target branch (`dev` or `main`,
 | `dev` and `main` | Regression of every item closed on that branch |
 | Release (`dev` → `main`) | Full regression + stabilization gate + `main` contained in `dev` (07 §8) |
 | Back-merge (`main` → `dev`) | Full regression of `dev` |
+| A PR into `dev` with only documents (a specification, a close, a T0; 2.25.0) | Everything of its phase except the build, the tests and the audit |
 
 Rules:
 
+- **Only documents** (2.25.0). A script of the protected branch decides it from the diff, never the PR or its author: every changed file is prose, a surface or a criteria file, and none is read by the product or by a verification command. A task, a `qa/` branch, a hotfix or a release never qualifies. The item's acceptance ran on its tasks' PRs, and the push to `dev` after the merge runs the whole regression with the item in it: a red `dev` after a close is corrected before anything else is merged.
 - Each task's criteria file is read from the **protected branch**, like the change surface.
 - The regression suite includes the acceptance tests **and** the verification commands of every closed item.
 - A **verification command** is a criterion that is not checked with an acceptance test (configuration, tools, scripts, build). It is a versioned script in the item's protected path that exits with code 0 if the criterion is met. It is treated as a protected test: whoever writes the tests writes it, the human approves it and CI runs it from the protected branch. Its name says which criterion it checks: `<ID>.verify` (the whole item), `<ID>-AC-NN.verify` or `AC-NN.verify` (one criterion, which can then be listed in a task's criteria file) and `BUG-NNN.verify` (one defect).
@@ -367,6 +369,7 @@ Agents run the same commands many times: a slow suite is paid on every run, by e
 - **Start servers once per run**, not once per test, when data isolation (§2.5) allows it: each test creates its own data, so they can share a server.
 - **Parallelize only what is isolated.** Parallel workers with shared data produce flaky tests (§6). Tests that are isolated (§2.5) run in parallel, with one server per worker on a port of its own (the base port plus the worker's index, or a free one). A suite held to a single worker by a fixed port pays for it on every run: in aes-todo the acceptance suite took 3 of the 5.5 minutes of a task's CI (BUG-008, 2.7.4).
 - **A rule about the code goes in the linter.** A rule about the code itself (the width of comments, a forbidden import, a naming rule) is checked by the stack adapter's lint, so `validate.sh` catches it on the role's machine. A `.verify` that checks such a rule only runs in CI: in aes-todo, a 103-column comment cost a FAIL cycle that `validate.sh` would have caught in seconds (BUG-008, 2.7.4). When a defect's `.verify` checks a rule about the code, the same rule goes into the adapter (a `spec/` PR, §14).
+- **Run each check once, where it is cheapest** (2.25.0). The role's gate runs the tests the task can break. The pre-push refuses only what takes seconds: the merge into the target, the surface, the format. CI runs everything, and it is the evidence. A copy of CI's whole job before each push repeats it: in Akashic_finance, 57 of those runs took 270 minutes and found 6 failures.
 - **Measure it.** The metrics separate the model's time from the commands' time (09 §6); a retrospective that sees commands dominate proposes a feedback rule, not a different model.
 
 **Feedback budget.** The profile sets it, for example: a focused test under 30 seconds, the item's acceptance suite under 2 minutes, a task's CI under 5 minutes. It is a target, not a gate: when a retrospective finds it exceeded, the fix is a feedback rule in the project (a cache, a reused build, a fixture change), tracked like any other control (09 §3).

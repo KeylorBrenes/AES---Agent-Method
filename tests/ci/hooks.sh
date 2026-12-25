@@ -17,6 +17,9 @@ ok() { pass=$((pass + 1)); }
 bad() { failed=$((failed + 1)); echo "  ✗ $1"; [[ -z "${2:-}" ]] || printf '      %s\n' "${2//$'\n'/$'\n      '}"; }
 check() { local name=$1; shift; if "$@" >"$tmp/check" 2>&1; then ok; else bad "$name" "$(tail -n 8 "$tmp/check")"; fi; }
 
+# Delegating a task checks that these exist; the roles here never call them.
+mkdir "$tmp/bin"; for tool in act opencode; do printf '#!/bin/sh\nexit 0\n' > "$tmp/bin/$tool"; chmod +x "$tmp/bin/$tool"; done
+export PATH="$tmp/bin:$PATH"
 git init -qb dev "$tmp/project"
 cd "$tmp/project" || exit 1
 git config user.name Test; git config user.email test@example.org
