@@ -14,6 +14,7 @@ Hooks and contracts, from the failures of Akashic_finance's US-003.
 - A branch's reservation ends with its role, also when it ends `BLOCKED`. Delegating again needs no manual release, and a refusal says which session or which files are in the way.
 - Exceeding the budget no longer makes the programmer end `BLOCKED`: it finishes `In Review` with the figures as a pending approval, up to twice the budget. CI still fails until the human puts the label or the task is split.
 - The hooks refuse `gh pr checks --watch`: it also waits for `aes/verifier`, so it never ends on a task's PR. The refusal names `aes-ci.sh`.
+- `aes-ci.sh` no longer gives the result of the commit before the last push while GitHub still shows it. A verifier's PASS that arrives after the merge no longer leaves a red `aes-flow` run.
 - `run-verify.sh` detects a missing command on machines whose language is not English.
 
 What runs where, from the same story and the 57 pre-push runs of that project (270 minutes, 6 failures).

@@ -272,6 +272,10 @@ p_wf_contract_before_setup() {
 p_local_validate_checks_contract() {
   check "ci/validate.sh runs the stack contract first" grep -q 'stack-check.sh' "$PROFILE/ci/validate.sh"
 }
+# The PASS that arrives after the merge has nothing to do: that is not a red run (sandbox of 2.25.0).
+s_wf_flow_pass_after_merge() {
+  check "aes-flow.yml: no open PR is not a failure" bash -c '! grep -qE "^ *\[\[ -n .*prs.* \]\] && " "$1"' _ "$PROFILE/.github/workflows/aes-flow.yml"
+}
 
 # A broken build is red when the checks end, not when the second review ends (aes-ci.sh, 2.22.0).
 p_ci_wait_red_checks_now() {
@@ -286,6 +290,17 @@ s_ci_wait_running() {
   sim ci task/US-001/TASK-001 running aes >/dev/null
   wait_ci --once
   check "green checks, the review running: still running (exit 3)" rc_is 3
+}
+# Just after a push GitHub may still answer with the previous commit: its red is not this one's (sandbox of 2.25.0).
+s_ci_wait_stale_head() {
+  task_pr; sim ci task/US-001/TASK-001 failure checks >/dev/null; wait_ci --once
+  check "red on the commit GitHub shows" rc_is 1
+  local ref=refs/remotes/origin/task/US-001/TASK-001 old
+  old=$(git -C "$SIM/orch" rev-parse "$ref")
+  git -C "$SIM/orch" update-ref "$ref" "$(git -C "$SIM/orch" -c user.name=t -c user.email=t@example.org commit-tree -p "$old" -m next "$old^{tree}")"
+  wait_ci --once
+  check "a newer commit was pushed: still running (exit 3)" rc_is 3
+  check "it says why" out_has 'does not show the last push yet'
 }
 s_ci_wait_review_red() {
   task_pr; sim ci task/US-001/TASK-001 success checks >/dev/null; sim ci task/US-001/TASK-001 failure "second review" >/dev/null
@@ -358,8 +373,10 @@ scenario "no result: a warning with the code" s_no_result
 scenario "OCR cannot be installed: a warning" s_install_fails
 scenario "the context is cut at OCR's limit" s_background_cut
 scenario "a change to the diff is reviewed again" s_new_diff_reviews_again
+scenario "aes-flow.yml: a PASS after the merge" s_wf_flow_pass_after_merge
 scenario "aes.yml: labels re-run it, a new run cancels the old" s_wf_triggers
 scenario "aes-ci.sh: the review still running is still running" s_ci_wait_running
+scenario "aes-ci.sh: the red of the commit before the push is not this one's" s_ci_wait_stale_head
 scenario "aes-ci.sh: a red review is red" s_ci_wait_review_red
 scenario "a change to the task's context is reviewed again" s_context_change_reviews_again
 scenario "a partial review is not reused" s_partial_review_not_kept
