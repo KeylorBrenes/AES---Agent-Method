@@ -14,7 +14,7 @@ It is not used for new logic, however small.
 The task, the change surface, exact validation commands. For documentation, the exact data it must transcribe.
 
 ## May
-- edit files inside the change surface;
+- edit files inside the change surface, finding them with the project's code map; before renaming or removing something, it looks up every place that uses it (06 §5);
 - run the task's validations;
 - commit with the appropriate prefix (`struct:`, `chore:`, `docs:`, `fix:`).
 

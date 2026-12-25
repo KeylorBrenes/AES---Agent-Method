@@ -28,6 +28,8 @@ For every task, run the second review alongside independent checks. Reconcile it
 - try a denied action another way or ask another agent for it (a refusal that says "Do this instead" is a correction to follow, 06 §6.1).
 
 ## Review checklist
+The verifier finds code with the project's code map and reads only the lines it needs (06 §5): who else uses what the diff changes is part of point 9.
+
 1. Is each criterion satisfied and tested? Do the visible **and** holdout tests pass?
 2. Is the diff inside the change surface? Were the exclusions respected?
 3. Are there CI guard alerts? Are they justified and approved?
