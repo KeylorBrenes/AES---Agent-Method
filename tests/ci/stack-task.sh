@@ -122,9 +122,11 @@ AES_VERIFY_TIMEOUT=3 bash "$aes/scripts/aes-update.sh" --aes "$tmp/aes" --no-pr 
 new=$(git show chore/aes-2.25.0:ci/stack.sh 2>/dev/null)
 # shellcheck disable=SC2016
 check "it has the Rust stack_task" grep -q 'aes-crates.sh "$1"' <<< "$new"
+# shellcheck disable=SC2016
 check "and not the example's of another stack" bash -c '! grep -q "web/" <<< "$1"' _ "$(sed -n '/^stack_task()/,/^}/p' <<< "$new")"
 check "only one" test "$(grep -c '^stack_task()' <<< "$new")" = 1
 check "a check the update breaks is announced" grep -q 'US-001-AC-02.verify fails on the updated tree' "$tmp/update"
+# shellcheck disable=SC2016
 check "one that fails without it too is not blamed on it" bash -c '! grep -q "AC-01.verify fails on the updated" "$1" && grep -q "AC-01.verify.*without the update" "$1"' _ "$tmp/update"
 check "one with no time to end is not checked, and not blamed" grep -q 'AC-03.verify did not end in 3 s.*not checked here' "$tmp/update"
 (( failed == 0 )) || tail -n 60 "$tmp/update"

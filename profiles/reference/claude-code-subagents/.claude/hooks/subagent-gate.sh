@@ -169,6 +169,7 @@ elif [[ -n "$scope" && -f ci/validate.sh ]] && ! { python3 .claude/scripts/aes-p
   # already runs the tests. The adapter's stack_task, if the project has one, tests just what the branch changes.
   # shellcheck source=/dev/null
   if ( set +u; source ci/stack.sh functions >/dev/null 2>&1; declare -F stack_task >/dev/null ); then
+    # shellcheck disable=SC2016  # bash -c expands it
     check validate "the task's tests (stack_task in ci/stack.sh)" limited bash -c 'bash ci/stack-check.sh || exit 1
       set +u; source ci/stack.sh functions >/dev/null 2>&1; set -eo pipefail; stack_task "$1"' _ "$(bash .claude/scripts/aes-base.sh)" || true
   else
