@@ -42,6 +42,7 @@ Preserved invariants run separately as technical regressions (§3.1). They may p
 Confirmed RED also requires:
 
 - that **all** the new tests were **executed**. A compilation, configuration or start-up error is not RED: it does not show that any assertion fails. Neither is a test that never ran (for example, because a serial mode stops the suite at the first failure) or a skipped test;
+- that the tests do not all fail because of the **environment**: a program that is not built, a dependency or a browser that is not installed, a service that is down. They ran and failed, and still showed nothing about the feature. In Akashic Finance the nine tests of a defect failed because the binaries were missing, and the tool called it RED (BUG-011). The tool refuses it (2.26.0), and warns when only some do, or when every test fails with the same line;
 - that the check is made by a **tool**, the same one in QA's environment and in CI, over the run's report. "I ran them separately" is not evidence: in the AES sandbox, QA reported a RED with two tests that never ran, and the tool caught it;
 - a single exception, the **bootstrap RED**: when the base has no application code yet (the first enabler), it is accepted that no test runs because there is nothing to start. The tool only allows it if the base has no code.
 
@@ -323,6 +324,19 @@ All tests passing does not guarantee that the program starts or that an interfac
 **A desktop app chooses its driver at inception**, in the stack's ADR, and wraps it in the same kind of short commands the verifier has for the web (2.14.0): start the app on its own temporary data, steps in words, a screenshot, stop. `aes-probe.sh ui` runs the project's driver when `AES_UI_DRIVER` names it (the same steps: `click`, `fill`, `expect`, `shot`…), so the verifier's commands do not change. Until the driver exists, a T2/T3 task with a desktop interface ends `BLOCKED`, like any task without its manual test. Logic kept out of the interface layer keeps most criteria testable without a window, but not the manual test.
 
 Outputs and screenshots are attached to the verification report. A defect found this way is classified (02 §9.3): if it belongs to what the task adds, it is a `FAIL` cycle; if not, it is recorded as T1 with a severity and fixed with RED/GREEN, so that a permanent automated check remains.
+
+**Each kind of change has its own proof (2.26.0).** Green tests say what they check, and each kind of change fails in its own way. The task declares the proof it must end with (`Proof:`), the diff adds what it gives away, and a script refuses to record a `PASS` whose report does not have it:
+
+| What the change does | What proves it |
+|---|---|
+| Changes what the user sees (`ui`) | A screenshot of each screen or state that changed, **opened and looked at**. In Akashic Finance, a focus ring over the text and a button under the scroll bar passed every test (BUG-011, US-003) |
+| Writes data (`data`) | The stored record read back after the action, not the message on the screen; and how many rows changed, so that one that changes too many is seen |
+| Promises to be faster (`speed`) | The same command on both commits, in turns, five runs or more, with the median, the range and what bounds it. One run is not a measurement, and a difference smaller than the variation between runs is no difference |
+| Promises to change nothing (`same`) | The output of the base and the branch, compared by a tool |
+
+Two kinds of work start with their proof, before any code (2.26.0). **A change of structure** first fixes today's behaviour with a check that passes on the base, and deletes before it moves or adds. **A change for speed** first measures where the time goes, and stops when the measurement says the goal is met or the change made no difference.
+
+One that does not apply says why. And every report, of any role, says **what it did not check**: the human decides with that, and a green result over something nobody looked at hides it.
 
 Additional rules:
 

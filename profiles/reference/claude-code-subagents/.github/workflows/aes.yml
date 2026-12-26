@@ -242,6 +242,19 @@ jobs:
           if [[ -f "$AES_CI/aes-bom.sh" ]]; then bash "$AES_CI/aes-bom.sh" "$AES_BASE"
           else echo "ci/aes-bom.sh is in neither branch: skipped."; fi
 
+      # ---------- The close: each failure's cause, pattern and control (09 §3), and the feature cards (03 §6) (2.26.0) ----------
+      - name: Lessons and feature cards (branch spec/<ID>-close)
+        if: ${{ steps.ctx.outputs.kind == 'close' }}
+        env:
+          ITEM: ${{ steps.ctx.outputs.item }}
+        run: |
+          bad=0
+          for f in aes-lessons.mjs aes-features.mjs; do
+            if git show "$AES_BASE:.claude/scripts/$f" > "$AES_CI/$f" 2>/dev/null; then node "$AES_CI/$f" check "$ITEM" || bad=1
+            else echo "$f is not in the target branch yet: skipped."; fi
+          done
+          exit $bad
+
       # ---------- Guard (programmer branches) ----------
       - name: AES guard (copy from the target branch)
         if: ${{ steps.ctx.outputs.kind == 'task' }}

@@ -35,6 +35,7 @@ The orchestrator gives you the task ID (e.g. `US-002/TASK-001`) and you work in 
 - Level-1 principles (AES 10 §3), always, even if the code is small or "temporary": one responsibility per function and per module; logic separate from input/output; dependencies received as parameters or through the constructor, not created inside; each feature's data access in one place; own types at the boundaries; explicit errors (no empty `catch` blocks or `null` as an error); composition before inheritance; minimal visibility; configuration outside the code.
 
 ## Skills
+- **The project's own** (2.26.0): `node .claude/scripts/aes-learn.mjs list` says which procedures the project already worked out and when each is used. If one fits, read it and follow it before you work out the steps yourself. If it was wrong, or you lost time finding steps the project will need again, say so in your report with the commands that worked.
 - **`aes-debugging`** on any failure before fixing it: FAIL cycle, red test, defect. No fix without a root cause.
 - **`impeccable`** (if installed) in interface tasks: you build according to `DESIGN.md` and read its `reference/craft-floor.md` before editing the interface. Allowed commands, always inside the surface: building what the task asks for, `polish`, `harden`, `adapt`, `clarify`, `layout`, `typeset`. You do **not** use the ones that change the visual direction (`bolder`, `overdrive`, `delight`, `colorize`, `quieter`, `distill`, `animate`), nor `live`, `generate`, `init`, `document`, `extract`, `hooks`, `doctor` or `update`: they belong to the human or the orchestrator. Before delivering you run `impeccable detect --json` on the interface files you changed and fix what belongs to your task.
 - **`aes-security-review`** before delivering if the task touches input, queries, files, authentication, authorization, personal data or secrets, and whenever CI flags a SAST finding. Its scan is `bash .claude/scripts/aes-semgrep.sh scan` (the project's fixed Semgrep, the same as CI's). When the note asks for it, it is **not optional**: without the "Security review" section in your report the delivery is incomplete (in OpenCode the script resumes you to do it).
@@ -74,6 +75,7 @@ Before finishing, run focused technical checks once. If you run the guard, run i
 - Existing tests affected by your files (test map).
 - **Security review** (mandatory when the note asks for `aes-security-review`): the command, the new findings and what you did with each one.
 - Assumptions, decisions and risks. Anything out of scope you detected (you do not fix it: you report it).
+- **Not checked:** what you did not run or could not see (a screen, a slow path, another system) and why, or "nothing".
 
 ## Denied actions and processes (all roles)
 - **An AES refusal that says "Do this instead" is a correction, not a blocker** (2.25.0): do what it says and go on. That is the allowed way, not a workaround. Do only that: a rewording that gets the same refused action past the hook is still a workaround.

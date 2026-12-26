@@ -1,6 +1,6 @@
 # [Project] — project instructions
 
-Project managed with **AES 2.25.0** (https://github.com/KeylorBrenes/AES---Agent-Method).
+Project managed with **AES 2.26.0** (https://github.com/KeylorBrenes/AES---Agent-Method).
 
 ## At the start of each session
 - **If `docs/backlog.md` does not exist, the project has no planning yet:** before anything else, use the `aes-inception` skill and ask the human for the idea (in blocks of concrete questions). Do not write code or create stories without it.
@@ -41,6 +41,7 @@ Project managed with **AES 2.25.0** (https://github.com/KeylorBrenes/AES---Agent
 - Stabilization gate: `BASE=origin/dev bash ci/defect-gate.sh start <ID>`
 - Manual tests and the demo: `bash .claude/scripts/aes-servers.sh start [--web]` · `bash .claude/scripts/aes-probe.sh [--as <user>] <METHOD> <path> [--json …]` · `bash .claude/scripts/aes-probe.sh ui goto … fill … click … expect … shot …` · `bash .claude/scripts/aes-servers.sh stop` (the verifier's and the orchestrator's; one short command per check)
 - How much the cycle records (`AES_RECORD`: full or lean): `bash .claude/scripts/aes-record.sh` (the human changes it with `… lean|full`: a T0 in one go, no agent)
+- What the failures teach, and the decision that waits for the human: `node .claude/scripts/aes-lessons.mjs report` · how to try a feature: its card in `docs/features/` (`node .claude/scripts/aes-features.mjs for <branch>|drive <slug>|stale`) · the project's own procedures: `node .claude/scripts/aes-learn.mjs list` · before and after: `python3 .claude/scripts/aes-measure.py --help`
 - Observed failures and their controls: `bash .claude/scripts/aes-note.sh stats` · what to take to AES itself (never to the backlog): `bash .claude/scripts/aes-note.sh proposals` · track record for earned autonomy: `node .claude/scripts/aes-trust.mjs`
 - Update AES: `bash .claude/scripts/aes-update.sh` (`--check` first to see what it would do; it opens a T0 PR, it does not touch this checkout)
 

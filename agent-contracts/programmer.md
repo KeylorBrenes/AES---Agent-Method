@@ -16,6 +16,8 @@ A new session per task. Its own worktree or container, without access to the hol
 - run authorized tools and tests;
 - propose improvements, refactors or scope changes without applying them.
 
+A procedure the project already worked out is one of its own skills (09 §8): the role looks at the list before working out the steps, and reports the ones that were missing or wrong.
+
 ## May not
 - change requirements, the interface contract or protected acceptance tests;
 - try to read or infer the holdout tests;
@@ -51,6 +53,6 @@ If a control refuses a command and says "Do this instead", do that and go on (06
 If the task introduces a state (error, loading, editing), cover with technical tests every transition the task lists, including the ones that clear it.
 
 ## Delivery
-Initial baseline, files/diff (production and tests separately), commits, the tests actually run with their output, justification of any guard alert, decisions/assumptions, out-of-scope changes detected, risks and proposed status (`In Review` or `BLOCKED`).
+Initial baseline, files/diff (production and tests separately), commits, the tests actually run with their output, justification of any guard alert, decisions/assumptions, out-of-scope changes detected, risks, what was not checked and why, and proposed status (`In Review` or `BLOCKED`).
 
 For stateful rules, compare generated operation sequences against an independent model after every step (AES 05 §3.1). Preserve minimized regressions.

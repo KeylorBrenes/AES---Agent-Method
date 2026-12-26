@@ -86,7 +86,7 @@ reports, risk changes and independent expected results.
 Before QA finalizes RED follow the installed aes-cycle
 `references/adversarial-tester.md`. Run design, review and challenge in order.
 Never stop early based on coverage. Store each raw array in task scratch space.
-Run `python3 .claude/scripts/aes-cases.py --cycle design.json review.json challenge.json`
+Run `python3 .claude/scripts/aes-cases.py --item <ID> --cycle design.json review.json challenge.json`
 and append applicable QA, OCR and verifier reports in the same format.
 Missing, malformed or conflicting evidence blocks handoff. Preserve the originals
 and document any resolution against the approved behavior. QA integrates validated

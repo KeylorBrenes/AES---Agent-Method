@@ -283,6 +283,10 @@ def integrate(sandbox, peers, spec):
     job['steps'] = steps
 
 
+CLOSE_CHECKS = {'aes-lessons.mjs': "the item's lessons are complete (docs/records)",
+                'aes-features.mjs': 'the feature cards are true (docs/features)'}
+
+
 def quick(branch, sha, target, parent):
     push = branch in ('dev', 'main') and not target
     target = target or (branch if push else 'dev')
@@ -346,6 +350,19 @@ def quick(branch, sha, target, parent):
                  BASE_REF=base, TASK_SCOPE_FILE=ctx['scopes'])
         elif kind == 'qa' and has('aes-guard.sh'):
             bash('the test helpers, ports and waits', 'aes-guard.sh', '--helpers', BASE_REF=base, GITHUB_ACTIONS='true')
+        elif kind == 'close' and item and shutil.which('node'):
+            for name, what in CLOSE_CHECKS.items():
+                path = '.claude/scripts/' + name
+                if git('ls-tree', origin, '--', path, cwd=sandbox):
+                    (scripts / name).write_text(git('show', origin + ':' + path, cwd=sandbox) + '\n', encoding='utf-8')
+                    check(what, 'node', str(scripts / name), 'check', item, cwd=sandbox)
+        path = '.claude/scripts/aes-learn.mjs'
+        own = [f for f in git('diff', '--name-only', base + '...HEAD', '--', '.claude/skills', cwd=sandbox).splitlines()
+               if not f.startswith('.claude/skills/aes-')]  # an update of AES is not stopped by an old skill of the project
+        if (own and shutil.which('node')
+                and git('ls-tree', origin, '--', path, cwd=sandbox)):
+            (scripts / 'aes-learn.mjs').write_text(git('show', origin + ':' + path, cwd=sandbox) + '\n', encoding='utf-8')
+            check("the project's own skills were tried and are true", 'node', str(scripts / 'aes-learn.mjs'), 'check', cwd=sandbox)
         checkout, why = stack_checkout(sha)
         if checkout:
             check('stack_quick', 'bash', 'ci/aes-each-commit.sh', '--now', cwd=checkout)

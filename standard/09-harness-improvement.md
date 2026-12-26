@@ -20,14 +20,16 @@ A failure is recorded when an agent:
 - introduces unjustified complexity, dependencies or abstractions;
 - repeats a project-convention mistake.
 
-Each entry describes the symptom, how it was detected, the probable cause and the control that was added. Judgements about the model are not recorded, only observable facts.
+Each entry describes the symptom, how it was detected, the probable cause, the **pattern** and the control that was added. The pattern (2.26.0) is a short name that every failure with the same cause shares, in any item. Without it the second case looks like a first one: in Akashic Finance, 62 of 68 failures had no cause written and nobody could tell which ones repeated. Judgements about the model are not recorded, only observable facts.
 
-**A correction becomes code before it becomes a rule (2.6).** Every control declares its layer, and the orchestrator chooses the most deterministic one that fits, in this order:
-1. **architecture or types**, which make the mistake impossible to write;
-2. **lint**, a rule whose error message tells the agent the root fix;
-3. **script or hook**, a check in CI or in the role's gate;
-4. **test**, including property-based tests (05 §3.1);
-5. **prose**: a line in the instructions, a skill, the design note.
+**A correction becomes code before it becomes a rule (2.6).** Every control declares its layer, and the orchestrator chooses the highest one that fits. This is the only ladder in AES:
+1. **architecture or types** (`[arch]`, `[type]`), which make the mistake impossible to write;
+2. **lint** (`[lint]`), a rule whose error message tells the agent the root fix;
+3. **script, hook or permission** (`[script]`, `[hook]`): a check in CI, in the role's gate or in the harness. CI comes before a hook, and a hook before a permission (06 §9);
+4. **test** (`[test]`), including property-based tests (05 §3.1);
+5. **text** (`[prose: why]`): a skill or a template section first, a line in the instructions last. The agent can ignore it, or lose it when its context is compacted.
+
+**The second time, text is not enough (2.26.0).** When a pattern happens again, its control MUST be on levels 1 to 4, or the human accepts the text explicitly. The scripts check it at the close.
 
 **The backlog is the project's (2.18.1).** A control whose fix lives in the project (its lint, adapter, profile or tests) can become a backlog chore. A control whose fix lives in the methodology (AES's scripts, hooks, workflows, contracts, skills or this standard) is marked `[aes]` in the item's record. It goes to AES's repository and never to the project's backlog: a project chore cannot change files the next AES update overwrites, and it would mix the methodology's work with the product's.
 
@@ -38,18 +40,17 @@ Prose is accepted only with the reason no deterministic control fits. An instruc
 When each T2/T3 story and each stabilization batch closes, and at least once per group of T0/T1 work, the orchestrator MUST:
 
 1. review the new entries in the log;
-2. identify patterns (a failure repeated twice is a pattern);
+2. give each failure its cause and its pattern (a failure repeated twice is a pattern, in one item or in two);
 3. **attribute each FAIL cycle** to its origin before proposing anything: a code defect, a gap in the specification or design note, or the harness/environment. "The model is too weak" is a conclusion the records must support, not the first hypothesis;
-4. propose **one control per pattern**, choosing the hardest reasonable one, in this order:
-   1. a test or check in CI (L3);
-   2. a hook (L2);
-   3. a harness permission (L1);
-   4. a template section or a skill with a specific procedure;
-   5. a line in `AGENTS.md`/`CLAUDE.md`;
-5. present the proposal to the human owner, who approves or rejects it (06 §8);
-6. after applying it, record in which later task it was verified that the failure does not repeat.
+4. propose **one control per pattern**, the highest reasonable one of the ladder in §2;
+5. present the proposal to the human owner, who approves or rejects it (06 §8). Merging the change that applies it is the approval;
+6. when it is applied, record where, **and that it was seen failing on the original mistake**: a check that never failed proves nothing. After that, record the later item that verified it.
 
-A line in the persistent instructions is the weakest control: the agent can ignore it or lose it when context is compacted. It is used when there is no reasonable way to automate the detection.
+**A control is followed up without touching the old record (2.26.0).** What happens to it later (applied, verified, rejected) is a row in the record of the item where it happened, so two closes never edit the same file. The scripts join the rows, count the items closed since without the pattern, and say when it came back.
+
+**One decision at a time.** The report lists only what waits for the human: a pattern that repeats without a check, a control that was never applied, one that did not work, and a hook rule that refused the same thing in three items or more. Hooks count their refusals by themselves, with the rule and the role and never the command. A rule that refuses every item the same thing is badly explained or badly set.
+
+**A control that is no longer needed is removed** in the change that makes its mistake impossible.
 
 The retrospective is brief: patterns, one control per pattern and open decisions. The detail is already in the findings log and the failure log; copying it into the retrospective doubles the orchestrator's writing cost.
 
@@ -91,3 +92,13 @@ The row is **computed by a script** from what the harness already records (run e
 - Notes in progress live outside version control (for example, `.aes/`) and are consolidated into the versioned logs when the item closes. That way they do not slip into task PRs, where the guard would reject them for being outside the surface.
 - Creating, consolidating and clearing the notes is done by a script, not a role: transcribing rows into the versioned logs is mechanical, and if a role cannot write to that folder, consolidation must not depend on it being able to. Only the decisions stay for the orchestrator, who numbers them in the item.
 - A note is never its own PR in the middle of a cycle: it waits for the close.
+
+## 8. The project's own skills (2.26.0)
+
+A rule becomes a control (§2). A **procedure** the project needs again, and someone had to work out, becomes a skill of the project: how to regenerate a file, prepare a kind of data, drive an awkward screen. Otherwise each new session, which starts without the previous one's conversation, works it out again.
+
+- It is written from the commands that were run and worked, with when to use it, the steps, what never to do and the proof that it went well. A fixed step that repeats is a script, and the skill only calls it.
+- **It is tried whole before anyone relies on it**, by a role that did not take part in writing it and receives only the task and the skill. Each point where that role had to guess is a defect of the skill. If the skill changes, it is tried again.
+- The human approves it by merging its PR (06 §4). An agent proposes skills; it never gives itself one.
+- It lives in the project's repository, beside the AES core, whose updates do not touch it. The roles are told which ones exist and when each is used.
+- It is deleted in the change that makes it unnecessary. One that names a file that is gone does not pass the check.

@@ -7,7 +7,7 @@ trap 'rm -rf "$tmp"' EXIT
 export AES_TOOLS_DIR="$tmp/tools" PATH="$tmp/bin:$PATH" CALLS="$tmp/calls"
 launcher="$AES_TOOLS_DIR/ocr-1.14.4/node_modules/@alibaba-group/open-code-review/bin"
 mkdir -p "$launcher" "$tmp/bin" "$tmp/project/.claude/scripts"
-cp "$ref"/.claude/scripts/{aes-ocr.sh,aes-base.sh,aes-machine.sh,aes-review.mjs,aes-verified.sh} "$tmp/project/.claude/scripts/"
+cp "$ref"/.claude/scripts/{aes-ocr.sh,aes-base.sh,aes-machine.sh,aes-review.mjs,aes-verified.sh,aes-proof.mjs} "$tmp/project/.claude/scripts/"
 cat > "$launcher/ocr.js" <<'JS'
 const args = process.argv;
 if (args.includes('preview')) {
@@ -43,7 +43,8 @@ git add .; git commit -qm base
 git update-ref refs/remotes/origin/dev HEAD
 git switch -qc task/US-001/TASK-001
 ocr() { bash .claude/scripts/aes-ocr.sh "$@"; }
-verify() { bash .claude/scripts/aes-verified.sh 1 --sha "$(git rev-parse HEAD)"; }
+printf '%s\n' "- Result: **PASS**" "- **Not checked:** nothing" > "$tmp/report.md"
+verify() { bash .claude/scripts/aes-verified.sh 1 --sha "$(git rev-parse HEAD)" --report "$tmp/report.md"; }
 expect() {
   local want=$1 rc=0; shift
   "$@" > "$tmp/output" 2>&1 || rc=$?
@@ -68,7 +69,9 @@ expect 0 verify
 grep -q posted "$CALLS"
 verified=$(git rev-parse HEAD)
 git switch -q dev
-bash .claude/scripts/aes-verified.sh 1 --sha "$verified" > "$tmp/result"
+bash .claude/scripts/aes-verified.sh 1 --sha "$verified" --report "$tmp/report.md" > "$tmp/result"
+if grep -q "Report published" "$tmp/result"; then exit 1; fi   # the same report is not posted twice
+expect 1 bash .claude/scripts/aes-verified.sh 1 --sha "$verified"   # a PASS without its report
 git switch -q task/US-001/TASK-001
 echo second-marker > b.js
 git add .; git commit -qm other

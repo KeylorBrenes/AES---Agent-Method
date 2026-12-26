@@ -2,6 +2,46 @@
 
 Entries from 2.0.0 on are in English; earlier ones are kept in Spanish, as published.
 
+## [2.26.0] — unreleased
+
+What the project learns stays learned, and "done" comes with its proof. Several ideas come from Lauren Tan's pstack (`cursor/plugins`, MIT), rewritten for AES's gates; the evidence comes from the 68 recorded failures of Akashic_finance, and the parts were tried on a copy of that project: real agents ran the understanding, the verification, the learning and one close, and the detection of the proof was checked on its 27 real tasks. The adversarial metric has only its own tests.
+
+Learning from failures (09 §2–3).
+
+- Each failure has a cause and a **pattern**, a name shared by every failure with the same cause. In Akashic_finance 62 of 68 had no cause, so nobody could see which ones repeated. New `aes-lessons.mjs`: `report`, `patterns`, `similar`, `known`, `check`.
+- The second time a pattern happens, a text is not enough as its control. The pre-push and CI refuse a close whose failures lack the cause, the pattern or the control.
+- `aes-note.sh control <FL-ID> applied|verified|rejected|approved`: what happened to a control later, without editing the old record.
+- Hooks count what they refuse, by rule and item (never the command), and the metrics show it.
+- 09 §2 has one ladder of controls instead of two.
+- Fixed: `aes-note.sh consolidate` ended without a word if nobody had ever claimed an item.
+
+The proof of each kind of change (05 §11).
+
+- **`aes-verified.sh` records a PASS only with the verifier's report (`--report <file>`)**, publishes it on the PR, and refuses one without the proof its change asks for: screenshots looked at (`ui`), the stored record and the rows changed (`data`), the measurement (`speed`), the unchanged output (`same`), and what was not checked. New `aes-proof.mjs`; the task declares it in `Proof:` and the diff adds what it gives away.
+- New `aes-measure.py`, before and after between two commits, and two playbooks of `aes-cycle`: `refactor.md` and `performance.md`.
+- `red-check.mjs` refuses a RED where every test fails because something is not built, installed or running (Akashic_finance BUG-011).
+
+Understanding before QA (03 §1.1).
+
+- The orchestrator says back the goal, the problem, the limits and the smallest change that meets it, on top of its questions, and waits. `aes-bind.sh qa` refuses to start QA on a story without **Confirmed by**. A story whose tests already exist is not asked.
+
+The feature map, alive (03 §6).
+
+- A feature someone drove has a card, `docs/features/<slug>.md`, with how to get there, the commands that try it and its gotchas. `aes-features.mjs drive` runs them without a model: `clean`, `changed` or `blocked`. A step can use what an earlier one answered (`/api/accounts/{id}`), so a card does not depend on an empty database. The audit tries again the ones whose code changed. Cards are optional.
+
+The project's own skills (09 §8).
+
+- A procedure someone had to work out becomes a skill of the project, tried whole by a role that did not write it, and approved with the merge of its PR. New `aes-learn.mjs` and `references/learn.md`. An AES update never touches them.
+- `aes-doctor.sh` warns about a plugin that brings its own workflow (such as superpowers). With one on, an orchestrator asked to remember a procedure used the plugin's skill and never opened AES's.
+- The description of `aes-cycle` names the work that was not finding it.
+
+Smaller ones.
+
+- `aes-cases.py --item <ID>` and the tag `@adversarial` let the metrics say how many tests exist because of the adversarial passes.
+- `aes-each-commit.sh` has a log of its own. A second review that runs out of time says how to give it more.
+
+When upgrading, merge the agents in `.claude/agents/` and the step "Lessons and feature cards" of `.github/workflows/aes.yml` from their `.aes-new` copies. Without the workflow's step, only the pre-push checks the close.
+
 ## [2.25.0] — 2026-12-24
 
 Hooks and contracts, from the failures of Akashic_finance's US-003.

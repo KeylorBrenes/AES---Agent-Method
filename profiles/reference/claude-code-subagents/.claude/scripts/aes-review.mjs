@@ -29,6 +29,7 @@ function ask(prompt, model) {
       cwd, input: prompt, encoding: 'utf8', timeout: minutes * 60000, maxBuffer: 8 << 20,
       env: { ...process.env, OPENCODE_CONFIG_CONTENT: JSON.stringify({ permission: { '*': 'deny' } }) }
     });
+    check(result.error?.code !== 'ETIMEDOUT', `The second review did not end in ${minutes} minutes. Run it once more; if it happens again, give it more time (git config aes.ocrTimeout ${Math.min(60, minutes * 2)}) or, if the provider is down, tell the human, who decides whether to go on without it`);
     check(!result.error && result.status === 0, result.error?.message || 'OpenCode failed. Check the model and credentials.');
     const events = result.stdout.trim().split(/\r?\n/).map(line => JSON.parse(line));
     check(!events.some(e => e.type === 'error' || e.type === 'tool_use'), 'OpenCode error or tool request');

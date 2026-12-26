@@ -306,6 +306,23 @@ if [[ -s docs/aes/skills.lock ]] && grep -qvE '^[[:space:]]*(#|$)' docs/aes/skil
   done < <(bash .claude/scripts/aes-skills.sh check 2>&1 || true)
 fi
 
+# A plugin that brings its own way of working (2.26.0, 06 §6.2): its skills ask to be used before any answer, and plan,
+# open worktrees and close branches their own way, over the cycle's. A warning, never a stop: it is the human's settings.
+if command -v jq >/dev/null; then
+  flows=$(for f in "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/settings.json" .claude/settings.json .claude/settings.local.json; do
+    [[ -f "$f" ]] && jq -c '.enabledPlugins // {} | if type == "object" then . else {} end' "$f" 2>/dev/null; done \
+    | jq -rs 'add // {} | to_entries[] | select(.value != false and (.key | test("^(superpowers|pstack|compound-engineering|feature-dev|spec-kit|ralph)[^@]*(@|$)"))) | .key')
+  if [[ -n "$flows" ]] && section aes "Other workflows"; then
+    while IFS= read -r p; do warn "the plugin $p brings its own workflow and competes with aes-cycle. Only in this project: \"enabledPlugins\": {\"$p\": false} in .claude/settings.json (or settings.local.json, only for you)"; done <<< "$flows"
+  fi
+fi
+
+# The project's own skills (2.26.0, 09 §8). A warning: a skill that went stale stops no item.
+if [[ -f .claude/scripts/aes-learn.mjs ]] && out=$(node .claude/scripts/aes-learn.mjs list 2>/dev/null) && [[ -n "$out" ]] && section aes "The project's own skills"; then
+  if out=$(node .claude/scripts/aes-learn.mjs check 2>&1); then ok "$out"
+  else while IFS= read -r line; do [[ "$line" == "  - "* ]] && warn "${line#  - }"; done <<< "$out"; fi
+fi
+
 # --- 4. Stack --------------------------------------------------------------------------------------
 if section stack "Project stack (AES_DOCTOR_CHECKS)"; then
   n=0

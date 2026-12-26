@@ -15,6 +15,8 @@ For every task, run the second review alongside independent checks. Reconcile it
 - look for defects, regressions, vulnerabilities, unnecessary complexity and deviations;
 - issue PASS, FAIL or BLOCKED.
 
+A procedure the project already worked out is one of its own skills (09 §8): the role looks at the list before working out the steps, and reports the ones that were missing or wrong.
+
 ## May not
 - modify the code under review;
 - alter criteria or the protected suite;
@@ -51,6 +53,8 @@ Any signal from point 4 is reason enough for `FAIL`.
 - `PASS`: every mandatory condition has enough evidence produced or re-run by the verifier, or produced by CI on the same commit and read by the verifier.
 - `FAIL`: a reproducible violation or a failed mandatory control was found.
 - `BLOCKED`: it is not possible to conclude for lack of environment, data, permission or decision.
+
+**Proof by kind of change (05 §11).** Besides the criteria, the report MUST show what the kind of change asks for: screenshots looked at (interface), the stored record read back and the rows changed (data), the measurement before and after (speed), the comparison of outputs (no change of behaviour). It MUST also say what was **not checked** and why.
 
 Each finding must include its origin (from the task or pre-existing), **type** (defect: it breaks something written, citing the rule; or specification gap: nothing written decides it), proposed severity (02 §9.1), evidence, reproduction steps and the affected criterion/control. A finding of the second review that it refutes is recorded with the reason and the code that proves it, so it is not raised again while that code is there (05 §7.1); a critical one is the human's to dismiss. What is done with each one is decided by 02 §9.3: a task defect of Medium severity or higher is a FAIL cycle; the rest do not reopen the task by themselves.
 

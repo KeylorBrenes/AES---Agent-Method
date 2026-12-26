@@ -174,7 +174,7 @@ Skills strengthen the methodology if they fit into it, and paralyse it if they c
 |---|---|---|
 | **Technique** | How to do an activity well: debugging, security review, writing a design note | Assigned to the roles that do that activity. It MUST NOT contradict an AES gate, contract or permission |
 | **Tool** | Wraps a deterministic analysis (static analysis, code graph) | What the tool detects deterministically SHOULD run in CI (L3); the skill helps interpret and fix, it is not the control |
-| **Workflow** | Orchestrates the whole cycle: plans, execution, review, closing branches | MUST NOT be installed alongside AES. Two methodologies giving instructions about the same thing make the agent pick a different one each time |
+| **Workflow** | Orchestrates the whole cycle: plans, execution, review, closing branches | MUST NOT be installed alongside AES. Two methodologies giving instructions about the same thing make the agent pick a different one each time. A plugin of this type turned on for the whole machine is turned off in the project's settings, and the environment check warns about it (2.26.0): asked to remember a procedure, an orchestrator went to the plugin's skill and never opened the project's |
 
 Rules for every skill:
 

@@ -74,7 +74,7 @@ while (( $# )); do
 done
 extra="$*"
 if [[ -z "$model" && -z "$effort" ]]; then
-  b=$(bash .claude/scripts/aes-bind.sh "$role" "$branch")
+  b=$(bash .claude/scripts/aes-bind.sh "$role" "$branch") || exit 2
   [[ "$b" =~ ^codex(:[^@]+)?(@[a-z]+)?$ ]] || die "the binding of '$role' for $branch is '${b:-empty}', not Codex (codex[:<model>][@<effort>])."
   model=${BASH_REMATCH[1]#:}; effort=${BASH_REMATCH[2]#@}
 fi

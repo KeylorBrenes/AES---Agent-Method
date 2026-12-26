@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+# 2.26.0: the parts that live in files the project adapts (seeds). Nothing stops working without them: the pre-push
+# checks the close, and aes-verified.sh asks for the report, from AES's own scripts.
+set -uo pipefail
+cd "$1" || exit 0
+wf=.github/workflows/aes.yml
+if [[ -f $wf ]]; then
+  if grep -q 'aes-features\.mjs' "$wf"; then echo "ok|$wf checks the close's lessons and feature cards"
+  else echo "todo|$wf does not check the close's lessons and feature cards (only the pre-push does)|copy the step \"Lessons and feature cards\" from $wf.aes-new"; fi
+fi
+old=()
+for r in programmer:aes-learn.mjs qa:aes-learn.mjs mechanic:aes-learn.mjs verifier:aes-proof.mjs; do
+  f=.claude/agents/${r%%:*}.md
+  [[ ! -f $f ]] || grep -q "${r#*:}" "$f" || old+=("$f")
+done
+if (( ${#old[@]} )); then echo "todo|${old[*]}: without what 2.26.0 asks of the role (the proof of each kind of change, what was not checked, the project's skills)|merge them from their .aes-new copies"
+else echo "ok|the roles' contracts have what 2.26.0 asks"; fi

@@ -168,6 +168,27 @@ says "once merged, the base is dev" "origin/dev" bash $s/aes-base.sh task/US-001
 git -C "$child" merge -q --no-edit origin/dev; git -C "$child" commit -q --allow-empty -m "chore: x"
 check "and it is pushed as any task" git -C "$child" push -q origin HEAD
 
+echo "The close asks for complete lessons (2.26.0)"
+git switch -qc spec/US-001-close origin/dev --no-track
+mkdir -p docs/records
+printf '# US-001\n\n## Failures\n\n## FL-US-001-1 — 2026-12-26\n- **Symptom:** x\n- **Probable cause:** —\n- **Pattern:** —\n- **Proposed control:** [lint] x\n' > docs/records/US-001.md
+git add .; git commit -qm "docs(US-001): close"
+refuse "a failure without its cause" "FL-US-001-1: no probable cause" git push -q origin HEAD
+sed -i 's/cause:\*\* —/cause:** y/; s/Pattern:\*\* —/Pattern:** a-name/' docs/records/US-001.md; git commit -qam "docs(US-001): cause"
+check "complete" git push -q origin HEAD
+mkdir -p docs/features
+# shellcheck disable=SC2016  # literal Markdown
+printf '# Una pantalla\n- **Code:** `no/existe.rs`\n' > docs/features/pantalla.md; git add .; git commit -qm "docs(US-001): card"
+refuse "a feature card that points at nothing" "matches no file" git push -q origin HEAD
+git rm -q docs/features/pantalla.md; git commit -qm "docs(US-001): without it"
+git switch -qc spec/skill-datos origin/dev --no-track; mkdir -p .claude/skills/preparar-datos
+printf -- '---\nname: preparar-datos\ndescription: Use it when a test needs a database with data\n---\n## Steps\nrun it\n## Never\nx\n## Proof\nok\n## Origin\n- **Tried:**\n' > .claude/skills/preparar-datos/SKILL.md
+git add -f .claude/skills/preparar-datos; git commit -qm "docs: a skill"
+refuse "a skill of the project nobody tried" "nobody has tried it whole" git push -q origin HEAD
+node $s/aes-learn.mjs tried preparar-datos "verifier sonnet, the data of US-001, fine" > /dev/null; git add -f .claude/skills/preparar-datos; git commit -qm "docs: tried"
+check "tried" git push -q origin HEAD
+git switch -q dev
+
 says "the quick runs are in the item's metrics" "pre-push quick=" node $s/aes-metrics.mjs US-001
 
 echo "The CI of a change with only documents"

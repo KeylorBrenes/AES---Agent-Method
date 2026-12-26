@@ -112,6 +112,7 @@ echo "Other refusals keep working, and each gives a way out"
 block "publish" programmer 'git push origin x'
 block "skip the git hooks" programmer 'git commit --no-verify -m x'
 block "the manual test's tools" programmer 'bash .claude/scripts/aes-probe.sh GET /'
+block "the manual test's tools, through a card" programmer 'node .claude/scripts/aes-features.mjs drive cuentas'
 block "record a PASS" verifier 'bash .claude/scripts/aes-verified.sh 1 PASS'
 block "stash" programmer 'git stash'
 block "commit" verifier 'git commit -m x'

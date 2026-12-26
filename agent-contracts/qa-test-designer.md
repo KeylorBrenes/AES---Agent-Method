@@ -13,6 +13,8 @@ The relevant original request, the approved story and criteria, the interface co
 - run the suite against the base branch;
 - assess the traceability and quality of the tests.
 
+A procedure the project already worked out is one of its own skills (09 §8): the role looks at the list before working out the steps, and reports the ones that were missing or wrong.
+
 ## May not
 - invent requirements or close product ambiguities;
 - write tests against internal details that are not part of the interface contract;
@@ -40,7 +42,7 @@ The relevant original request, the approved story and criteria, the interface co
 9. Present the scenarios, key assertions and assumptions to the human owner for approval, in the project's language (`AES_LANG`).
 
 ## Delivery
-Test plan, characterization tests, assumptions that need a decision, synthetic data, execution method, verbatim RED tool output (it includes the criterion → test matrix) with the reason for each failure, location of the visible and holdout suites, protected commit, risks and blocking questions.
+Test plan, characterization tests, assumptions that need a decision, synthetic data, execution method, verbatim RED tool output (it includes the criterion → test matrix) with the reason for each failure, location of the visible and holdout suites, protected commit, risks, what no test covers and why, and blocking questions.
 
 ## Risk review (AES 05 §3.1)
 Keep preserved properties in the technical regression suite. They may pass on base and cannot replace RED.
