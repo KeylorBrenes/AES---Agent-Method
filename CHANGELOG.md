@@ -43,6 +43,22 @@ The instructions and the hooks say the same (06 §6.1).
 - New `aes-agree.mjs`: every command that the contracts, the skills, `CLAUDE.md` and the launchers ask for goes through the real hooks as the role that reads it, alone and inside a longer line. It runs in AES's CI, in the pre-push of a branch that changes instructions or hooks, in `aes-doctor.sh` and in `aes-update.sh`, with the project's adapted files.
 - `aes-claude.sh`: Claude Code refused what the contracts ask to run (`aes-base.sh`, `aes-guard.sh`, `npm`…), because nobody was there to approve it: 62 times in the recorded sessions. The hook now approves the kind of command the contracts ask for (new `hooks/headless.py`: reading, git, AES's and the project's scripts, the stack's build and tests, writing in the repository or the temporary folder). Inline scripts, downloads, containers, credentials and the rest of the user's home stay refused, now by the hook, which says the part and another way to do it: a real verifier ended `BLOCKED` because Claude Code refused a shell function and gave none. What `permissions.allow` of the project's `settings.json` grants is approved too, and `AES_HEADLESS_ALLOW` in `.claude/aes.env` adds a project's own programs. With `AES_CLAUDE_PERMISSION_MODE` in `auto` or `bypassPermissions`, Claude Code decides, as before. The role's own tools can open and write the temporary folder: a real verifier ended `BLOCKED` because it could not look at the screenshot its contract asks for. Of 2136 commands that real roles ran, 1576 are approved; the rest are mostly inline Python edits and reads of a library's sources with `cd`, which have another way (the edit tool, a path).
 
+You approve the contract and the close, and the flow the rest (00 §8, optional).
+
+- New `AES_APPROVALS="ends"` in `.claude/aes.env`, off by default; `aes-approvals.sh ends` turns it on. In 145 PRs of two projects the owner returned none, and each task waited 36 minutes (Akashic_finance) or 68 (Akashic_salud) for a click, by the median.
+- `aes-flow.sh` approves a task with the verifier's PASS on its commit, the report on its PR, its story and `.scope` in `dev` and no protected path. It turns T0 and technical amendments on too, but an amendment of an item with no approved contract, or that raises the item's budget more than 25 % over its contract or changes a task's track or proof is the human's. The rules are read from `dev`, never from the PR.
+- Still the human's: the contract and any later change of it, `ci/`, `.github/`, `.claude/`, `chore/` with code, `main`, and any PR labelled `aes:human`. `aes-flow.sh who <N>` says who approves one and why; the queue uses it.
+- While `dev`'s CI is red the flow merges nothing on top of it, and goes on when it is green. `aes-flow.yml` now runs after `dev`'s own CI too.
+- With the train, a PR with the human's files merges alone, so the train needs no second approval.
+- **New dependencies** are declared in the item's file and approved with it: `aes-deps.mjs` compares them with the task's manifests and lockfiles, and no label is needed. Also in the `all` mode. 12 of 31 tasks had stopped for that label. Another version, another source, or a package nobody declared still asks for it.
+- With `ends`, a budget passed by less than double warns and is told at the demo.
+- New `aes-demo.mjs <ID>`: what happened between the contract and the demo, in one page.
+- **Changed for T3:** with `ends`, the human reads the sensitive code at the demo, before `Accepted`, not before each merge.
+- `bash-guard.sh` refuses `gh pr review --approve` and `aes-approvals.sh ends|all` to agents: the human's `gh` session is on the same machine.
+- In a public repository, only the reviews of who works on it count (and the flow's). A stranger's approval could put a task on the train.
+- `gh-app-token.sh --help` printed the token; now it prints its help.
+- Fixed: `aes-flow.sh` and three more scripts read a long answer through `grep -q`, which could take it for a "no" at random (a repeated comment, a PR boarded twice).
+
 From the closes of Akashic_salud and Akashic_finance.
 
 - New `aes-adversarial.sh run <ID> <behaviour.md>`: the three passes in one command, with their cost. Each orchestrator wrote its own.

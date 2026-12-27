@@ -103,6 +103,7 @@ Control gaps of the roles in another harness (06 §12, point 3):
 - Failure-free runs required to consider a fixed test stable (05 §6):
 
 ## Earned autonomy (00 §8)
+- Who approves the PRs (`AES_APPROVALS` in `.claude/aes.env`, `aes-approvals.sh`): all = you, every one / ends = you the contract and the close of each item, since [date]
 - Automatic merge of T0 (`AES_AUTOMERGE_T0` repository variable): off / on since [date], with [N] merges in a row without a revert or an escaped defect (`node .claude/scripts/aes-trust.mjs`)
 - Threshold (`AES_AUTOMERGE_T0_MIN` in `.claude/aes.env`, 20 by default):
 

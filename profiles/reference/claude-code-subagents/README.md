@@ -52,6 +52,9 @@ It is a starting point, not a prescriptive profile. The stack-specific parts (.N
 | `.claude/scripts/aes-backlog.mjs` | L3 | Each item's status in its story file from Ready on, and only `Released` in its backlog row (02 §11, 2.17.0): `status`, `set`, `sync`, and `merge`, the row-by-row merge `aes-sync.sh` uses for `docs/backlog.md`. The board, `aes-items.mjs` and `defect-gate.sh` read the effective status | Akashic_finance #22: BUG-003 with BUG-001/002/004 in parallel, now with no conflict |
 | `.claude/scripts/aes-train.sh`, `.claude/scripts/aes-resolve.sh` | L3 | The integration train (07 §10.1, 2.18.0, `AES_TRAIN=1`): approved PRs board and merge into `dev` together, on a `train/<stamp>` branch with one CI (`kind=train`: the cars' acceptance plus the regression). Automatic resolutions: the backlog by rows, the lists, `git rerere`; the rest goes to its owners in one session, and the hook only lets them write those files. `aes-flow.yml` approves a train with only automatic resolutions; `drop <N>` rebuilds without a red car. `aes-resolve.sh` is shared with `aes-sync.sh` | Tested on a local repository with a stand-in for `gh`: 3 cars; the backlog resolved by itself; a code conflict went to its owner; after a rebuild, `rerere` replayed the resolution |
 | `.claude/scripts/aes-audit.sh`, `.claude/agents/auditor.md` | L3 | The audit of the whole product (05 §15, 2.19.0): before each release and every `AES_AUDIT_EVERY` items. A deterministic pass over the whole repository: Semgrep, dependencies, jscpd, size, and the adapter's `stack_audit`. Then the read-only auditor role (security, architecture and catalogue, performance, dead code). Its findings go to the backlog as BUG/CH | Tested on aes-todo: the deterministic pass |
+| `.claude/scripts/aes-approvals.sh` | — | `AES_APPROVALS` (all or ends, 2.26.0): the mode, what is missing for `ends`, and who approves each open PR; `ends`/`all` changes it in one go through `aes-setting.sh`, with your `gh` and no agent | `tests/ci/approvals.sh` |
+| `.claude/scripts/aes-demo.mjs` | — | What happened between the contract and the demo of an item (2.26.0): what merged and who approved it, what the verifiers found and did not check, packages, budgets, decisions and, in a T3, the sensitive code to read | `tests/ci/approvals.sh`; tried on two finished stories of Akashic_finance |
+| `ci/aes-deps.mjs` | L3 | Whether a task's dependency changes are the ones you approved in the item's file (2.26.0): `aes-guard.sh` asks it, and then no label is needed | `tests/ci/approvals.sh` |
 | `.claude/scripts/aes-record.sh` | — | `AES_RECORD` (full or lean, 2.9.0): the mode, the closes since the last failure and a suggestion; `lean`/`full` changes it in one go (a T0 with no backlog row, the app opens the PR, your gh approves it, auto-merge, pull), with no agent | Tested on aes-todo (status) |
 | `.claude/scripts/aes-harness.sh` | — | The `aes-harness` checklist's 12 items a program can check (CI time against the budget and its slowest steps, build and browser caches, fixture, parallel acceptance, formatter, comment width, time in tests, hot files, migrations, the profile). It runs on its own in `aes-update.sh`, before each release and at an over-budget close (2.8.1) | Tested on aes-todo |
 | `.claude/scripts/aes-ci.sh` | — | Waits for a PR's CI and says green or red, leaving out `aes/verifier` (2.7.4: `gh pr checks --watch` waits for it, and it is pending until the verifier reports); prints the commit and the links for the verifier. Since 2.22.0 a red job `checks` is red at once, without waiting for the second review | Tested; against a simulated GitHub (AES `tests/ci/`) |
@@ -249,6 +252,7 @@ You approve; the rest is mechanical (AES 07 §10):
 - **A task waits for the verifier's PASS** (`aes/verifier`, which the orchestrator records with `aes-verified.sh`): approved before it, it merges by itself when the PASS comes. Since 2.7.2 `aes/verifier` is a required check, so not even a merge by hand gets past it; every other PR gets it as "not a task".
 - **Conflicts are marked** with `aes:conflict` and a comment with the files; the item's orchestrator resolves them.
 - **`Depends on: #N`** in a PR's description keeps it from merging before #N.
+- **Only the two ends of each item, if you want** (2.26.0, 00 §8): see below.
 - **Your queue:** `node .claude/scripts/aes-queue.mjs`, at the start of each orchestrator session, and the issue "AES · queue" every weekday.
 - **Merge queue:** GitHub offers it only to organizations' repositories. `aes-flow-setup.sh` turns it on if the repository is an organization's (and the plan allows it), and `aes-flow.yml` detects it on each run and stops updating branches. To move a project to an organization: transfer the repository, then run `bash .claude/scripts/aes-flow-setup.sh` again.
 
@@ -383,6 +387,26 @@ Measured there: the 37 files over 2,000 characters take 86,555 tokens whole and 
 
 Do not run `graphify install`, `graphify claude install` or `graphify hook install` in a project of AES: they write their own instructions and hooks over AES's, and nothing here needs them.
 
+### You approve the contract and the close (2.26.0)
+
+`bash .claude/scripts/aes-approvals.sh ends`, once per project, from its main checkout. It opens a small PR that your `gh` approves, and it lets GitHub Actions approve PRs. `… all` goes back; with no argument it says the mode and who approves each open PR.
+
+| PR | Who approves it |
+|---|---|
+| `qa/<ID>`: story, criteria, tests, tasks, new dependencies | **you**: read it, return it if something is not right |
+| `spec/<ID>-close`, after you try the demo and say `Accepted` | **you** |
+| `task/<ID>/…` with the verifier's PASS and its report | the flow |
+| `spec/` that changes only the technical plan, within the budget you approved | the flow |
+| `chore/` with no behaviour (T0), and the train | the flow |
+| the story, its tests or its `.verify` changed after you approved them | you: it is the contract again |
+| `ci/`, `.github/`, `.claude/`: the rules that check everything else | you |
+| `chore/` with code, which no verifier looks at; anything into `main` | you |
+
+- **What you still see.** At the demo, one page with what those PRs would have told you (`aes-demo.mjs`). In a T3, also the sensitive code, which you read before you accept.
+- **Labels.** Packages declared in the item's file need none. A budget passed by less than double is told at the demo. `aes:markers-approved` and `aes:review-dismissed` are still yours, and `aes:human` on any PR keeps it for you.
+- **If `dev` breaks,** the flow merges nothing on top until it is green or until a branch that already has `dev` passes its CI. What you approved goes on: it may be the fix.
+- **What it does not protect from.** The verifier and the programmer are both models. What both miss, and CI too, now reaches `dev` before you see it, and the demo is where you find it. It never reaches `main` without you.
+
 ## Flow of a story
 
 ```
@@ -393,6 +417,7 @@ by the task graph (3 tasks at most, each within its production budget; independe
   CI green (+ second review, if configured) → verifier (file-by-file review with coverage) → PASS
   → the orchestrator publishes the report on the PR; meanwhile the next task is already being programmed
   you: read the report → approve  ← the approval is the acceptance; it merges by itself (merge commit) when CI is green (2.7)
+     (with AES_APPROVALS="ends" the flow approves it, and you see it at the demo)
 PR spec/<ID>-close: notes and metrics by script, retrospective, catalogue
 ```
 

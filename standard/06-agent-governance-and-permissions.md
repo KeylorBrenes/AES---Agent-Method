@@ -211,6 +211,7 @@ The following require prior human approval:
 - a change in authentication, authorization, security or the handling of sensitive data;
 - a destructive migration or an irreversible action on data;
 - a significant external cost or a new paid service;
+- a new direct dependency. The plan knows most of them, so they are declared in the item's file and approved with it (2.26.0); one that was not needs its own approval;
 - a change to the permission policies, CI or protected suite;
 - an exception to a fundamental control;
 - final acceptance of a feature/product when the profile requires it.
@@ -220,6 +221,8 @@ Routine, local and reversible details can be delegated if they respect the archi
 When the approval is expressed in CI (for example, with a PR label that authorizes dependencies or markers), CI SHOULD check **who** gave it: an authorized person, not the agents' identity. A label the agents' identity can apply is not an approval. If the platform does not allow checking it, an approved review is used instead.
 
 **Independent verification** is a merge condition. The orchestrator publishes the verifier's report on the task's PR (a comment with the result, the evidence and the findings with their classification), and the human owner's merge is the approval: merging says they read the `PASS`. The profile MAY also require it in CI (for example, a verification label only the human can apply, checked as in the previous paragraph); since 2.1 that is optional, because it doubled the owner's actions on every task without catching anything in aes-todo. In the AES sandbox, a task was merged before the `PASS` when the orchestrator's prompt did not mention it: the orchestrator MUST NOT ask the human to merge a task without the report published on the PR.
+
+When the human keeps only the two ends of an item (00 §8, 2.26.0), nobody is asked for a verified task: the platform's own flow approves it by rules read from the integration branch, never from the PR, and never by the agents' identity. An agent MUST NOT approve a PR with the human's session, nor change who approves them.
 
 ## 9. Layered control model
 

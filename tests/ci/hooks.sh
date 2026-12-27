@@ -70,6 +70,13 @@ block "who wrote the code does not refute the review" programmer "bash .claude/s
 block "a wait that needs the verifier's own PASS to end" verifier 'gh pr checks 3 --watch --interval 20' "aes-ci.sh"
 block "the same, from the orchestrator" "" 'gh pr checks --watch 3' "aes-ci.sh"
 allow "the checks, without waiting" verifier 'gh pr checks 3'
+# Approving is the person's (2.26.0): with AES_APPROVALS="ends" it is all they see, and their gh session is right here.
+block "the orchestrator approves with the person's session" "" 'gh pr review 12 --approve --body "ok"' "is the human's"
+block "after another command" "" 'cd /tmp && gh pr review -a 12' "is the human's"
+block "it changes who approves" "" 'bash .claude/scripts/aes-approvals.sh ends' "is the human's"
+allow "it looks at who approves" "" 'bash .claude/scripts/aes-approvals.sh; GITHUB_REPOSITORY=a/b bash ci/aes-flow.sh who 12'
+allow "it tells the person how" "" 'echo "approve it: gh pr review 12 --approve"'
+allow "a comment that says approve" "" 'gh pr review 12 --comment --body "ready to approve"'
 allow "one read of CI" verifier $'gh pr view 1\n'
 allow "one read of CI, shortened (Akashic_finance, 9 refusals)" verifier 'gh run view 50657960563 --json headSha,jobs 2>&1 | head -60'
 allow "one read of CI, filtered" verifier "gh run view 5 --log 2>/dev/null | grep -E 'test result|FAIL' | tail -n 5"

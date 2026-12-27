@@ -25,6 +25,7 @@
 # Helper modes for the workflow:
 #   aes-guard.sh --deps-changed <from> <to>   dependency files changed between two commits
 #   aes-guard.sh --count <from> <to>          "<production> <tests>" lines added between two commits
+#   aes-guard.sh --budget <ref> <TASK-NNN.md>   its production budget as written in <ref>, or nothing (2.26.0)
 #   aes-guard.sh --helpers                   only the repeated test helpers (qa/ branches)
 #   aes-guard.sh --keep-budget <from> <to>    prints "keep" if the production added between the two
 #                                             commits is within AES_BUDGET_KEEP % of the budget
@@ -316,6 +317,9 @@ if [[ "${1:-}" == --count ]]; then   # --count <from> <to>: "<production> <tests
   exit 0
 fi
 
+if [[ "${1:-}" == --budget ]]; then   # one reader for the guard, the flow and the demo
+  BASE=${2:?--budget <ref> <TASK-NNN.md>}; SCOPES=("${3%.md}.scope"); budget_sum "$PROD_FIELD" "$PROD_SHORT"; exit 0
+fi
 if [[ "${1:-}" == --keep-budget ]]; then
   from=${2:?--keep-budget <from> <to>}; to=${3:?--keep-budget <from> <to>}
   budget=$(budget_sum "$PROD_FIELD" "$PROD_SHORT")
@@ -403,7 +407,18 @@ fi
 
 # 3. Dependencies
 deps_hits=$(grep -E "$DEPS_RE" <<< "$changed" || true)
-if [[ -n "$deps_hits" && "$ALLOW_DEPS" != "1" ]]; then
+# The ones the human approved with the item need no label (2.26.0): dev's copy of the reader, dev's item file.
+covered=""
+if [[ -n "$deps_hits" && "$ALLOW_DEPS" != "1" && -n "$SCOPE_PATH" ]] && command -v node >/dev/null; then
+  items=(); for sc in "${SCOPES[@]}"; do d=${sc%/*}; items+=("$d/${d##*/}.md"); done
+  reader=$(mktemp); git show "$BASE:ci/aes-deps.mjs" > "$reader.mjs" 2>/dev/null || cp "$(dirname "$0")/aes-deps.mjs" "$reader.mjs" 2>/dev/null || true
+  # From the merge base: what the base got meanwhile is not this task's.
+  if [[ -s "$reader.mjs" ]]; then
+    if why=$(node "$reader.mjs" "$(git merge-base "$BASE" HEAD)" HEAD "${items[@]}" <<< "$deps_hits" 2>&1); then covered=1; report "INFO [dependencies] $why."; fi
+  fi
+  rm -f "$reader" "$reader.mjs"
+fi
+if [[ -n "$deps_hits" && "$ALLOW_DEPS" != "1" && -z "$covered" ]]; then
   if (( pending )); then
     report "PENDING [aes:deps-approved] $LATER"
   else
@@ -411,6 +426,7 @@ if [[ -n "$deps_hits" && "$ALLOW_DEPS" != "1" ]]; then
     fail=1
   fi
   report "$deps_hits"
+  [[ -z "${why:-}" ]] || while IFS= read -r l; do report "  why: $l"; done <<< "$why"
   # What each manifest changes, line by line (2.19.2, Akashic_finance US-001: a new direct dependency already
   # in Cargo.lock as a transitive one left the lockfile as it was, and the approval did not see it).
   while IFS= read -r mf; do
@@ -470,7 +486,11 @@ if [[ -n "$SCOPE_PATH" ]]; then
   tbudget=$(budget_sum "$TEST_FIELD" "$TEST_SHORT")
   if [[ -n "$budget" ]]; then
     limit=$(( budget + budget * TOLERANCE / 100 ))
-    if (( prod > limit )); then
+    # With AES_APPROVALS="ends" (00 §8, 2.26.0) up to double is reported, not stopped: the human sees it at the demo.
+    ends=$(git show "$BASE:.claude/aes.env" 2>/dev/null | sed -nE 's/^AES_APPROVALS="?([a-z]+)"?.*/\1/p' | tail -n1)
+    if [[ "$ends" == ends ]] && (( prod > limit && prod <= 2 * budget )); then
+      report "WARN [budget] $prod production lines, over the budget of $budget (+$TOLERANCE % = $limit), within double: no label; it goes in the item's demo."
+    elif (( prod > limit )); then
       if (( pending )); then
         report "PENDING [aes:budget-approved] $prod production lines, over the budget of $budget (+$TOLERANCE % = $limit). $LATER"
             elif [[ "$ALLOW_BUDGET" == "1" ]]; then

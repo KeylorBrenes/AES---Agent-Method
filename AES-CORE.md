@@ -112,7 +112,7 @@ AES does not expect the human owner to read every line of code, but it does not 
 | Before | Acceptance tests (scenarios and key assertions) | — | ✓ | ✓ | ✓ |
 | Before | Interface contract / ADR | — | — | if it changes | ✓ |
 | Before | Recorded decisions and resolved QA assumptions (03 §8) | — | ✓ | ✓ | ✓ |
-| After, before merging | Verification report and evidence (outputs, screenshots) | — | ✓ | ✓ | ✓ |
+| After, before merging (at the demo, with the two ends) | Verification report and evidence (outputs, screenshots) | — | ✓ | ✓ | ✓ |
 | After | Severity of the defects found (02 §9) | if any | if any | if any | if any |
 | After | CI guard alerts (surface, cheating) | if any | if any | if any | ✓ |
 | After | Code | quick read of the diff | optional | only flagged areas | **risk areas, mandatory** |
@@ -126,7 +126,16 @@ In T3 there is no responsible way to skip the human review of sensitive code (au
 - defects that escaped to a later item;
 - CI runs that failed for reasons other than the code.
 
-When a track meets the threshold its profile sets (for example, T0 maintenance: 20 consecutive merges without a revert or an escaped defect), the human MAY turn on automatic merging for that track. It merges when CI is green. One revert or escaped defect turns it off again, and the count starts over. T2 and T3 do not merge on their own.
+When a track meets the threshold its profile sets (for example, T0 maintenance: 20 consecutive merges without a revert or an escaped defect), the human MAY turn on automatic merging for that track. It merges when CI is green. One revert or escaped defect turns it off again, and the count starts over.
+
+**The two ends of an item (2.26.0).** An owner who approves every PR spends their attention on the ones where they decide nothing, and arrives tired at the two where they do. In 145 PRs of two projects (31 of them tasks) the owner returned none: what was wrong had been found by CI and the verifiers, and each task waited half an hour to an hour for a click. The human MAY keep only the two ends (in the reference profile, `AES_APPROVALS="ends"`):
+
+- **the contract, before:** the story, its criteria, its tests, its decisions, its tasks and its new dependencies, in one PR they can return;
+- **the close, after:** they try the demo, say `Accepted` and approve the closing PR.
+
+Between them, the flow approves a task when an independent verifier's `PASS` holds on its commit, the report is on its PR, its specification is in the integration branch and it touches no protected path; CI still decides the merge. It also approves changes of the technical plan alone, for an item whose contract the human approved, that do not raise its budget past the margin the guard already gives, nor lower what a task must prove. One of them can widen the files a task may touch, never to a protected path, and the human is told at the demo. The flow approves, by rules that live in a protected file; the orchestrator, which wrote the plan, never does. Four things stay with the human whenever they appear: a change of the contract after they approved it, a change to the rules themselves (CI, hooks, permissions), a dependency or an exception they did not approve, and anything they reserve (`aes:human`). While the integration branch is red, the flow merges nothing on top of it.
+
+What the human no longer sees PR by PR reaches them at the demo in one page: what merged and who approved it, what the verifiers found and did not check, the packages that came in, how the plan changed, the budgets that were passed and the decisions taken meanwhile. **In T3, the sensitive code is still read by the human, at the demo and before `Accepted`**, instead of before each merge; nothing is released without it.
 
 ---
 
@@ -718,7 +727,7 @@ How lines are counted (2.3): production is the lines added outside tests, depend
 
 Each task also has a **test budget**: an estimate of the lines of the cases its note requires. Going over it only **warns**: a limit on tests would push towards writing fewer of them, and their volume is mostly decided by the note. What the owner has to read is the whole PR, so above a **review limit** (production plus tests, 800 lines by default, in the profile) CI also warns. Both warnings are signals for splitting the next item better, not reasons to stop this one.
 
-A role does not wait for an approval it cannot obtain: a missing label (dependencies, markers, budget) is a **pending approval**, not `BLOCKED`. The programmer whose necessary code exceeds the budget finishes the task and reports the figures and where the task could be split; past twice the budget with work left, it stops and reports. The orchestrator asks the human for every label the PR needs at once, or splits the task. CI stays red until one of the two happens. In Akashic_finance (US-003), a programmer stopped at 394 lines over a budget of 300 because its contract called this `BLOCKED`, while the guard only had the label pending.
+A role does not wait for an approval it cannot obtain: a missing label (dependencies, markers, budget) is a **pending approval**, not `BLOCKED`. The programmer whose necessary code exceeds the budget finishes the task and reports the figures and where the task could be split; past twice the budget with work left, it stops and reports. The orchestrator asks the human for every label the PR needs at once, or splits the task. CI stays red until one of the two happens. Two are not asked for (2.26.0): a dependency the item's approved file declares, and, when the human keeps only the two ends of an item (00 §8), an overrun within twice the budget, which is reported at the demo. In Akashic_finance (US-003), a programmer stopped at 394 lines over a budget of 300 because its contract called this `BLOCKED`, while the guard only had the label pending.
 
 The owner's approval of a budget overrun holds for the commits it saw and for a small fix on top (at most 10 % of the budget in new production); a larger change asks for it again.
 
@@ -1518,6 +1527,7 @@ The following require prior human approval:
 - a change in authentication, authorization, security or the handling of sensitive data;
 - a destructive migration or an irreversible action on data;
 - a significant external cost or a new paid service;
+- a new direct dependency. The plan knows most of them, so they are declared in the item's file and approved with it (2.26.0); one that was not needs its own approval;
 - a change to the permission policies, CI or protected suite;
 - an exception to a fundamental control;
 - final acceptance of a feature/product when the profile requires it.
@@ -1527,6 +1537,8 @@ Routine, local and reversible details can be delegated if they respect the archi
 When the approval is expressed in CI (for example, with a PR label that authorizes dependencies or markers), CI SHOULD check **who** gave it: an authorized person, not the agents' identity. A label the agents' identity can apply is not an approval. If the platform does not allow checking it, an approved review is used instead.
 
 **Independent verification** is a merge condition. The orchestrator publishes the verifier's report on the task's PR (a comment with the result, the evidence and the findings with their classification), and the human owner's merge is the approval: merging says they read the `PASS`. The profile MAY also require it in CI (for example, a verification label only the human can apply, checked as in the previous paragraph); since 2.1 that is optional, because it doubled the owner's actions on every task without catching anything in aes-todo. In the AES sandbox, a task was merged before the `PASS` when the orchestrator's prompt did not mention it: the orchestrator MUST NOT ask the human to merge a task without the report published on the PR.
+
+When the human keeps only the two ends of an item (00 §8, 2.26.0), nobody is asked for a verified task: the platform's own flow approves it by rules read from the integration branch, never from the PR, and never by the agents' identity. An agent MUST NOT approve a PR with the human's session, nor change who approves them.
 
 ## 9. Layered control model
 
@@ -1742,7 +1754,7 @@ The **back-merge** brings `main` into `dev`. It MUST be done right after every m
 
 A team does not rely on anyone remembering to click "Merge", to update a branch or to notice a conflict: a machine does what is mechanical and the person decides. AES does the same.
 
-- **The human's approval is the acceptance.** A review "Approve" on a PR is the human's decision; it turns on automatic merge, and the platform merges the PR when its required check is green and its branch is up to date. Where the human cannot approve (personal mode, where the human opens the PRs), merging is still the acceptance, as before.
+- **The human's approval is the acceptance.** A review "Approve" on a PR is the human's decision; it turns on automatic merge, and the platform merges the PR when its required check is green and its branch is up to date. Where the human cannot approve (personal mode, where the human opens the PRs), merging is still the acceptance, as before. The human may keep only the two ends of an item, its contract and its close, and leave what is between them to the flow (00 §8, 2.26.0). Whoever waits for a PR first asks who approves it.
 - **A task merges only with the verifier's `PASS`** (06 §8), recorded on the commit it checked (the status `aes/verifier`). An approval given before it does not merge the task: it waits, and the `PASS` turns its automatic merge on. A new change of the task's own needs a new verification; bringing the target in does not. Since 2.7.2 `aes/verifier` is a **required check** of the integration and release branches, with no bypass: not even a merge by hand gets past it (in aes-todo, a task was merged by hand while the verifier was still working). Every PR that is not a task gets it as "not a task" automatically.
 - **An approval holds for the changes it saw, not for the base.** Bringing the target branch into a PR changes nothing the human reviewed: the approval and the approval labels hold. A new change of the PR's own drops them. The check compares the PR's own diff against its merge base before and after (`ci/aes-own-diff.sh`). The platform's own rule, which drops an approval on every update of the branch, is off.
 - **Open PRs are updated when it matters** (2.7.1). Whenever the target branch moves, an open PR whose own files overlap the files that reached it (or that both touch a shared file: migrations, lockfiles) gets the new commits and its CI runs again. A PR with disjoint files keeps its green CI and merges as it is: the platform's "up to date before merging" rule is off, because with N open PRs every merge restarted the others' CI one after another (10 PRs of 5 minutes: 45 minutes to merge them). What two disjoint PRs can still break together, the integration branch's own CI finds right after the merge, and a red `dev` stops everybody (03 §8). A PR that conflicts is marked (`aes:conflict`) with the files, and the orchestrator of its item resolves it in the item's worktree.
@@ -1773,6 +1785,7 @@ With the train, PRs are integrated in small batches:
   - a resolution made by hand: the human approves it.
 
   When the train merges, each PR counts as merged.
+- **With the two ends** (00 §8), a PR that carries the human's files (a contract, a close) does not board: it merges alone, so that the train never needs a second approval of theirs.
 - **A red train:** the failing tests carry their item's tag, which names the PR. That PR leaves the train, the train is rebuilt without it, and the PR goes back to its owner.
 - **The train forms when it saves work, and drives itself** (2.20.0). An approved PR that overlaps another approved PR waiting to merge boards with it; a PR that overlaps none merges alone, because a train of disjoint PRs saves nothing. The flow builds the train when its cars are ready, one at a time; a car that conflicts in what no tool resolves, or that the flow may not push, is set aside with the reason and goes on after a new commit, and a single remaining car just merges. Nobody has to remember to build it: before, boarded PRs waited until someone did (Akashic_finance SP-001).
 - **Small and often:** 2 to 4 PRs per train, as soon as two are ready. A big train piles up conflicts nobody understands, which is the integration hell that continuous integration exists to avoid.

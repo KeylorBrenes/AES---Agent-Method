@@ -108,7 +108,7 @@ AES does not expect the human owner to read every line of code, but it does not 
 | Before | Acceptance tests (scenarios and key assertions) | — | ✓ | ✓ | ✓ |
 | Before | Interface contract / ADR | — | — | if it changes | ✓ |
 | Before | Recorded decisions and resolved QA assumptions (03 §8) | — | ✓ | ✓ | ✓ |
-| After, before merging | Verification report and evidence (outputs, screenshots) | — | ✓ | ✓ | ✓ |
+| After, before merging (at the demo, with the two ends) | Verification report and evidence (outputs, screenshots) | — | ✓ | ✓ | ✓ |
 | After | Severity of the defects found (02 §9) | if any | if any | if any | if any |
 | After | CI guard alerts (surface, cheating) | if any | if any | if any | ✓ |
 | After | Code | quick read of the diff | optional | only flagged areas | **risk areas, mandatory** |
@@ -122,4 +122,13 @@ In T3 there is no responsible way to skip the human review of sensitive code (au
 - defects that escaped to a later item;
 - CI runs that failed for reasons other than the code.
 
-When a track meets the threshold its profile sets (for example, T0 maintenance: 20 consecutive merges without a revert or an escaped defect), the human MAY turn on automatic merging for that track. It merges when CI is green. One revert or escaped defect turns it off again, and the count starts over. T2 and T3 do not merge on their own.
+When a track meets the threshold its profile sets (for example, T0 maintenance: 20 consecutive merges without a revert or an escaped defect), the human MAY turn on automatic merging for that track. It merges when CI is green. One revert or escaped defect turns it off again, and the count starts over.
+
+**The two ends of an item (2.26.0).** An owner who approves every PR spends their attention on the ones where they decide nothing, and arrives tired at the two where they do. In 145 PRs of two projects (31 of them tasks) the owner returned none: what was wrong had been found by CI and the verifiers, and each task waited half an hour to an hour for a click. The human MAY keep only the two ends (in the reference profile, `AES_APPROVALS="ends"`):
+
+- **the contract, before:** the story, its criteria, its tests, its decisions, its tasks and its new dependencies, in one PR they can return;
+- **the close, after:** they try the demo, say `Accepted` and approve the closing PR.
+
+Between them, the flow approves a task when an independent verifier's `PASS` holds on its commit, the report is on its PR, its specification is in the integration branch and it touches no protected path; CI still decides the merge. It also approves changes of the technical plan alone, for an item whose contract the human approved, that do not raise its budget past the margin the guard already gives, nor lower what a task must prove. One of them can widen the files a task may touch, never to a protected path, and the human is told at the demo. The flow approves, by rules that live in a protected file; the orchestrator, which wrote the plan, never does. Four things stay with the human whenever they appear: a change of the contract after they approved it, a change to the rules themselves (CI, hooks, permissions), a dependency or an exception they did not approve, and anything they reserve (`aes:human`). While the integration branch is red, the flow merges nothing on top of it.
+
+What the human no longer sees PR by PR reaches them at the demo in one page: what merged and who approved it, what the verifiers found and did not check, the packages that came in, how the plan changed, the budgets that were passed and the decisions taken meanwhile. **In T3, the sensitive code is still read by the human, at the demo and before `Accepted`**, instead of before each merge; nothing is released without it.

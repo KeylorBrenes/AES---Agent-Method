@@ -92,7 +92,7 @@ mkdir -p "$tmp/bin"
 cat > "$tmp/bin/claude" <<'EOF'
 #!/usr/bin/env bash
 case "$1" in
-  --help) echo "--print --agent --model --effort --output-format --permission-mode --resume"; exit 0 ;;
+  --help) echo "--print --agent --model --effort --output-format --permission-mode --resume --allowedTools"; exit 0 ;;
   --version) echo "0.0.0 (fake)"; exit 0 ;;
 esac
 echo "$AES_ROLE" > "$HOME/role-seen"

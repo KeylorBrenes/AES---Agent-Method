@@ -17,7 +17,12 @@
 #        bash .claude/scripts/gh-app-token.sh --permissions   the token's permissions (JSON), e.g. to see
 #                                                          whether the app has "workflows": "write"
 set -euo pipefail
-want_perms=0; [[ "${1:-}" == --permissions ]] && want_perms=1
+want_perms=0
+case "${1:-}" in
+  "") ;;
+  --permissions) want_perms=1 ;;
+  *) sed -n '2,19p' "$0" >&2; exit 2 ;;   # never the token for an option it does not know, --help included (2.26.0)
+esac
 
 if [[ -z "${AES_APP_ID:-}" || -z "${AES_APP_INSTALLATION_ID:-}" || -z "${AES_APP_PRIVATE_KEY:-}" ]]; then
   settings="$(cd "$(dirname "$0")/.." && pwd)/settings.local.json"

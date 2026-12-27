@@ -11,7 +11,7 @@ Use one criterion table as the source for reproduction, expected result and evid
    - **Flaky test** (the defect is a test): QA fixes it in its story's suite. Its check is `specs/<ID>/BUG-NNN.verify` starting with `# aes: no-red flaky test`, running those tests with `--repeat-each=<N from the profile>`; the plan lists the earlier failing runs.
    - **No RED possible:** the command starts with `# aes: no-red <reason>`, and the human approves it explicitly in the PR.
 3. Tasks as in section 2 step 5 of the skill, grouped by surface; the `.criteria` lists `BUG-NNN` or `AC-NN`. A batch whose fixes are all QA's may have no tasks.
-4. Mark `Ready`, open the PR (`qa(<ID>): …` into `dev`; hotfix: into `main`). **GATE:** the human approves severity, criteria and checks.
+4. Mark `Ready`, open the PR (`qa(<ID>): …` into `dev`; hotfix: into `main`). **GATE:** the human approves severity, criteria and checks. With `AES_APPROVALS="ends"` this PR and the close are the two they approve; the tasks between them are the flow's (SKILL, "Who approves").
 5. Implementation, close and gate: sections 3 and 4 of the skill. In a batch, a defect that is not fixed stays open and the gate stays closed.
 
 ## T0 (maintenance): one PR, minutes

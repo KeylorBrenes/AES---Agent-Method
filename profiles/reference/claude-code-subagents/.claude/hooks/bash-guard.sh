@@ -134,6 +134,14 @@ if [[ -z "$AES_ROLE" && "$cmd" =~ (^|[;&|[:space:]])git([[:space:]]+-C[[:space:]
   fi
 fi
 
+# Approving is the person's (00 §8), and with AES_APPROVALS="ends" what they approve is all they see (2.26.0): their own
+# gh session is on this machine, so nothing else would stop an agent from using it.
+approve_re='(^|[;&|(]|[[:space:]])gh[[:space:]]+pr[[:space:]]+review[^;&|]*[[:space:]](--approve|-a)([[:space:];]|$)|aes-approvals\.sh[[:space:]]+(ends|all)([[:space:];]|$)'
+if [[ -n "$ran" && "$ran" =~ $approve_re ]]; then
+  aes_block -r approve "approving a PR, or changing who approves them, is the human's." \
+    "ask them with the PR's link and wait with bash .claude/scripts/aes-ci.sh <n> --merged. They can type it here themselves, with ! before the command."
+fi
+
 # It waits for every check, aes/verifier included, which only the verifier's report ends (2.25.0: a verifier hung on it).
 watch_re='(^|[;&|[:space:]])gh[[:space:]]+pr[[:space:]]+checks[^;&|]*[[:space:]]--watch'
 if [[ "$cmd" =~ $watch_re ]]; then
