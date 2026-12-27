@@ -6,6 +6,8 @@
 # Usage: bash tests/ci/approvals.sh
 # shellcheck disable=SC2015,SC2016  # "test && ok || bad" (ok never fails); literal backticks in what is checked
 set -uo pipefail
+# In AES's own CI these say that everything runs in Actions, in AES's repository: here each case says its own.
+unset "${!GITHUB_@}" GH_TOKEN
 aes=$(cd "$(dirname "$0")/../.." && pwd); profile=$aes/profiles/reference/claude-code-subagents
 tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
 pass=0; failed=0
