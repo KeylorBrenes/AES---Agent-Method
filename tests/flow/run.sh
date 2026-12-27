@@ -567,6 +567,55 @@ s_ends_plan() {
   branch spec/US-001-little2 "specs/US-001/TASK-003.md=@4:- **Producción:** 185 líneas"; n=$(open_pr spec/US-001-little2); green spec/US-001-little2; on_pr "$n"; settle; check "and a little more again: the human" who_says "$n" "human:*its contract said 300*"
   branch spec/US-001-proof "specs/US-001/TASK-002.md=@1:- **Track:** T1"; n=$(open_pr spec/US-001-proof); green spec/US-001-proof; on_pr "$n"; settle; check "another track: the human" open "$n"
 }
+s_ends_bigger_split() {
+  ends; branch spec/US-001-split "specs/US-001/TASK-004.md=- **Production budget:** 250"; n=$(open_pr spec/US-001-split); green spec/US-001-split; on_pr "$n"; settle
+  check "new tasks, up to double: the flow" merged "$n"
+  branch spec/US-001-split2 "specs/US-001/TASK-005.md=- **Production budget:** 60"; n=$(open_pr spec/US-001-split2); green spec/US-001-split2; on_pr "$n"; settle
+  check "past double: the human" who_says "$n" "human:*budget goes from 550 to 610*"
+}
+answers() {  # the public services, recorded: fine 1.0.0 and serde 2.0.0 have nothing against them; bad 1.0.0 is malicious
+  export AES_VET_NOW=2026-06-01 AES_VET_ANSWERS=$SIM/answers.json
+  python3 - > "$AES_VET_ANSWERS" <<'PY'
+import json
+a = {"bad@1.0.0": ["MAL-1"], "vulns/MAL-1": {"id": "MAL-1", "summary": "x"}}
+for n, v in (("fine", "1.0.0"), ("bad", "1.0.0"), ("serde", "2.0.0")):
+    one = {"versionKey": {"version": v}, "publishedAt": "2020-01-01T00:00:00Z", "isDeprecated": False, "licenses": ["MIT"]}
+    a[f"systems/cargo/packages/{n}"] = {"versions": [one]}; a[f"systems/cargo/packages/{n}/versions/{v}"] = one
+print(json.dumps(a))
+PY
+}
+locked() { printf '\n[[package]]\nname = "%s"\nversion = "%s"\nsource = "registry+https://github.com/rust-lang/crates.io-index"' "$1" "$2"; }
+body() { GH_TOKEN=app gh pr edit "$1" --body "$2"; }
+s_ends_packages() {
+  ends; answers; task_pr 001 "src/a.txt=+x" "Cargo.toml=+fine = \"1\"" "Cargo.lock=+$(locked fine 1.0.0)"; mark; passed "$n"; flow sweep; settle
+  check "nobody said what the internet says of it: it waits" hasnt "APPROVE|MERGED"; check "told once" [ "$(comments "$n" "did not declare")" = 1 ]
+  check "who: the flow, and what is missing" who_says "$n" "flow:*missing in its description*fine*"
+  body "$n" $'| Package | For | Found |\n|---|---|---|\n| finer@1.0.0 | x | ok https://example.org |\n| fine@1.0.0 | x | ok, no link |'; flow sweep; settle; check "another package, or no link: it waits" open "$n"
+  body "$n" $'| Package | For | Found |\n|---|---|---|\n| `fine@1.0.0` | the hidden prompt | nothing against it: https://example.org |'; flow sweep; settle
+  check "with its row: merged, and nobody was asked" merged "$n"
+  check "the label, as a record, by the workflow's own token (it starts no CI)" has "LABEL\\+ #$n aes:deps-approved by github-actions"
+  check "only that one" hasnt "aes:budget-approved"
+}
+s_ends_packages_unread() {
+  ends; branch broken "ci/aes-deps.mjs=process.exit(1)"; git -C "$SIM/dev" push -q origin broken:dev; LAST_DEV=$(dev_tip); sim ci dev success >/dev/null
+  task_pr 001 "Cargo.lock=+x"; mark; passed "$n"; settle; check "what cannot be read is not 'none'" hasnt "APPROVE|MERGED"
+}
+s_ends_packages_declared() {
+  ends; answers; branch story "specs/US-001/US-001.md=+- **New dependencies:** fine 1 (x)"; git -C "$SIM/dev" push -q origin story:dev; LAST_DEV=$(dev_tip); sim ci dev success >/dev/null
+  task_pr 001 "Cargo.toml=+fine = \"1\"" "Cargo.lock=+$(locked fine 1.0.0)"; mark; passed "$n"; settle; check "declared in the contract: nothing more to say" merged "$n"; check "and no label" hasnt "LABEL"
+}
+s_ends_budget_label() {
+  ends; branch task/US-001/TASK-001 "src/a.sh=$(seq -f 'echo %g' 130)"; n=$(open_pr task/US-001/TASK-001); on_pr "$n"; report "$n"; pass_v task/US-001/TASK-001; mark; passed "$n"
+  check "no label before the CI is green" hasnt "LABEL"
+  green task/US-001/TASK-001; settle; check "merged" merged "$n"
+  task_pr 002 "src/b.sh=$(seq -f 'echo %g' 130)"; mark; passed "$n"; settle; check "over the budget: merged" merged "$n"; check "the label, as a record" has "LABEL\\+ #$n aes:budget-approved by github-actions"
+}
+s_ends_t0_packages() {
+  ends; answers; branch chore/up "Cargo.lock=+$(locked serde 2.0.0)"; n=$(open_pr chore/up); on_pr "$n"; green chore/up; settle
+  check "only the lockfile, looked up: the flow" merged "$n"
+  branch chore/major "Cargo.toml=@2:serde = \"2\""; n=$(open_pr chore/major); on_pr "$n"; check "a manifest: the human" who_says "$n" "human:*manifest: Cargo.toml*"
+  branch chore/bad "Cargo.lock=+$(locked bad 1.0.0)"; n=$(open_pr chore/bad); on_pr "$n"; check "a malicious one, only in the lockfile" who_says "$n" "human:*bad 1.0.0*MALICIOUS*"
+}
 s_ends_no_contract() {
   ends; branch spec/US-077-x "specs/US-077/plan.md=p" "specs/US-077/TASK-001.md=- **Production budget:** 50" "specs/US-077/TASK-001.scope=src/**"; n=$(open_pr spec/US-077-x); green spec/US-077-x; mark; on_pr "$n"; flow sweep; settle
   check "a new item cannot start as an amendment" hasnt "APPROVE|MERGED"; check "why" who_says "$n" "human:*starts with its contract*"
@@ -706,6 +755,12 @@ scenario "ends: changes requested" s_ends_changes_requested
 scenario "ends: a task nobody planned, or into main" s_ends_not_a_planned_task
 scenario "ends: the contract, the close and the story" s_ends_two_ends
 scenario "ends: the technical plan, within what was approved" s_ends_plan
+scenario "ends: a task that turned out bigger is split" s_ends_bigger_split
+scenario "ends: packages nobody declared" s_ends_packages
+scenario "ends: packages that could not be read" s_ends_packages_unread
+scenario "ends: packages of the contract" s_ends_packages_declared
+scenario "ends: over the budget, the label is a record" s_ends_budget_label
+scenario "ends: T0 with packages" s_ends_t0_packages
 scenario "ends: an item whose contract nobody approved" s_ends_no_contract
 scenario "ends: a closed item" s_ends_closed_item
 scenario "ends: a new task without a budget" s_ends_task_without_budget

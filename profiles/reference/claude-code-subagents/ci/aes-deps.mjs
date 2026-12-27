@@ -9,12 +9,14 @@
 // uses directly with the same version. The label is still needed for anything else: a package nobody declared, another
 // version, a source that is not the usual registry, a lockfile that changes alone, or a file this cannot read.
 //
-// Usage: node aes-deps.mjs <base> <head> <item file in base>...   (the changed dependency files on stdin, one per line)
-// Exit 0: covered, and it prints by what. Exit 1: it is not, and it prints each reason.
+// Usage: node aes-deps.mjs [--json] <base> <head> <item file in base>...   (the changed dependency files on stdin, one per line)
+// Exit 0: covered, and it prints by what. Exit 1: it is not, and it prints each reason. With --json (aes-vet.mjs and
+// aes-flow.sh read it): the direct packages, what each one is to the project, and the reasons that are not about a package.
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 
-const [base, head, ...items] = process.argv.slice(2);
+const json_ = process.argv[2] === '--json';
+const [base, head, ...items] = process.argv.slice(json_ ? 3 : 2);
 const files = readFileSync(0, 'utf8').split('\n').map((l) => l.trim()).filter(Boolean);
 if (!base || !head) { console.error('Usage: aes-deps.mjs <base> <head> <item file>... < files'); process.exit(2); }
 const git = (...a) => { try { return execFileSync('git', a, { encoding: 'utf8', maxBuffer: 1 << 28, stdio: ['ignore', 'pipe', 'ignore'] }); } catch { return null; } };
@@ -103,25 +105,37 @@ for (const f of (git('ls-tree', '-r', '--name-only', base) ?? '').split('\n')) {
   for (const [n, spec] of read(f, show(base, f) ?? '')?.deps ?? []) known.set(n, (known.get(n) ?? new Set()).add(version(spec)));
 }
 
-const why = [], covered = [];
+// Versions the workspace keeps for its crates (Cargo) that no crate takes: nothing comes in for them.
+const shared = (t) => toml(t, (s) => { const m = s.match(/^workspace\.dependencies(?:\.(.+))?$/); return m ? m[1] ?? true : false; })?.deps ?? new Map();
+const own_ = (t) => toml(t, (s) => { const m = s.match(/^(?:target\..+\.)?(?:dev-|build-)?dependencies(?:\.(.+))?$/); return m ? m[1] ?? true : false; })?.deps ?? new Map();
+let taken = null;
+const idle = (f, n) => {
+  if (!/(^|\/)Cargo\.toml$/.test(f)) return false;
+  const text = show(head, f) ?? '';
+  if (!shared(text).has(n) || own_(text).has(n)) return false;
+  taken ??= new Set((git('ls-tree', '-r', '--name-only', head) ?? '').split('\n').filter((x) => /(^|\/)Cargo\.toml$/.test(x)).flatMap((x) => [...own_(show(head, x) ?? '').keys()]));
+  return !taken.has(n);
+};
+const why = [], covered = [], direct = [], other = [];
+const reason = (l) => { why.push(l); other.push(l); };   // not about which package or version: nothing to look up
 let manifests = 0;
 for (const f of files.filter((x) => !LOCK.test(x))) {
   const now = show(head, f), before = show(base, f);
-  if (now === null) { why.push(`${f}: deleted`); continue; }
+  if (now === null) { reason(`${f}: deleted`); continue; }
   const a = read(f, now), b = before === null ? { deps: new Map(), rest: [] } : read(f, before);
-  if (!a || !b) { why.push(`${f}: this cannot tell what it changes`); continue; }
+  if (!a || !b) { reason(`${f}: this cannot tell what it changes`); continue; }
   manifests++;
   const changed = a.rest.filter((l) => !b.rest.includes(l)), gone = b.rest.filter((l) => !a.rest.includes(l));
-  if (before !== null && (changed.length || gone.length)) why.push(`${f}: it changes more than its dependencies: ${(changed[0] ?? gone[0]).slice(0, 100)}`);
-  if (before === null && a.rest.some((l) => /^(patch|source|registries|replace|registry)\b|index-url|find-links|"(pre|post)?install"/i.test(l))) why.push(`${f}: it changes where packages come from, or runs something when installing`);
+  if (before !== null && (changed.length || gone.length)) reason(`${f}: it changes more than its dependencies: ${(changed[0] ?? gone[0]).slice(0, 100)}`);
+  if (before === null && a.rest.some((l) => /^(patch|source|registries|replace|registry)\b|index-url|find-links|"(pre|post)?install"/i.test(l))) reason(`${f}: it changes where packages come from, or runs something when installing`);
   for (const [n, spec] of a.deps) {
     if (b.deps.get(n) === spec || own(spec)) continue;
     if (inherited(spec)) { if (known.has(n)) covered.push(`${n} (already used)`); continue; }   // its version is judged where it is written
-    if (ALIAS.test(spec)) why.push(`${f}: ${n} is another package under that name: ${spec.slice(0, 100)}`);
-    else if (ELSEWHERE.test(spec)) why.push(`${f}: ${n} does not come from the usual registry: ${spec.slice(0, 100)}`);
+    if (ALIAS.test(spec)) reason(`${f}: ${n} is another package under that name: ${spec.slice(0, 100)}`);
+    else if (ELSEWHERE.test(spec)) reason(`${f}: ${n} does not come from the usual registry: ${spec.slice(0, 100)}`);
     else if (known.get(n)?.has(version(spec))) covered.push(`${n} (already used)`);
-    else if (isDeclared(n, version(spec))) covered.push(`${n} ${version(spec)} (declared)`);
-    else why.push(`${f}: ${n} ${version(spec)} is not declared${approved.get(n.toLowerCase()) ? ` (what was approved is ${n} ${approved.get(n.toLowerCase())})` : ''}${known.has(n) ? ` (the project uses ${[...known.get(n)].join(', ')})` : ''}`);
+    else if (isDeclared(n, version(spec))) { covered.push(`${n} ${version(spec)} (declared)`); direct.push({ file: f, name: n, asks: version(spec), declared: true, known: known.has(n), idle: idle(f, n) }); }
+    else direct.push({ file: f, name: n, asks: version(spec), declared: false, known: known.has(n), idle: idle(f, n) }), why.push(`${f}: ${n} ${version(spec)} is not declared${approved.get(n.toLowerCase()) ? ` (what was approved is ${n} ${approved.get(n.toLowerCase())})` : ''}${known.has(n) ? ` (the project uses ${[...known.get(n)].join(', ')})` : ''}`);
   }
 }
 if (!manifests && !why.length) why.push('only lockfiles change: the versions of what the project already used');
@@ -130,7 +144,8 @@ const hosts = (text) => new Set([...text.matchAll(/(?:resolved|source|url|regist
 const USUAL = /^(registry\+https:\/\/github\.com|(sparse\+)?https:\/\/(index\.crates\.io|registry\.npmjs\.org|registry\.yarnpkg\.com|pypi\.org|files\.pythonhosted\.org|rubygems\.org|api\.nuget\.org|api\.github\.com|packagist\.org))$/;
 for (const f of files.filter((x) => LOCK.test(x))) {
   const before = hosts(show(base, f) ?? '');
-  for (const h of hosts(show(head, f) ?? '')) if (!before.has(h) && !USUAL.test(h)) why.push(`${f}: packages from ${h}`);
+  for (const h of hosts(show(head, f) ?? '')) if (!before.has(h) && !USUAL.test(h)) reason(`${f}: packages from ${h}`);
 }
+if (json_) { console.log(JSON.stringify({ direct, other })); process.exit(0); }
 if (why.length) { console.log(why.join('\n')); process.exit(1); }
 console.log([...new Set(covered)].join(', ') || 'no package from outside');

@@ -64,6 +64,7 @@ Control gaps of the roles in another harness (06 §12, point 3):
 | Skill / tool | Type (technique / tool) | Origin and version | License | Reviewed by | Roles |
 |---|---|---|---|---|---|
 | aes-debugging | Technique | AES vX.Y.Z | | | Programmer, mechanic |
+| aes-dependencies | Technique | AES vX.Y.Z | | | Orchestrator, programmer |
 | aes-inception | Technique | AES vX.Y.Z | | | Orchestrator |
 | impeccable (optional) | Technique + tool | vX.Y.Z (`docs/aes/skills.lock`) | Apache-2.0 | | Orchestrator, programmer, verifier |
 | archify (optional) | Tool | vX.Y.Z (`docs/aes/skills.lock`) | MIT | | Orchestrator |

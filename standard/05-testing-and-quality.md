@@ -291,7 +291,7 @@ CI MUST include a guard that, at least:
 
 1. **rejects changes to protected paths** (acceptance suite, specifications, CI, agent configuration, hooks, `AGENTS.md`/`CLAUDE.md`);
 2. **compares the diff with the task's change surface**, read from the protected branch;
-3. **rejects changes to dependency manifests and lockfiles** without approval;
+3. **rejects changes to dependency manifests and lockfiles** without approval, or, with the two ends of an item, when what comes in is not safe or could not be looked up (06 §8);
 4. **detects deleted test files**;
 5. **looks for cheating markers in the added lines**:
 

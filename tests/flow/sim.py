@@ -304,7 +304,7 @@ def gh_pr(s, args):
         do_merge(s, n, p, who); save(s); return
     if sub == "edit":
         for a, b in zip(args, args[1:]):
-            if a == "--add-label" and b not in p["labels"]: p["labels"].append(b); log(s, f"LABEL+ #{n} {b}")
+            if a == "--add-label" and b not in p["labels"]: p["labels"].append(b); log(s, f"LABEL+ #{n} {b} by {who}")
             if a == "--remove-label" and b in p["labels"]: p["labels"].remove(b); log(s, f"LABEL- #{n} {b}")
             if a == "--body": p["body"] = b
         save(s); return

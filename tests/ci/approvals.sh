@@ -108,18 +108,124 @@ grep -qx 'AES_APPROVALS="ends"' .claude/aes.env && [[ "$(grep -c '^AES_APPROVALS
 says "twice" 'already ends' "$(GH_TOKEN=human bash .claude/scripts/aes-approvals.sh ends 2>&1)"
 git checkout -q -f -- .claude/scripts/aes-ci.sh
 
-# ---------- the guard with "ends": up to double the budget is told at the demo, not asked ----------
+# ---------- the guard with "ends": over the budget the programmer reviews it, nobody is asked ----------
 git fetch -q; task 1; lines 160; git commit -qam big
-out=$(guard TASK-001); rc=$?; [[ $rc == 0 ]] && ok || bad "guard, ends: within double asks for a label" "$out"; says "it says so" 'WARN [budget] 160 production lines' "$out"
-lines 60; git commit -qam bigger; out=$(guard TASK-001); rc=$?; [[ $rc == 1 ]] && ok || bad "guard, ends: past double passes" "$out"
+out=$(guard TASK-001); rc=$?; [[ $rc == 1 ]] && ok || bad "budget: over it, and nobody reviewed it" "$out"; says "budget: what to do" 'Budget-Review: TASK-001:' "$out"; not "budget: no label" 'aes:budget-approved' "$out"
+out=$(guard TASK-001 --preflight); rc=$?; [[ $rc == 1 ]] && ok || bad "budget: the role ends without the review" "$out"
+review() { git commit -q --allow-empty "$@"; }
+review -m 'refactor: less' -m 'Budget-Review: TASK-001: ok'; guard TASK-001 >/dev/null && bad "budget: a review that says nothing" || ok
+review -m 'refactor: less' -m 'Budget-Review: TASK-002: the parser and its errors are all needed'; guard TASK-001 >/dev/null && bad "budget: another task's review" || ok
+review -m 'refactor: less' -m 'Budget-Review: TASK-0011: the parser and its errors are all needed'; guard TASK-001 >/dev/null && bad "budget: a review of TASK-0011" || ok
+sed -i '$d' src/a.sh; sed -i '$d' src/a.sh; review -am 'refactor: less' -m $'Budget-Review: TASK-001: two repeated lines went; the parser\nand its errors are all needed' -m 'Co-Authored-By: x <x@example.org>'
+out=$(guard TASK-001); rc=$?; [[ $rc == 0 ]] && ok || bad "budget: reviewed, and it still stops" "$out"; says "budget: counted here" 'reviewed by the programmer (160 before, 158 after)' "$out"; says "budget: its reason" 'the parser and its errors' "$out"
+says "budget: for the verifier" $'160\t158\tTASK-001' "$(BASE_REF=origin/dev TASK_SCOPE_FILE=specs/US-001/TASK-001.scope bash ci/aes-guard.sh --review)"
+lines 10; git commit -qam fix; guard TASK-001 >/dev/null && ok || bad "budget: a small fix asks for another review"
+lines 52; git commit -qam bigger; out=$(guard TASK-001); rc=$?; [[ $rc == 1 ]] && ok || bad "budget: it grew after the review" "$out"; says "budget: by how much" '62 more than in the last Budget-Review (158)' "$out"
+review -m 'refactor: nothing left' -m 'Budget-Review: TASK-001: the second half is the export, every line of it is used'
+out=$(guard TASK-001); rc=$?; [[ $rc == 0 ]] && ok || bad "budget: past double, reviewed" "$out"; says "budget: past double, the split" 'More than double' "$out"
+
+# ---------- the packages: looked up, not asked (recorded answers, no network) ----------
+export AES_VET_ANSWERS=$tmp/answers.json AES_VET_NOW=2026-06-01
+node - > "$AES_VET_ANSWERS" <<'JS'
+const a = {}, p = (sys, name, versions, licenses = ['MIT']) => {   // version → days old, or [days, extra]
+  a[`systems/${sys}/packages/${encodeURIComponent(name)}`] = { versions: Object.entries(versions).map(([v, d]) => { const [old, more] = [d].flat(); return { versionKey: { version: v }, publishedAt: new Date(Date.parse('2026-06-01') - old * 864e5).toISOString(), isDeprecated: false, ...more }; }) };
+  for (const x of a[`systems/${sys}/packages/${encodeURIComponent(name)}`].versions) a[`systems/${sys}/packages/${encodeURIComponent(name)}/versions/${encodeURIComponent(x.versionKey.version)}`] = { ...x, licenses };
+};
+const v = (id, name, severity, fixed, more = {}, kind) => { a[`vulns/${id}`] = { id, summary: `${id} in ${name}`, affected: [{ package: { name }, database_specific: kind ? { informational: kind } : {}, ranges: [{ events: [{ introduced: '0' }, ...(fixed ? [{ fixed }] : [])] }] }], ...(severity && { database_specific: { severity } }), ...more }; };
+p('cargo', 'tokio', { '1.0.0': 900, '1.1.0': 100, '1.2.0': 2 });
+p('cargo', 'rpassword', { '7.4.0': 400, '7.5.0': 30, '7.6.0': 1 }); v('GHSA-r', 'rpassword', 'LOW', '7.5.0'); a['rpassword@7.4.0'] = ['GHSA-r'];
+p('cargo', 'inner', { '0.1.0': 400, '0.1.1': 300, '0.1.2': 200, '0.1.3': 1 }); v('GHSA-h', 'inner', 'HIGH', '0.1.1', { aliases: ['CVE-1'] }); v('RUSTSEC-h', 'inner', null, '0.1.1', { aliases: ['CVE-1'] }); a['inner@0.1.0'] = ['RUSTSEC-h', 'GHSA-h'];
+v('GHSA-m', 'inner', 'MODERATE', '0.1.2'); a['inner@0.1.1'] = ['GHSA-m'];
+p('cargo', 'payload', { '1.0.0': 1 }); p('cargo', 'paged', { '1.0.0': 900 }); v('GHSA-p', 'paged', 'HIGH'); a['paged@1.0.0'] = ['more']; a['paged@1.0.0#'] = ['GHSA-p'];
+p('cargo', 'dos', { '1.0.0': 900 }); v('GHSA-d', 'dos', 'LOW', null, { summary: 'Denial of service via malicious input' }); a['dos@1.0.0'] = ['GHSA-d'];
+p('cargo', 'old', { '1.0.0': 900 }); v('RUSTSEC-u', 'old', null, null, {}, 'unmaintained'); a['old@1.0.0'] = ['RUSTSEC-u'];
+p('cargo', 'evil', { '1.0.0': 900, '1.0.1': 300 }); v('MAL-1', 'evil'); a['evil@1.0.1'] = ['MAL-1'];
+p('cargo', 'sly', { '1.0.0': 900 }); v('MAL-2', 'sly', 'LOW'); a['sly@1.0.0'] = ['MAL-2'];
+p('cargo', 'gone', { '1.0.0': [900, { isDeprecated: true, deprecatedReason: 'yanked' }], '1.0.1': 800 });
+p('cargo', 'newborn', { '1.0.0': 20 }); p('cargo', 'copyleft', { '1.0.0': 900 }, ['GPL-3.0-only']); p('cargo', 'dual', { '1.0.0': 900 }, ['GPL-3.0-only OR MIT']);
+p('cargo', 'hotfix', { '1.0.0': 900, '1.0.1': 1 }); v('GHSA-f', 'hotfix', 'HIGH', '1.0.1'); a['hotfix@1.0.0'] = ['GHSA-f'];
+p('cargo', 'back', { '1.0.0': 900 }); v('GHSA-w', 'back', 'HIGH', null, { withdrawn: '2026-01-01' }); a['back@1.0.0'] = ['GHSA-w'];
+p('cargo', 'proptest', { '1.11.0': 400, '2.0.0': 300 });
+p('npm', 'left', { '1.0.0': 900 }); p('npm', '@scope/pick', { '2.0.0': 900 }); p('npm', 'inner-js', { '3.0.0': 900 });
+p('pypi', 'typing-extensions', { '4.0.0': 900 }); p('go', 'example.org/x/y', { 'v1.2.3': 900 }); p('nuget', 'acme.json', { '1.0.0': 900 }); p('rubygems', 'rake', { '13.0.0': 900 });
+console.log(JSON.stringify(a));
+JS
+lock() { for x in "$@"; do printf '\n[[package]]\nname = "%s"\nversion = "%s"\nsource = "registry+https://github.com/rust-lang/crates.io-index"\n' "${x%@*}" "${x#*@}"; done >> Cargo.lock; }
+vet() {  # vet <name> <exit> <text> <commands that change files>: the guard, as CI runs it
+  local name=$1 want=$2 text=$3 out rc; shift 3
+  task 1; "$@"; git add -A; git commit -qm x; out=$(guard TASK-001); rc=$?
+  if [[ $rc == "$want" && "$out" == *"$text"* ]]; then ok; else bad "packages: $name: exit $rc (not $want), or without '$text'" "$out"; fi
+}
+crate() { printf '[dependencies]\n%s = "%s"\n' "$1" "${2%%.*}" >> crates/b/Cargo.toml; lock "$1@$2" "${@:3}"; }
+vet "nobody declared it, and it is fine" 0 'INFO [dependencies] 2 new versions, nothing against them; asked for: tokio 1.1.0.' crate tokio 1.1.0 inner@0.1.2
+vet "too new" 1 'tokio 1.2.0: 1.1.0 has nothing against it: cargo update tokio@1.2.0 --precise 1.1.0' crate tokio 1.2.0
+vet "declared, with a vulnerability" 1 'rpassword 7.4.0: GHSA-r low: GHSA-r in rpassword (fixed in 7.5.0)' crate rpassword 7.4.0
+vet "declared, fixed" 0 'asked for: rpassword 7.5.0' crate rpassword 7.5.0
+vet "an indirect one, high under two names" 1 'inner 0.1.0 (indirect): RUSTSEC-h/GHSA-h high' crate tokio 1.1.0 inner@0.1.0
+vet "an indirect one, moderate: said" 0 'WARN [dependencies] note: inner 0.1.1 (indirect): GHSA-m moderate' crate tokio 1.1.0 inner@0.1.1
+vet "only the lockfile" 1 'inner 0.1.3 (indirect): released 1 days ago: at least 3' lock inner@0.1.3
+vet "abandoned: said" 0 'note: old 1.0.0: RUSTSEC-u unmaintained' crate old 1.0.0
+vet "malicious" 1 'evil 1.0.1: MAL-1 MALICIOUS' crate evil 1.0.1
+vet "malicious, an indirect one" 1 'evil 1.0.1 (indirect): MAL-1 MALICIOUS' crate tokio 1.1.0 evil@1.0.1
+vet "malicious, an indirect one somebody called low" 1 'sly 1.0.0 (indirect): MAL-2 MALICIOUS' crate tokio 1.1.0 sly@1.0.0
+vet "withdrawn by its author" 1 'gone 1.0.0: withdrawn or deprecated: yanked' crate gone 1.0.0
+vet "not in the registry" 1 "ghost 1.0.0: it is not in the registry's public data" crate ghost 1.0.0
+vet "a package that has just been born" 1 'the package itself is 20 days old' crate newborn 1.0.0
+vet "a licence that binds" 1 'copyleft 1.0.0: licence: GPL-3.0-only' crate copyleft 1.0.0
+vet "one that offers another licence" 0 'asked for: dual 1.0.0' crate dual 1.0.0
+vet "the fix is younger than the limit" 0 'every older one has something against it' crate hotfix 1.0.1
+vet "an advisory they took back" 0 'asked for: back 1.0.0' crate back 1.0.0
+vet "another version of what the project uses" 0 'asked for: proptest 2.0.0' crate proptest 2.0.0
+unused() { lock inner@0.1.2; sed -i '/^proptest/a tokio = "1"' Cargo.toml; }
+vet "the workspace keeps it, but no crate takes it" 0 'no crate takes it, so it does not come in' unused
+taken() { unused; add crates/b/Cargo.toml '[dependencies]' 'tokio.workspace = true'; }
+vet "the workspace keeps it, a crate takes it, and the lockfile was left behind" 1 'Commit the lockfile with it' taken
+behind() { lock inner@0.1.2; add crates/b/Cargo.toml '[dependencies]' 'tokio = "1"'; }
+vet "the lockfile was left behind" 1 'tokio 1: no lockfile says which version comes in. Commit the lockfile with it.' behind
+older() { lock proptest@1.11.0; add crates/b/Cargo.toml '[dependencies]' 'proptest = "2"'; }
+vet "the lockfile still has the version before" 1 'proptest 2: the lockfile still has 1.11.0' older
+vet "an indirect one born yesterday, with no other version" 1 'payload 1.0.0 (indirect): released 1 days ago' crate tokio 1.1.0 payload@1.0.0
+vet "a direct one born yesterday" 1 'payload 1.0.0: released 1 days ago' crate payload 1.0.0
+vet "declared, and released yesterday" 1 'rpassword 7.6.0: 7.5.0 has nothing against it' crate rpassword 7.6.0
+vet "an answer in pages" 1 'paged 1.0.0 (indirect): GHSA-p high' crate tokio 1.1.0 paged@1.0.0
+vet "a bug that something malicious can use is not malware" 0 'note: dos 1.0.0 (indirect): GHSA-d low' crate tokio 1.1.0 dos@1.0.0
+vet "from a repository: the human" 1 'the human decides: crates/b/Cargo.toml: tokio does not come from the usual registry' add crates/b/Cargo.toml '[dependencies]' 'tokio = { git = "https://github.com/x/tokio" }'
+gitlock() { crate tokio 1.1.0; printf '\n[[package]]\nname = "fork"\nversion = "1.0.0"\nsource = "git+https://github.com/x/fork#abc"\n' >> Cargo.lock; }
+vet "an indirect one from a repository: the human" 1 'the human decides: fork 1.0.0 does not come from the usual registry' gitlock
+npm_() { sed -i 's/"svelte": "^5.0.0"/"svelte": "^5.0.0", "left": "^1.0.0", "@scope\/pick": "^2.0.0"/' package.json
+  echo '{"lockfileVersion":3,"packages":{"":{},"node_modules/left":{"version":"1.0.0","resolved":"https://registry.npmjs.org/left/-/left-1.0.0.tgz"},"node_modules/left/node_modules/inner-js":{"version":"3.0.0"},"node_modules/@scope/pick":{"version":"2.0.0","resolved":"https://registry.npmjs.org/x.tgz"},"node_modules/mine":{"resolved":"packages/mine","link":true}}}' > package-lock.json; }
+for t in 1 2 3; do :; done; git checkout -q -f -B scope origin/dev; printf 'package-lock.json\npnpm-lock.yaml\nyarn.lock\nrequirements.txt\ngo.*\n*.csproj\npackages.lock.json\nGemfile*\nuv.lock\n' >> specs/US-001/TASK-001.scope; git commit -qam scope; git push -q origin HEAD:dev; git fetch -q
+vet "npm" 0 '3 new versions, nothing against them; asked for: @scope/pick 2.0.0, left 1.0.0' npm_
+pnpm_() { npm_; rm package-lock.json; printf "lockfileVersion: '9.0'\n\nimporters:\n\n  .:\n    dependencies:\n      left:\n        version: 1.0.0\n\npackages:\n\n  '@scope/pick@2.0.0':\n    resolution: {integrity: x}\n\n  left@1.0.0:\n    resolution: {integrity: x}\n\nsnapshots:\n\n  left@1.0.0: {}\n" > pnpm-lock.yaml; }
+vet "pnpm" 0 '2 new versions, nothing against them; asked for: @scope/pick 2.0.0, left 1.0.0' pnpm_
+yarn_() { npm_; rm package-lock.json; printf '# yarn lockfile v1\n\n\n"@scope/pick@^2.0.0":\n  version "2.0.0"\n  resolved "https://registry.yarnpkg.com/@scope/pick/-/pick-2.0.0.tgz#x"\n\nleft@^1.0.0:\n  version "1.0.0"\n  resolved "https://registry.yarnpkg.com/left/-/left-1.0.0.tgz#x"\n' > yarn.lock; }
+vet "yarn" 0 '2 new versions, nothing against them; asked for: @scope/pick 2.0.0, left 1.0.0' yarn_
+berry() { npm_; rm package-lock.json; printf '__metadata:\n  version: 8\n\n"@scope/pick@npm:^2.0.0":\n  version: 2.0.0\n  resolution: "@scope/pick@npm:2.0.0"\n\n"left@npm:^1.0.0":\n  version: 1.0.0\n  resolution: "left@npm:1.0.0"\n\n"web@workspace:.":\n  version: 0.0.0-use.local\n  resolution: "web@workspace:."\n' > yarn.lock; }
+vet "yarn berry" 0 '2 new versions, nothing against them; asked for: @scope/pick 2.0.0, left 1.0.0' berry
+vet "python, the exact version" 0 'asked for: typing_extensions 4.0.0' add requirements.txt 'typing_extensions==4.0.0'
+vet "python, no exact version" 1 'no lockfile says which version comes in' add requirements.txt 'typing_extensions>=4'
+go_() { printf 'module x\n\nrequire example.org/x/y v1.2.3\n' > go.mod; printf 'example.org/x/y v1.2.3 h1:a=\nexample.org/x/y v1.2.3/go.mod h1:b=\n' > go.sum; }
+vet "go" 0 '1 new version, nothing against it; asked for: example.org/x/y v1.2.3' go_
+vet "nuget" 0 'asked for: Acme.Json 1.0.0' add x.csproj '<Project>' '<PackageReference Include="Acme.Json" Version="1.0.0" />' '</Project>'
+gem_() { printf 'gem "rake"\n' > Gemfile; printf 'GEM\n  remote: https://rubygems.org/\n  specs:\n    rake (13.0.0)\n\nDEPENDENCIES\n  rake\n' > Gemfile.lock; }
+vet "ruby" 0 'asked for: rake 13.0.0' gem_
+uv_() { printf '[project]\n' > pyproject.toml; add uv.lock '[[package]]' 'name = "typing-extensions"' 'version = "4.0.0"' 'source = { registry = "https://pypi.org/simple" }'; }
+vet "a file this cannot read: the human" 1 'this cannot tell what it changes' uv_
+# Without an answer nothing passes, and the role is not stopped for it.
+echo '{"down":1}' > "$tmp/down.json"; task 1; crate tokio 1.1.0; git add -A; git commit -qm x
+out=$(AES_VET_ANSWERS=$tmp/down.json guard TASK-001); rc=$?; [[ $rc == 1 ]] && ok || bad "packages: no answer, and it passes" "$out"; says "packages: no answer" 'could not be looked up' "$out"
+out=$(AES_VET_ANSWERS=$tmp/down.json guard TASK-001 --preflight); rc=$?; [[ $rc == 0 ]] && ok || bad "packages: no network stops the role" "$out"; says "packages: it says who does" 'CI looks them up' "$out"
+out=$(AES_ALLOW_DEPS=1 AES_VET_ANSWERS=$tmp/down.json guard TASK-001) && ok || bad "packages: the human's label no longer works" "$out"
+out=$(node ci/aes-vet.mjs --look cargo:rpassword@7.4.0 cargo:tokio 2>&1); rc=$?; [[ $rc == 1 ]] && ok || bad "--look: exit $rc" "$out"; says "--look: another version" 'the newest one with nothing against it: 7.5.0' "$out"; says "--look: picks one" '· tokio 1.1.0 (cargo)' "$out"
 
 # ---------- the queue ----------
+task 1; lines 220; review -am big -m 'Budget-Review: TASK-001: the export, every line of it is used'
 queue() { GH_TOKEN=wf node .claude/scripts/aes-queue.mjs; }
 push() { git push -q -f origin "$1"; sim open "$1" dev; sim ci "$1" success >/dev/null; }
 git push -q origin task/US-001/TASK-001; a=$(sim open task/US-001/TASK-001 dev); sim pass task/US-001/TASK-001 >/dev/null; sim ci task/US-001/TASK-001 success >/dev/null
 git checkout -q -f -B qa/US-002 origin/dev; mkdir -p specs/US-002; echo s > specs/US-002/US-002.md; git add -A; git commit -qm s; b=$(push qa/US-002)
 task 2; echo '# x' >> ci/validate.sh; git commit -qam c; push task/US-001/TASK-002 >/dev/null; sim pass task/US-001/TASK-002 >/dev/null
-git checkout -q -f dev; out=$(queue)
+git checkout -q -f dev; git reset -q --hard origin/dev; out=$(queue)
 mine=$(sed -n '/^Waits for your approval/,/^[A-Z]/p' <<< "$out")
 says "queue: the contract is the human's" "#$b" "$mine"; says "queue: a protected path, with its reason" 'protected path: ci/validate.sh' "$mine"; not "queue: a verified task is not" "#$a " "$mine"
 says "queue: it is the flow's" 'The flow approves it (1)' "$out"
@@ -133,13 +239,14 @@ GH_TOKEN=app gh pr comment "$a" --body "$report" >/dev/null
 out=$(GH_TOKEN=human bash ci/aes-flow.sh task "$a" 2>&1); says "the flow does not run with a person's session" 'runs in GitHub Actions' "$out"
 out=$(GH_TOKEN=human bash ci/aes-flow.sh who "$a" 2>&1); says "who, from the checkout" 'flow: ' "$out"
 GITHUB_ACTIONS=1 GITHUB_REPOSITORY=test/repo GH_TOKEN=wf APP_TOKEN=app bash ci/aes-flow.sh task "$a" >/dev/null 2>&1; sim tick; git fetch -q
-task 3; echo ok > src/auth.sh; add crates/b/Cargo.toml '[dependencies]' 'keyring = "3"'; git add -A; git commit -qm d; d=$(push task/US-001/TASK-003); sim pass task/US-001/TASK-003 >/dev/null; sim approve "$d"; GH_TOKEN=app gh pr merge "$d" --merge; git fetch -q; git checkout -q -f dev
+task 3; echo ok > src/auth.sh; add crates/b/Cargo.toml '[dependencies]' 'keyring = "3"' 'tokio = "1"'; git add -A; git commit -qm d; d=$(push task/US-001/TASK-003); GH_TOKEN=app gh pr edit "$d" --body $'| Package | For | Found |\n|---|---|---|\n| `tokio@1.1.0` | the timer | nothing: https://example.org |'; sim pass task/US-001/TASK-003 >/dev/null; sim approve "$d"; GH_TOKEN=app gh pr merge "$d" --merge; git fetch -q; git checkout -q -f dev
 mkdir -p .aes/items/US-001; printf '| When | Item | Question | Decision | Impact |\n|---|---|---|---|---|\n| now | US-001 | cut or wrap? | wrap | none |\n' > .aes/items/US-001/decisions-pending.md
 out=$(GH_TOKEN=wf node .claude/scripts/aes-demo.mjs US-001 2>&1)
 says "demo: approved by the flow, with its size" "| task TASK-001 | the flow | 220 / 100 |" "$out"; says "demo: approved by the person" "| task TASK-003 | owner | 1 / 100 |" "$out"
 says "demo: not checked" "#$a: The screen reader: there is none here." "$out"; says "demo: no report is not 'nothing'" "#$d: no verifier report on the PR" "$out"
 says "demo: findings" "#$a: F-1 · From the task · Defect · Minor · the label is cut" "$out"; says "demo: decisions" 'cut or wrap? · wrap' "$out"
-says "demo: packages" "#$d: keyring 3 (declared)" "$out"; says "demo: budget" "#$a: 220 lines, budget 100" "$out"
+says "demo: packages" "#$d: keyring 3 (declared)" "$out"; says "demo: budget, and why" "#$a: 220 lines, budget 100. TASK-001: the export, every line of it is used" "$out"
+says "demo: a package the contract did not have" "#$d: tokio@1.1.0 · the timer · nothing: https://example.org (not in the contract)" "$out"
 says "demo: the sensitive code of a T3" 'read it before you accept (T3)' "$out"; says "demo: its diff" '-- src/auth.sh` (#'"$d"')' "$out"
 way=$(sed -nE 's/^- `(git diff [^`]*)`.*/\1/p' <<< "$out" | head -n1); says "demo: the command works" '+ok' "$($way)"
 out=$(GH_TOKEN=nobody PATH="$tmp/nogh:$PATH" bash -c 'mkdir -p '"$tmp"'/nogh; printf "#!/bin/sh\nexit 1\n" > '"$tmp"'/nogh/gh; chmod +x '"$tmp"'/nogh/gh; hash -r; node .claude/scripts/aes-demo.mjs US-001 2>&1'); says "demo: without GitHub it says so" 'this may be incomplete' "$out"

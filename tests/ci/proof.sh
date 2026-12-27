@@ -86,5 +86,18 @@ expect "the project's own signs" 0 "No special proof" needs task/US-001/TASK-005
 expect "an integration group joins its tasks" 0 "speed" needs task/US-001/TASK-003+TASK-004
 expect "only a task has it" 2 "Usage" needs qa/US-001
 echo
+# ---------- with the two ends nobody else looks at the budget nor at the packages ----------
+expect "without them, nothing more" 0 "No special proof" needs task/US-001/TASK-003
+git switch -q dev; cp -R "$profile/ci" .; printf 'AES_LANG=en\nAES_APPROVALS="ends"\n' > .claude/aes.env; printf -- '- **New dependencies:** keyring 3 (x)\n' > specs/US-001/US-001.md; printf '[dependencies]\nserde = "1"\n' > Cargo.toml
+git add .; git commit -qm ends; git update-ref refs/remotes/origin/dev HEAD
+git switch -qc task/US-001/TASK-007 origin/dev --no-track; echo 'fn f() {}' >> src/c.rs; git commit -qam x; git commit -q --allow-empty -m 'refactor: less' -m 'Budget-Review: TASK-007: the parser and its errors are all needed'
+printf 'keyring = "3"\ntokio = "1"\n' >> Cargo.toml; git commit -qam deps; git switch -q dev; b=task/US-001/TASK-007
+expect "a budget passed" 0 "budget: which of the biggest pieces" needs $b; expect "its figures" 0 "1 lines before and 1 after: TASK-007: the parser" needs $b
+expect "a package the contract did not have, and only that one" 0 "(it brings tokio)" needs $b
+report "- Result: PASS" "| budget | ok | ok |" "| packages | keyring is used in the prompt, and nothing here did it | src/c.rs:3 |" "- **Not checked:** nothing"
+expect "neither said" 1 'the row "budget" has no evidence' check $b "$r"; expect "another package" 1 'the row "packages" has no evidence' check $b "$r"
+report "- Result: PASS" "| budget | the parser (120 lines) and the export (90): both used by the criteria | validation and errors are still in src/c.rs:3 |" "| packages | tokio runs the timer in src/c.rs:3; the standard library has none | src/c.rs:3 |" "- **Not checked:** nothing"
+expect "both said" 0 "OK (budget, packages)" check $b "$r"
+
 echo "Proof by kind of change: $pass passed, $failed failed."
 (( failed == 0 ))

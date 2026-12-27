@@ -10,6 +10,9 @@
 //   data   something is written: the stored record read back, and how many rows changed
 //   speed  it promises to be faster: the line of aes-measure.py time
 //   same   it promises to change nothing: the line of aes-measure.py same
+//   budget    it passed its budget and the programmer reviewed it (Budget-Review): whether what stays is needed. With
+//             AES_APPROVALS="ends" nobody else looks at it, nor at the next one
+//   packages  it brings packages the item's file does not declare: where each one is used, and why nothing here did it
 // In the report, one table row per kind: | ui | what was checked | evidence |. A kind that does not apply says so in
 // its row: "not applicable: <why>". And a section "Not checked", with "nothing" if nothing was left out.
 //
@@ -38,6 +41,7 @@ const DATA = setting('AES_PROOF_DATA', '\\b(insert\\s+into|update\\s+[\\w."]+\\s
 const TEST = /(^|\/)(tests?|specs?|__tests__)\/|[._-](test|spec)s?\.|\.md$/;
 
 const why = new Map();
+let brought = [];
 const need = (kind, reason) => { if (!why.has(kind)) why.set(kind, reason); };
 for (const t of task[2].split('+')) {
   const text = git('show', `${base}:specs/${task[1]}/${t}.md`) || git('show', `${ref}:specs/${task[1]}/${t}.md`);
@@ -60,7 +64,23 @@ const written = files.find((f) => {
 });
 if (written) need('data', `it writes data in ${written}`);
 
+if (/^AES_APPROVALS=["']?ends\b/m.test(env)) {
+  const tasks = task[2].split('+'), item = `specs/${task[1]}`;
+  const run = (cmd, args, more = {}) => { try { return execFileSync(cmd, args, { encoding: 'utf8', stdio: ['pipe', 'pipe', 'ignore'], ...more }); } catch { return ''; } };
+  const guard = (...a) => run('bash', ['ci/aes-guard.sh', ...a], { env: { ...process.env, BASE_REF: base, TASK_SCOPE_FILE: tasks.map((t) => `${item}/${t}.scope`).join(' ') } }).trim();
+  const [before, after, said] = guard('--review', ref).split('\t');
+  if (said) need('budget', `the programmer reviewed it, ${before} lines before and ${after} after: ${said}`);
+  const from = git('merge-base', base, ref).trim(), manifests = guard('--deps-changed', from, ref);
+  if (manifests && existsSync('ci/aes-deps.mjs')) {
+    let direct = []; try { ({ direct } = JSON.parse(run('node', ['ci/aes-deps.mjs', '--json', from, ref, `${item}/${task[1]}.md`], { input: manifests }))); } catch { /* the guard says so */ }
+    brought = [...new Set(direct.filter((d) => !d.declared && !d.known).map((d) => d.name))];
+    if (brought.length) need('packages', `it brings ${brought.join(', ')}`);
+  }
+}
+
 const ASK = {
+  budget: 'which of the biggest pieces you checked, whether each one is needed, and that no validation, authorization, error handling or test went',
+  packages: 'for each one by its name, where it is used and that nothing in the project or the standard library already did it',
   ui: 'a screenshot of each screen or state that changed (its path or link), and what you saw in it',
   data: 'the stored record read back after the action, and how many rows changed',
   speed: 'the result of aes-measure.py time (before, after, range, verdict)',
@@ -88,6 +108,8 @@ const GOOD = {
   data: (text) => /\d/.test(text),
   speed: (text) => /\b(FASTER|NO DIFFERENCE|SLOWER)\b/.test(text),
   same: (text) => /\bSAME\b/.test(text),
+  budget: (text) => text.length >= 60,
+  packages: (text) => brought.every((n) => text.includes(n)) && text.length >= 40,
 };
 for (const [kind, reason] of why) {
   const row = rows.find((r) => r[0].replace(/[`*]/g, '').trim().toLowerCase() === kind);

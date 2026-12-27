@@ -6,6 +6,7 @@ AES's own skills, written for its gates, contracts and roles (`standard/06` §6.
 |---|---|---|---|
 | [`aes-debugging`](aes-debugging/SKILL.md) | Technique | Programmer, mechanic; orchestrator when classifying | On any failure, before fixing: FAIL cycle, defect, flaky test |
 | [`aes-security-review`](aes-security-review/SKILL.md) | Tool | Programmer; orchestrator when classifying | Before delivering a sensitive task, on a SAST finding in CI |
+| [`aes-dependencies`](aes-dependencies/SKILL.md) | Technique | Orchestrator, programmer | Before declaring or adding a package from outside, and when the guard refuses one |
 | [`aes-inception`](aes-inception/SKILL.md) | Technique | Orchestrator | When starting a project (no backlog) or on an idea that does not fit in the backlog (mini-inception) |
 | [`aes-design-note`](aes-design-note/SKILL.md) | Technique | Orchestrator | When splitting a story into tasks; on a design question |
 | [`aes-harness`](aes-harness/SKILL.md) | Checklist | Orchestrator | At inception, before EN-001's design; as an audit of an existing project (after an upgrade, or when a retrospective finds the feedback budget exceeded) |

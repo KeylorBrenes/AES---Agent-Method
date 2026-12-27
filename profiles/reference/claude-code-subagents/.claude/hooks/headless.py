@@ -29,6 +29,8 @@ worktree branch cat-file describe shortlog rm mv apply init name-rev for-each-re
 BUILD = set('cargo rustfmt gofmt npm dotnet go pytest make mvn gradle gradlew flutter dart swift tsc bundle rake mix'.split())
 FETCHES = set('install i add get publish login logout link uninstall update upgrade config owner yank tool workload nuget token adduser'.split())
 TASKS = set('test build check run clippy fmt ci nextest doc clean lint verify'.split())
+# The lockfile takes one exact version from the registry (aes-vet.mjs asks for it): nothing is installed and nothing runs.
+PINS = re.compile(r'cargo update( -p)? [\w-]+(@[\w.+-]+)? --precise \d[\w.+-]*|npm install( --prefix [\w./-]+)? --package-lock-only( --save-dev| --save-exact)*( (@[\w.-]+/)?[\w.-]+@\d[\w.+-]*)+')
 KEYWORD = re.compile(r'(\(|@|\?|\{|!|if|then|else|elif|do|while|until|time|command|nohup|env|[A-Za-z_]\w*=\S*|timeout( -\S+)* \S+)\s+')
 SECRET = re.compile(r'(^|[/\s])(\.env(?!\.example)(\.\w+)?|\.ssh|\.netrc|\.aws|\.gnupg|\.npmrc|id_\w+|\S+\.(pem|key|p12))([/\s]|$)|credentials')
 
@@ -100,6 +102,8 @@ def approved(part, roots, more, rules, functions):
         tool = next((w for w in rest if not w.startswith('-')), '')
         return '--no-install' in rest or bool(re.fullmatch(r'[\w-]+', tool) and any(
             glob.glob(f'{r}/{deep}node_modules/.bin/{tool}') for r in roots for deep in ('', '*/', '*/*/')))
+    if PINS.fullmatch(command.strip()):
+        return True
     if name in BUILD:
         if '$' in part and not TASKS & set(rest):  # npm "$@": what it does is not on the line
             return False

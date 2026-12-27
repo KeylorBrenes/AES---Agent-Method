@@ -14,5 +14,6 @@ for r in programmer:aes-learn.mjs qa:aes-learn.mjs mechanic:aes-learn.mjs verifi
   f=.claude/agents/${r%%:*}.md
   [[ ! -f $f ]] || grep -q "${r#*:}" "$f" || old+=("$f")
 done
-if (( ${#old[@]} )); then echo "todo|${old[*]}: without what 2.26.0 asks of the role (the proof of each kind of change, what was not checked, the project's skills)|merge them from their .aes-new copies"
+f=.claude/agents/programmer.md; [[ ! -f $f || " ${old[*]:-} " == *" $f "* ]] || grep -q 'Budget-Review' "$f" || old+=("$f")
+if (( ${#old[@]} )); then echo "todo|${old[*]}: without what 2.26.0 asks of the role (the proof of each kind of change, what was not checked, the review of a budget passed, the project's skills)|merge them from their .aes-new copies"
 else echo "ok|the roles' contracts have what 2.26.0 asks"; fi

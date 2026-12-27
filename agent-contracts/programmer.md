@@ -24,7 +24,7 @@ A procedure the project already worked out is one of its own skills (09 §8): th
 - edit CI, protections, permissions, hooks, skills, `AGENTS.md`/`CLAUDE.md` or agent configuration;
 - modify files outside the change surface, not even through the terminal;
 - skip, disable, weaken or delete tests; silence analyzers; swallow errors;
-- add dependencies or refactor out of scope without approval;
+- refactor out of scope, or add a dependency nobody approved: with the two ends of an item (00 §8), one that was looked up and has nothing against it (06 §8) counts as approved;
 - implement functionality nobody asked for, even if it looks like the next reasonable step;
 - modify real data or run unauthorized destructive operations;
 - add patterns, abstractions or pieces the design note does not contemplate; if it believes they are needed, `BLOCKED` with the design question;
@@ -41,7 +41,7 @@ A procedure the project already worked out is one of its own skills (09 §8): th
 2. Find the relevant code with the project's code map and read only the lines needed (06 §5). Before changing or removing a symbol, look up every place that uses it. Read the review checklist of the files of its surface (05 §7.1): the same rules the verifier will apply to its diff.
 3. A brief plan if the change is not trivial.
 4. RED → GREEN → REFACTOR cycles until the task is done.
-5. Commits as the task's commit plan says, one per criterion or piece with its tests, so each can be reviewed on its own: `struct:` (no behaviour change) or `feat:`/`fix:`/`test:` (behavioural), never mixed. The production budget is a limit: if the task needs more, finish it and report the figures as a pending approval with the point where it could be split (04 §3). The human decides; the role is not blocked by a label.
+5. Commits as the task's commit plan says, one per criterion or piece with its tests, so each can be reviewed on its own: `struct:` (no behaviour change) or `feat:`/`fix:`/`test:` (behavioural), never mixed. The production budget is a limit: if the task needs more, finish it. With the two ends of an item, review your own diff once for what can go and record it, without touching validation, security, error handling or tests; otherwise report the figures as a pending approval with the point where it could be split (04 §3). The role is not blocked by a label.
 6. Run the task's exact validation commands.
 7. Review its own diff against the change surface.
 8. Report, in the project's language (`AES_LANG`).

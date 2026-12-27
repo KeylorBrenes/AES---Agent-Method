@@ -26,7 +26,7 @@ const read = (f) => readFileSync(f, 'utf8').replace(/\r/g, '');
 const files = (dir) => (existsSync(dir) ? readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? files(join(dir, e.name)) : e.name.endsWith('.md') ? [join(dir, e.name)] : [])) : []);
 
 // Who reads each file. '' is the orchestrator. A skill nobody of AES owns is the project's: any role may follow it.
-const SKILL_ROLES = { 'aes-debugging': ['programmer', 'mechanic'], 'aes-security-review': ['programmer', 'auditor'] };
+const SKILL_ROLES = { 'aes-dependencies': ['', 'programmer'], 'aes-debugging': ['programmer', 'mechanic'], 'aes-security-review': ['programmer', 'auditor'] };
 const sources = [];
 for (const f of ['CLAUDE.md', 'AGENTS.md']) if (existsSync(f)) sources.push({ file: f, roles: [''] });
 for (const r of ROLES) if (existsSync(`.claude/agents/${r}.md`)) sources.push({ file: `.claude/agents/${r}.md`, roles: [r] });

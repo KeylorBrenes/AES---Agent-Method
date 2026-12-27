@@ -174,6 +174,38 @@ has_report() {  # the verifier's report is on the PR, and says PASS
   api "issues/$1/comments?per_page=100" --paginate --jq '.[].body' 2>/dev/null \
     | grep -iE '(Result|Resultado|Proposed status|Estado propuesto|Verdict|Veredicto)[^[:alnum:]]{0,12}PASS([^[:alnum:]]|$)' >/dev/null
 }
+# What the labels aes:deps-approved and aes:budget-approved asked the human for (2.26.0). The guard already decided by
+# itself, on dev's rules: here, the research of each new package that only the internet answers, and the label as a record.
+packages() {  # packages <head> <ref>: the direct packages it brings that no contract declared, one per line
+  local mb item files
+  dev_guard && [[ -s "$tmp/ci/aes-deps.mjs" ]] && command -v node >/dev/null || return 0
+  mb=$(git merge-base origin/dev "$1" 2>/dev/null) || return 0
+  item=$(cut -d/ -f2 <<< "$2"); files=$(bash "$tmp/ci/aes-guard.sh" --deps-changed "$mb" "$1"); [[ -n "$files" ]] || return 0
+  # What could not be read is said, never taken for "none".
+  node "$tmp/ci/aes-deps.mjs" --json "$mb" "$1" "specs/$item/$item.md" <<< "$files" 2>/dev/null | jq -er "[${3:-.direct[] | select(.declared or .known or .idle | not) | .name}] | unique | join(\"\n\")" || echo "(its packages could not be read)"
+}
+unsearched() {  # unsearched <N> <head> <ref>: the ones without a row in the PR's description: | name@version | what for | what was found, with a link |
+  local body name
+  body=$(api "pulls/$1" --jq '.body // ""')
+  packages "$2" "$3" | while read -r name; do
+    [[ -n "$name" ]] || continue
+    awk -F'|' -v n="$name" 'NF > 3 && /https?:\/\// { c = $2; gsub(/[`*[:space:]]+/, " ", c); sub(/^ /, "", c); if (index(c " ", n " ") == 1 || index(c, n "@") == 1) found = 1 } END { exit !found }' <<< "$body" || echo "$name"
+  done
+}
+record_labels() {  # record_labels <N> <head> <ref>: put on by this workflow's token, which starts no CI; it decides nothing (label-approver.sh)
+  local prod budget=0 t n mb labels=()
+  [[ "$(api "commits/$2/check-runs?check_name=aes&per_page=20" --jq '[.check_runs[] | select(.status == "completed")] | sort_by(.id) | last | .conclusion // ""' 2>/dev/null)" == success ]] || return 0
+  mb=$(git merge-base origin/dev "$2" 2>/dev/null) || return 0
+  [[ -z "$(packages "$2" "$3" '.direct[] | select(.declared | not) | .name')" ]] || labels+=(aes:deps-approved)
+  # shellcheck disable=SC2013  # one task per word
+  for t in $(grep -oE 'TASK-[0-9]+' <<< "$3"); do n=$(task_budget origin/dev "specs/$(cut -d/ -f2 <<< "$3")/$t.md"); budget=$((budget + ${n:-0})); done
+  read -r prod _ < <(bash "$tmp/ci/aes-guard.sh" --count "$mb" "$2" 2>/dev/null || echo 0)
+  (( budget > 0 && prod * 100 > budget * 125 )) && labels+=(aes:budget-approved)
+  for t in "${labels[@]}"; do
+    gh label create "$t" --color C5DEF5 --description "Approved in this PR (AES 06 §8)" >/dev/null 2>&1 || true
+    gh pr edit "$1" --add-label "$t" >/dev/null 2>&1 && echo "#$1: label $t, as a record."
+  done
+}
 dev_ci() {  # dev_ci → success | failure | none | unknown: the last "aes" of dev that finished (a run in progress does not count)
   local sha r
   git fetch -q origin dev 2>/dev/null || true
@@ -209,11 +241,18 @@ task() {  # task <N> → 0 when it is approved now
     comment_once "$pr" "task-report-${head:0:12}" "$(say "The verifier's PASS is recorded but its report is not on this PR, so the flow does not approve it: \`bash .claude/scripts/aes-verified.sh $pr --report <file>\`." "El PASS del verificador está registrado, pero su informe no está en este PR, así que el flujo no lo aprueba: \`bash .claude/scripts/aes-verified.sh $pr --report <archivo>\`.")"
     return 1
   fi
+  why=$(unsearched "$pr" "$head" "$ref")
+  if [[ -n "$why" ]]; then
+    echo "#$pr: new packages nobody looked up on the internet: $(paste -sd' ' <<< "$why")."
+    comment_once "$pr" "task-packages-${head:0:12}" "$(say "This task brings packages its contract did not declare, and the description of this PR does not say what was found about them: $(paste -sd' ' <<< "$why"). The orchestrator looks them up (skill \`aes-dependencies\`) and adds their rows; the flow goes on within the hour, or at once if \`aes-verified.sh\` runs again." "Esta tarea trae paquetes que su contrato no declaró, y la descripción de este PR no dice qué se encontró sobre ellos: $(paste -sd' ' <<< "$why"). El orquestador los busca (skill \`aes-dependencies\`) y añade sus filas; el flujo sigue en menos de una hora, o enseguida si se ejecuta otra vez \`aes-verified.sh\`.")"
+    return 1
+  fi
   if st=$(held_by_dev "$ref"); then
     echo "::warning::#$pr waits: dev's CI is $st."
     held_note "$pr" "$head"
     return 1
   fi
+  record_labels "$pr" "$head" "$ref"
   APPROVE_ONLY=1 flow_approve "$pr" "$(say "Task with the verifier's PASS and its report on this PR: approved by the flow, it merges when CI is green (\`AES_APPROVALS=ends\`, AES 00 §8). You see it with the rest of the item at the demo. Label \`aes:human\` keeps a PR for you." "Tarea con el PASS del verificador y su informe en este PR: la aprueba el flujo y se combina cuando la CI esté en verde (\`AES_APPROVALS=ends\`, AES 00 §8). La ves con el resto del ítem en la demo. La etiqueta \`aes:human\` reserva un PR para ti.")"
   [[ "$(approved "$pr")" == true ]]
 }
@@ -243,7 +282,9 @@ who() {
     dev:train/*) echo "flow: the train, if every resolution was automatic"; return 0 ;;
     *)           why="it goes into $base" ;;
   esac
-  if [[ -n "$why" ]]; then echo "human: $(paste -sd';' <<< "$why" | sed 's/;/; /g')"; else echo "flow: it merges by itself with its checks$([[ $ref == task/* ]] && echo " and the verifier's PASS")"; fi
+  if [[ -n "$why" ]]; then echo "human: $(paste -sd';' <<< "$why" | sed 's/;/; /g')"; else echo "flow: it merges by itself with its checks$([[ $ref == task/* ]] && echo " and the verifier's PASS")"
+    if [[ $ref == task/* ]]; then git fetch -q origin "pull/$pr/head" dev 2>/dev/null; why=$(unsearched "$pr" "$head" "$ref"); [[ -z "$why" ]] || echo "missing in its description, what was found about: $(paste -sd' ' <<< "$why") (skill aes-dependencies)"; fi
+  fi
 }
 
 # ---------- land: an approved PR (a task with its PASS) merges, or boards the train ----------
@@ -335,7 +376,7 @@ dev_guard() {  # dev's copy of the guard, in $tmp/ci
   [[ -s "$tmp/ci/aes-guard.sh" ]]
 }
 t0_why() {  # t0_why <N> <ref> <head> → one reason per line it is not a T0 the flow may approve; empty = it is
-  local pr=$1 ref=$2 head=$3 files mb prod tests deps
+  local pr=$1 ref=$2 head=$3 files mb prod tests deps rc=0
   files=$(api "pulls/$pr/files?per_page=100" --paginate --jq '.[].filename')
   [[ -n "$files" ]] || { echo "no files"; return; }
   # An AES update (chore/aes-…) changes the protected paths, which only the human approves (CODEOWNERS): the
@@ -344,9 +385,17 @@ t0_why() {  # t0_why <N> <ref> <head> → one reason per line it is not a T0 the
   grep -E '(^|/)migrations?/' <<< "$files" | head -n3 | sed 's/^/migration: /'
   dev_guard || { echo "dev has no ci/aes-guard.sh to count the lines"; return; }
   deps=$(sed -nE "s/^DEPS_RE='(.*)'$/\1/p" "$tmp/ci/aes-guard.sh" | head -n1)
-  [[ -n "$deps" ]] && grep -E "$deps" <<< "$files" | grep -vE "$LOCK_RE" | head -n3 | sed 's/^/manifest: /'
   git fetch -q origin "pull/$pr/head" dev 2>/dev/null || true
   mb=$(git merge-base origin/dev "$head" 2>/dev/null) || { echo "its commits could not be read"; return; }
+  [[ -n "$deps" ]] && grep -E "$deps" <<< "$files" | grep -vE "$LOCK_RE" | head -n3 | sed 's/^/manifest: /'
+  # With "ends" (2.26.0), the versions a lockfile brings by itself are looked up too (aes-vet.mjs).
+  if [[ $ENDS == 1 && -s "$tmp/ci/aes-vet.mjs" ]] && command -v node >/dev/null; then
+    files=$(bash "$tmp/ci/aes-guard.sh" --deps-changed "$mb" "$head")
+    if [[ -n "$files" ]]; then
+      deps=$(node "$tmp/ci/aes-vet.mjs" "$mb" "$head" <<< "$files" 2>&1) || rc=$?
+      (( rc == 0 )) || grep -v '^note: ' <<< "$deps" | head -n5 | sed 's/^/packages: /'
+    fi
+  fi
   read -r prod tests < <(bash "$tmp/ci/aes-guard.sh" --count "$mb" "$head" 2>/dev/null || echo "? ?")
   [[ $prod == 0 && $tests == 0 ]] || echo "code: $prod production, $tests test lines"
 }
@@ -392,7 +441,9 @@ plan_why() {  # plan_why <N> <ref> <labels> → one reason per line it is the hu
       first=0; for c in $(git log --reverse --first-parent --diff-merges=first-parent --format=%H origin/dev -- "specs/$item/" 2>/dev/null); do
         first=$(plan_budget "$c" "$item"); (( first > 0 )) && break
       done
-      (( new * 100 <= first * 125 )) || echo "$item: the production budget goes from $old to $new (its contract said $first)"
+      # A task that turned out bigger may be split without them (2.26.0), up to double: only new tasks bring budget then,
+      # because a bigger budget for a task that exists would skip the programmer's review of it (the guard's Budget-Review).
+      (( new * 100 <= first * 125 )) || { (( new <= 2 * first )) && [[ -z "$(raised "$head" "$item")" ]]; } || echo "$item: the production budget goes from $old to $new (its contract said $first)"
     fi
   done
   while IFS= read -r f; do
@@ -407,6 +458,13 @@ plan_why() {  # plan_why <N> <ref> <labels> → one reason per line it is the hu
   done <<< "$files"
 }
 task_budget() { dev_guard && bash "$tmp/ci/aes-guard.sh" --budget "$1" "$2" 2>/dev/null; }   # task_budget <ref> <file>: read as the guard reads it
+raised() {  # raised <ref> <item>: tasks of dev whose own budget is bigger there
+  local f a b
+  for f in $(git ls-tree --name-only origin/dev "specs/$2/" 2>/dev/null | grep -E '/TASK-[^/]*\.md$'); do
+    a=$(task_budget origin/dev "$f"); b=$(task_budget "$1" "$f")
+    (( ${b:-0} > ${a:-0} )) && echo "$f"
+  done
+}
 plan_budget() {  # plan_budget <ref> <item>: the production budgets of its tasks, added up
   local f n total=0
   for f in $(git ls-tree --name-only "$1" "specs/$2/" 2>/dev/null | grep -E '/TASK-[^/]*\.md$'); do

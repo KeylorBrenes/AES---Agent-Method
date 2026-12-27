@@ -68,7 +68,9 @@ for (const p of prs) {
   if (p.branch.startsWith('task/')) {
     const prod = Number(run('bash', ['ci/aes-guard.sh', '--count', from, head]).split(' ')[0]) || 0, budget = budgetOf(p.branch, p.sha);
     size = budget ? `${prod} / ${budget}` : `${prod}`;
-    if (budget && prod > budget * 1.25) notes.over.push(`#${p.n}: ${prod} ${t('lines, budget', 'líneas, presupuesto')} ${budget}`);
+    // Why nobody asked for it: the programmer's own review, as the guard reads it.
+    const review = budget && prod > budget * 1.25 && run('bash', ['-c', `BASE_REF="$0" TASK_SCOPE_FILE="$1" bash ci/aes-guard.sh --review "$2"`, from, (p.branch.match(/TASK-\d+/g) ?? []).map((x) => `specs/${id}/${x}.scope`).join(' '), head]).trim().split('\t')[2];
+    if (budget && prod > budget * 1.25) notes.over.push(`#${p.n}: ${prod} ${t('lines, budget', 'líneas, presupuesto')} ${budget}${review ? `. ${review.slice(0, 400)}` : ''}`);
     for (const f of files) if (SENSITIVE.test(f) && !/(^|\/)(tests?|specs?)\//.test(f)) sensitive.add(f);
     const reports = (api(`repos/${slug}/issues/${p.n}/comments?per_page=100`) ?? []).map((c) => (c.body ?? '').replace(/\r/g, '')).filter((b) => /(Result|Resultado|Proposed status|Estado propuesto|Verdict|Veredicto)[^\p{L}\d]{0,12}PASS/iu.test(b));
     const report = reports.at(-1);
@@ -87,8 +89,15 @@ for (const p of prs) {
   const deps = files.filter((f) => DEPS.test(f));
   if (deps.length && !p.branch.startsWith('qa/') && existsSync('ci/aes-deps.mjs')) {
     // The item's file as it is in dev: at the first task's merge base it may not be there (an older branch).
-    const said = run('node', ['ci/aes-deps.mjs', from, head, `specs/${id}/${id}.md`], deps.join('\n')).trim();
-    if (said && !/^no package from outside$/.test(said)) notes.deps.push(...said.split('\n').map((l) => `#${p.n}: ${l}`));
+    let direct = [], other = [];
+    try { ({ direct, other } = JSON.parse(run('node', ['ci/aes-deps.mjs', '--json', from, head, `specs/${id}/${id}.md`], deps.join('\n')))); } catch { other = [t('its packages could not be read', 'no se pudieron leer sus paquetes')]; }
+    // One the contract did not declare: what the orchestrator wrote about it in the PR's description.
+    const rows = (api(`repos/${slug}/pulls/${p.n}`)?.body ?? '').split('\n').filter((l) => /^\s*\|/.test(l)).map((l) => l.trim().replace(/^\||\|$/g, '').split(/(?<!\\)\|/).map((c) => c.replace(/`/g, '').trim()));
+    for (const d of direct) {
+      const row = rows.find((r) => r[0] === d.name || r[0].startsWith(`${d.name}@`) || r[0].startsWith(`${d.name} `));
+      notes.deps.push(`#${p.n}: ${d.declared ? `${d.name} ${d.asks} (${t('declared', 'declarado')})` : `${row ? row.join(' · ').slice(0, 400) : `${d.name} ${d.asks}`} (${d.known ? t('another version of one the project uses', 'otra versión de uno que el proyecto ya usa') : t('not in the contract', 'no estaba en el contrato')})`}`);
+    }
+    notes.deps.push(...other.map((l) => `#${p.n}: ${l}`));
   }
   const title = p.branch.replace(new RegExp(`^(qa|task|spec|fix|hotfix)/${id}[/-]?`), (_, k) => `${k} `);
   out.push(`| [#${p.n}](https://github.com/${slug}/pull/${p.n}) | ${title.trim()} | ${who} | ${size || '—'} |`);

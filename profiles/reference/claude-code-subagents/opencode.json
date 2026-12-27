@@ -69,6 +69,7 @@
         "skill": {
           "*": "deny",
           "aes-debugging": "allow",
+          "aes-dependencies": "allow",
           "aes-security-review": "allow",
           "impeccable": "allow"
         }

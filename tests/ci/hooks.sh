@@ -190,7 +190,10 @@ for c in "cd $root/.aes/worktrees/x; git add crates; git commit -qm 'feat: x'; g
          'for f in crates/*/a.rs; do grep -n "fn" "$f"; done' 'rm -f crates/store/a.rs /tmp/x.log' 'git fetch -q origin dev; git merge --no-edit origin/dev' 'cp crates/store/a.rs /tmp/a.rs && diff /tmp/a.rs crates/store/a.rs' 'cat .env.example' 'p() { grep -n "$1" crates/store/a.rs | head -3; }; p fn' 'function q { ls; }; q' 'cat ~/.claude/skills/x/SKILL.md'; do
   if approved programmer "$c"; then ok; else bad "a command of a contract is not approved: $c"; fi
 done
-for c in 'git push' 'curl -s https://example.org' 'ls | ssh host sh' "echo 'not closed" 'rm ci/validate.sh' 'rm -rf ~/x' 'rm -rf /home/x' 'cd ~ && rm -rf x' 'cd ..; rm -r x' 'rm -rf "$d"' 'mv crates/store/a.rs ../../a' \
+for c in 'cargo update tokio@1.2.0 --precise 1.1.0' 'cargo update -p tokio --precise 1.1.0 2>&1 | tail -3' 'npm install --package-lock-only @scope/pick@2.0.1' "git commit --allow-empty -m 'refactor: less' -m 'Budget-Review: TASK-001: the parser and its errors are needed'" 'node ci/aes-vet.mjs --look cargo:rpassword npm:zod@4.1.0' 'cargo tree -i tokio'; do
+  if approved programmer "$c"; then ok; else bad "what the guard tells the programmer to run is not approved: $c"; fi
+done
+for c in 'cargo update' 'cargo update --precise 1.1.0 tokio --config x' 'npm install --package-lock-only github:x/y' 'npm install --package-lock-only left@https://example.org/x.tgz' 'npm install --package-lock-only x@npm:y@1.0.0' 'npm install left@1.0.0' 'git push' 'curl -s https://example.org' 'ls | ssh host sh' "echo 'not closed" 'rm ci/validate.sh' 'rm -rf ~/x' 'rm -rf /home/x' 'cd ~ && rm -rf x' 'cd ..; rm -r x' 'rm -rf "$d"' 'mv crates/store/a.rs ../../a' \
          'echo x > ~/.bashrc' 'npx some-package' 'npm install left-pad' 'cargo install x' 'git clone https://example.org/x' 'git fetch https://example.org/x' 'git remote add x y' 'python3 -c "import urllib"' \
          $'python3 - <<E\nimport shutil\nE' 'node -e "1"' 'bash /tmp/x.sh' 'docker run x' 'cat .env' 'cat ~/.ssh/id_ed25519' 'cat ~/.config/gh/hosts.yml' 'grep -r x "$HOME/notes"' "awk 'BEGIN{system(1)}'" 'find . -name x -delete' 'ls | xargs rm' 'bash -c "$x"' 'bash .claude/../../x.sh'; do
   if approved programmer "$c"; then bad "approved without anybody: $c"; else ok; fi

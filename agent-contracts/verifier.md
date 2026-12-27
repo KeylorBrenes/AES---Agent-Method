@@ -41,7 +41,7 @@ The verifier finds code with the project's code map and reads only the lines it 
 7. Are the technical tests added meaningful or tautological?
 8. Do the commits separate structural and behavioural changes?
 9. Are there errors, edge cases or regressions?
-10. Was unjustified complexity or a dependency added?
+10. Was unjustified complexity or a dependency added? If the budget was passed, is what the programmer's review says true: is the rest needed, and did no validation, security, error handling or test go to make it smaller?
 11. **Agentic manual test:** does the application start and does the flow really work, with data different from the tests' (05 §11)? Does it include the failure of each action that writes?
 12. Are the affected documentation and ADRs up to date?
 13. **Design:** does the diff follow the design note (pieces, responsibilities, pattern, what is not done)? Are there level-1 symptoms (10 §3)? In particular, provisional code: a file that piles up responsibilities to work quickly, logic in interface components or endpoints, "temporary" or "TODO" comments.
