@@ -35,6 +35,23 @@ The project's own skills (09 §8).
 - `aes-doctor.sh` warns about a plugin that brings its own workflow (such as superpowers). With one on, an orchestrator asked to remember a procedure used the plugin's skill and never opened AES's.
 - The description of `aes-cycle` names the work that was not finding it.
 
+The instructions and the hooks say the same (06 §6.1).
+
+- `bash-guard.sh` judges each command that a line runs, not the shape of the line. New `commands.py` reads quotes, heredocs, `$(…)`, subshells, loops and variables. Replayed on 4048 different commands that real roles ran in Akashic_finance, Akashic_salud and a copy of the first: the previous version refused 90, this one refuses 12, and none that passed before. 34 of the false alarms were the verifier reading CI next to another command.
+- Any role may now read CI and PRs, undo its own edit with `git checkout -- <file>`, unstage with `git reset` and list the worktrees. `git -C <path> push`, `git --no-pager push` and a push inside `$(…)` or `bash -c`, which went through, are refused.
+- The orchestrator may use a variable whose value is on the line, and enter a folder in a subshell: `(cd "$dir" && …)`.
+- New `aes-agree.mjs`: every command that the contracts, the skills, `CLAUDE.md` and the launchers ask for goes through the real hooks as the role that reads it, alone and inside a longer line. It runs in AES's CI, in the pre-push of a branch that changes instructions or hooks, in `aes-doctor.sh` and in `aes-update.sh`, with the project's adapted files.
+- `aes-claude.sh`: Claude Code refused what the contracts ask to run (`aes-base.sh`, `aes-guard.sh`, `npm`…), because nobody was there to approve it: 62 times in the recorded sessions. The hook now approves the kind of command the contracts ask for (new `hooks/headless.py`: reading, git, AES's and the project's scripts, the stack's build and tests, writing in the repository or the temporary folder). Inline scripts, downloads, containers, credentials and the rest of the user's home stay refused, now by the hook, which says the part and another way to do it: a real verifier ended `BLOCKED` because Claude Code refused a shell function and gave none. What `permissions.allow` of the project's `settings.json` grants is approved too, and `AES_HEADLESS_ALLOW` in `.claude/aes.env` adds a project's own programs. With `AES_CLAUDE_PERMISSION_MODE` in `auto` or `bypassPermissions`, Claude Code decides, as before. The role's own tools can open and write the temporary folder: a real verifier ended `BLOCKED` because it could not look at the screenshot its contract asks for. Of 2136 commands that real roles ran, 1576 are approved; the rest are mostly inline Python edits and reads of a library's sources with `cd`, which have another way (the edit tool, a path).
+
+From the closes of Akashic_salud and Akashic_finance.
+
+- New `aes-adversarial.sh run <ID> <behaviour.md>`: the three passes in one command, with their cost. Each orchestrator wrote its own.
+- A git `pre-commit` runs `aes-each-commit.sh --now` on `task/` and `chore/` branches when a commit changes code: 4 of 6 commits of one branch did not build on their own. It checks the files as they are in the checkout, and leaves it to CI where the packages are not installed. A project's own `pre-commit` stays. Existing clones get it at their next delegation.
+- `aes-ci.sh <n> --label <label>` waits for a label only a person puts, and then for the CI it starts.
+- `aes-mutate.py` takes a `*.verify` as its test, and `failed_re` and `ran_re` in the text format. Its copies, and those of `aes-measure.py`, are not made in a `/tmp` that is memory.
+- `run-verify.sh` gives each command the same colour settings here and in CI. `aes-lock.sh` takes ports below the system's own range. `aes-note.sh` knows the item that the session reserved. A task that cannot be delegated says the command that fixes it.
+- `aes-design-note`: who waits and what happens under constant load, every way to do what a criterion forbids, and a property for each constructor that validates.
+
 Smaller ones.
 
 - `aes-cases.py --item <ID>` and the tag `@adversarial` let the metrics say how many tests exist because of the adversarial passes.

@@ -195,7 +195,7 @@ def main():
         raise Problem('the base and HEAD are the same commit: commit the change, or give --base')
     if mutate.git(repo, 'status', '--porcelain', '--untracked-files=no'):
         print('note: uncommitted changes are not measured')
-    scratch, sides = Path(tempfile.mkdtemp(prefix='aes-measure-')), {}
+    scratch, sides = mutate.scratch_folder('aes-measure-'), {}
     builds = mutate.build_directory(repo, scratch)
     try:
         for name, ref in (('before', base), ('after', 'HEAD')):

@@ -33,7 +33,7 @@ git branch "$task"
 run check "$task"
 echo AC-01 >> "$prefix.criteria"
 commit
-reject Synchronize check "$task"
+reject aes-sync.sh check "$task"
 git branch -f "$task"
 reject 'mixed criteria' check "$task"
 echo AC-01 > "$prefix.criteria"
@@ -45,7 +45,7 @@ commit; git branch -f "$task"
 mkdir -p .github/workflows
 touch .github/workflows/new.yml
 commit
-reject 'Workflows changed' check "$task"
+reject 'may not push that' check "$task"
 git branch -f "$task"
 run check "$task"
 run record "$task" approval pr-1

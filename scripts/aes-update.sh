@@ -337,6 +337,15 @@ update_one() {
       while IFS= read -r l; do warn "stack: ${l#::error::AES stack: }"; done < <(grep '^::error::' <<< "$sc")
       fix "the aes-stack skill (in the PR's branch, before merging)"; bad=1; }
   fi
+  # The project's own contracts, skills and CLAUDE.md against the new hooks (2.26.0): what they ask for and a hook
+  # refuses ends as a BLOCKED role, seen only in the next item.
+  if [[ -f "$wt/.claude/scripts/aes-agree.mjs" ]]; then
+    local agree; if agree=$(cd "$wt" && node .claude/scripts/aes-agree.mjs 2>&1); then ok "${agree##*$'\n'}"
+    else
+      while IFS= read -r l; do warn "${l#  - }"; done < <(grep -vE '^FAIL|^Instructions' <<< "$agree")
+      fix "the instruction or the hook, so that they say the same: node .claude/scripts/aes-agree.mjs (in the PR's branch, before merging)"; bad=1
+    fi
+  fi
   # Run them on the updated tree (2.12.1): a .verify that reads what changed turned dev red after the
   # update was merged (aes-todo US-007 P6, EN-001.verify after 2.12.0). Better to see it in the update's PR.
   local before="" out limit=${AES_VERIFY_TIMEOUT:-180}

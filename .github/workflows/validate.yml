@@ -62,6 +62,8 @@ jobs:
           bash tests/ci/features.sh
           bash tests/ci/learn.sh
           bash tests/ci/red.sh
+          bash tests/ci/agree.sh
+          bash tests/ci/tools.sh
           python3 tests/test_cases.py
           python3 tests/test_risk.py
           python3 tests/test_fuzz.py

@@ -303,6 +303,29 @@ s_ci_wait_stale_head() {
   check "a newer commit was pushed: still running (exit 3)" rc_is 3
   check "it says why" out_has 'does not show the last push yet'
 }
+# A label a person puts, and then the CI it starts (Akashic_salud EN-006): the red from before the label is not its answer.
+# The world moves one step each time the script sleeps (the simulator does not take two writers at once).
+s_ci_wait_label() {
+  task_pr; sim ci task/US-001/TASK-001 failure checks >/dev/null; wait_ci --once
+  wait_ci --label aes:budget-approved --once
+  check "without waiting: still pending (exit 3)" rc_is 3
+  cat > "$SIM/bin/sleep" <<EOF
+#!/usr/bin/env bash
+n=\$(( \$(cat "$SIM/steps" 2>/dev/null || echo 0) + 1 )); echo \$n > "$SIM/steps"
+case \$n in
+  2) GH_TOKEN=human gh issue edit "$PR" --add-label aes:budget-approved ;;
+  4) for c in checks aes; do python3 "$SIMPY" ci task/US-001/TASK-001 success \$c; done ;;
+  20) kill \$PPID ;;
+esac >/dev/null
+EOF
+  chmod +x "$SIM/bin/sleep"
+  wait_ci --label aes:budget-approved
+  check "it waits for the label, then for its CI: green" rc_is 0
+  check "it says what it waits for" out_has 'waits for the label aes:budget-approved'
+  check "it did wait for that CI" [ "$(cat "$SIM/steps")" -ge 4 ]
+  rm "$SIM/bin/sleep"; wait_ci --label aes:budget-approved --once
+  check "a label already there: no wait" rc_is 0
+}
 s_ci_wait_review_red() {
   task_pr; sim ci task/US-001/TASK-001 success checks >/dev/null; sim ci task/US-001/TASK-001 failure "second review" >/dev/null
   sim ci task/US-001/TASK-001 failure aes >/dev/null
@@ -379,6 +402,7 @@ scenario "aes.yml: labels re-run it, a new run cancels the old" s_wf_triggers
 scenario "aes-ci.sh: the review still running is still running" s_ci_wait_running
 scenario "aes-ci.sh: the red of the commit before the push is not this one's" s_ci_wait_stale_head
 scenario "aes-ci.sh: a red review is red" s_ci_wait_review_red
+scenario "aes-ci.sh: a person's label, and the CI it starts" s_ci_wait_label
 scenario "a change to the task's context is reviewed again" s_context_change_reviews_again
 scenario "a partial review is not reused" s_partial_review_not_kept
 scenario "ocr-review.sh --key" s_key_mode

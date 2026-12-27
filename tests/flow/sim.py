@@ -344,7 +344,8 @@ def admin(argv):
         name = argv[3] if len(argv) > 3 else "aes"
         runs = [r for r in s["checks"].get(sha, []) if r["name"] != name]
         st = argv[2]
-        runs.append({"name": name, "status": "in_progress" if st == "running" else "completed", "conclusion": None if st == "running" else st})
+        runs.append({"name": name, "status": "in_progress" if st == "running" else "completed", "conclusion": None if st == "running" else st,
+                     "html_url": f"https://github.com/test/repo/runs/{s['next_id']}"}); s["next_id"] += 1
         s["checks"][sha] = runs; save(s); print(sha); return
     if c == "pass":      # pass <branch|sha>: the verifier's PASS (aes-verified.sh)
         sha = tip(argv[1]) or argv[1]

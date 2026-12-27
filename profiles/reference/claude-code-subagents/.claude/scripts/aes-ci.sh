@@ -7,8 +7,11 @@
 # It watches the PR's current head: if a new commit arrives while it waits, it starts over on that one.
 # At the end it prints the head commit and the link of each check, which the verifier's delegation needs.
 #
-# Usage: bash .claude/scripts/aes-ci.sh <PR number> [--once|--merged] [--interval <s>] [--timeout <min>]
+# Usage: bash .claude/scripts/aes-ci.sh <PR number> [--once|--merged] [--label <name>] [--interval <s>] [--timeout <min>]
 #   (--merged, exit 5: on board of the integration train for 15 min and no train was built: build it)
+#   --label <name>  first wait for a label only a person puts (aes:budget-approved, aes:deps-approved…), then for the CI
+#              that it starts: run it in the background after asking for the label (2.26.0; Akashic_salud EN-006 waited
+#              25 min on a label already there). With --merged, both.
 #   --once     report the current state without waiting (exit 3 if something is still running)
 #   --merged   after a green CI, keep waiting until the PR merges (the human's approval and auto-merge):
 #              exit 0 when it is in. Run it in the background after asking for an approval, so the cycle
@@ -17,11 +20,12 @@
 #   GitHub runs no workflow on it, so its checks wait forever; `bash .claude/scripts/aes-sync.sh <branch>`)
 set -uo pipefail
 pr=${1:?Usage: aes-ci.sh <PR number> [--once] [--interval <s>] [--timeout <min>]}; shift
-once=0; merged=0; interval=20; timeout=60
+once=0; merged=0; interval=20; timeout=60; label=''
 while (( $# )); do
   case "$1" in
     --once) once=1 ;;
     --merged) merged=1; timeout=180 ;;
+    --label) label=${2:?}; timeout=$(( timeout > 180 ? timeout : 180 )); shift ;;
     --interval) interval=$2; shift ;;
     --timeout) timeout=$2; shift ;;
     *) echo "Unknown option: $1" >&2; exit 2 ;;
@@ -66,6 +70,22 @@ checks() {  # checks <sha>
   done <<< "$need"
 }
 
+stale=""; labelled=0
+if [[ -n "$label" ]]; then
+  has_label() { gh api "repos/$slug/pulls/$pr" --jq '.labels[].name' 2>/dev/null | tr -d '\r' | grep -qxF "$label"; }
+  if ! has_label; then
+    echo "#$pr waits for the label $label (a person puts it)…"; (( once )) && exit 3
+    # The red check from before the label is not the answer of the CI that the label starts.
+    stale=$(gh api "repos/$slug/commits/$(gh api "repos/$slug/pulls/$pr" --jq .head.sha)/check-runs?per_page=100" --jq '.check_runs[] | select(.conclusion == "failure") | .html_url' 2>/dev/null)
+    until has_label; do
+      (( $(date +%s) > deadline )) && { echo "✗ #$pr: nobody put $label in $timeout min." >&2; exit 2; }
+      sleep "$interval"
+    done
+    echo "$label is on #$pr: waiting for its CI."
+  fi
+  labelled=$(date +%s)
+fi
+
 last=""; said=""
 while :; do
   if ! info=$(gh api "repos/$slug/pulls/$pr" --jq '"\(.head.sha) \(.mergeable) \(.head.ref) \(.base.ref) \(.state) \(.merged)"' 2>&1); then echo "✗ PR #$pr: $info" >&2; exit 2; fi
@@ -92,6 +112,10 @@ while :; do
   fi
   # The same check can appear twice (a re-run): its last line, which the API lists first, counts.
   out=$(awk -F'\t' '!seen[$2]++' <<< "$out")
+  # Just after the label: what was red before it does not count until its own CI has had two minutes to start.
+  if [[ -n "$stale" ]] && (( $(date +%s) - labelled < 120 )) && grep '^red' <<< "$out" | cut -f3 | grep -qxF "$stale"; then
+    sleep "$(( interval < 10 ? interval : 10 ))"; continue
+  fi
   # The job checks red (2.22.0): CI is red whatever the second review still says, so it is known now, not when
   # the review ends. Only that job: it has no dependencies, so its newest run always exists, and an older red
   # of the same commit (a label re-runs CI) cannot be mistaken for this run's.

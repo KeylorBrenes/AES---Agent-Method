@@ -125,7 +125,7 @@ guard() { jq -n --arg s "$1" --arg c "$2" --arg d "${3:-$PWD}" '{session_id: $s,
 mkdir -p .aes/locks/item-US-004 .aes/locks/item-US-005
 echo "pid=1 since=x session=one" > .aes/locks/item-US-004/owner; echo "pid=2 since=x session=two" > .aes/locks/item-US-005/owner
 # shellcheck disable=SC2016  # the command the role wrote
-cd_var='p=.aes/worktrees/x; cd "$p" && git status'
+cd_var='cd "$(cat .aes/worktrees/last)" && git status'
 refuse "the refusal says the same as always" "Do this instead" guard one "$cd_var"
 refuse "from another session" "Do this instead" guard two "$cd_var"
 refuse "and with nobody's session" "Do this instead" guard three "$cd_var"

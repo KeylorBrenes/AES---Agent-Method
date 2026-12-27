@@ -47,8 +47,8 @@ The plan, the test titles after the criterion ID, and your report are in the pro
 ## Confirmed RED (mandatory)
 From the root of the repo, against the current code:
 ```bash
-AES_RED=1 AES_EXPECT_TIMEOUT=3000 PLAYWRIGHT_JSON_OUTPUT_NAME="$TEMP/red.json" npm --prefix tests/acceptance test -- --grep "@<ID>(?![\w-])" --reporter=list,json
-node ci/red-check.mjs "$TEMP/red.json" <ID> 0 specs/<ID>/<ID>.md
+AES_RED=1 AES_EXPECT_TIMEOUT=3000 PLAYWRIGHT_JSON_OUTPUT_NAME="$PWD/.aes/red-<ID>.json" npm --prefix tests/acceptance test -- --grep "@<ID>(?![\w-])" --reporter=list,json
+node ci/red-check.mjs .aes/red-<ID>.json <ID> 0 specs/<ID>/<ID>.md
 bash ci/run-verify.sh red . specs/<ID>/*.verify      # only if you wrote verification commands (".": your uncommitted files)
 npm --prefix tests/acceptance test -- --grep "<the accepted items' tags>"   # only if you touched another item's tests: it must stay GREEN
 ```

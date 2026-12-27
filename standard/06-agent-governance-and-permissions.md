@@ -159,6 +159,12 @@ A control that answers every refusal the same way teaches the wrong lesson. In A
 
 Every refusal of the project's own controls MUST name the refused part and either the allowed way or that there is none and who decides. A refusal that a role cannot act on is a defect of the control.
 
+**What the instructions ask for, the controls let through (2.26.0).** The most repeated defect of AES was a contract that asked for a command its own hook refused: the verifier was told to read CI, and from 2.6 to 2.25 the hook refused it whenever the read shared the line with another command. Each case was fixed in one place and came back in another shape. So:
+
+- A control judges the commands that a line runs, not the shape of the line. The same command gets the same answer alone, after another one, in a loop or with its output shortened, and what is only quoted text is not a command.
+- Every command that a contract, a skill or the project's instructions ask a role to run MUST pass its own controls, in every harness the role may run in. A program checks it (`aes-agree.mjs` in the reference), with the real controls and the project's own files: when AES changes, when a project updates AES, when a branch changes its instructions or its hooks, and in the environment check.
+- A refusal wrongly given is added to the control's tests as the role wrote it.
+
 Rules:
 
 - A denied action is `BLOCKED` **for the human owner**, with the exact action that is needed and the refusal as it was printed.
@@ -264,7 +270,7 @@ The profile declares which harness and which model each role uses. The **orchest
 A role MAY run in a different harness from the orchestrator's (for example, the orchestrator in Claude Code and the programmer in OpenCode with another provider, or in Codex CLI on a ChatGPT plan), as long as the profile declares it in its role table (§11) and the following hold:
 
 1. **The same contract.** The role receives the same instructions as in the main harness, from the same file; there is no second version that drifts.
-2. **Equivalent L1** (§9): harness permissions that deny the protected paths, publishing (push, PR), the network the role does not need and interactive questions. In a headless run, an action that would ask for confirmation MUST be rejected, never approved on its own.
+2. **Equivalent L1** (§9): harness permissions that deny the protected paths, publishing (push, PR), the network the role does not need and interactive questions. In a headless run, an action that would ask for confirmation MUST be rejected, never approved on its own. What the role's contract asks it to run MUST NOT end in that rejection (2.26.0): the same L2 that judges the command approves it explicitly when it is of a kind the contracts ask for. That is a list of what is approved, not of what is not: inline scripts, downloads, containers, credentials and what L2 cannot read stay rejected.
 3. **Equivalent L2 or a declared gap:** the same checks as the main harness's hooks, preferably by running the same scripts. If the harness does not allow one, the profile records it as a known gap.
 4. **Unchanged L3:** CI and the end-of-role gate (servers, guard, validations) apply the same way, because they do not depend on the harness.
 5. **No publishing credentials** in the role's environment: the orchestrator publishes (§10).

@@ -85,6 +85,8 @@ aes_in_scope() {
 # (09 §2; Akashic_finance: the same cd refused in seven items, and no record of it). Only the time, the rule and the role: never the command. The
 # item comes from the branch, else from the session's reservation; otherwise it is left without an item. It never fails.
 aes_count_block() {
+  [[ -z "${AES_AGREE:-}" ]] || return 0   # aes-agree.mjs asks, nobody was refused
+  [[ "$1" != nobody-approves ]] || return 0   # expected without a person, and corrected on the spot: not a lesson
   local cwd main item branch sid lock found=()
   cwd=$(aes_get '.cwd' 2>/dev/null); [[ -d "$cwd" ]] || cwd=$PWD
   main=$(git -C "$cwd" rev-parse --path-format=absolute --git-common-dir 2>/dev/null) || return 0

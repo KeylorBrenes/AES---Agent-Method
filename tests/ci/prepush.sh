@@ -81,7 +81,9 @@ edit src/c.rs 'fn c2() {}'
 refuse "outside the surface" "src/c.rs" git push -q origin HEAD
 check "the refused commit is not on origin" test "$(git ls-remote origin task/US-001/TASK-001 | cut -c1-40)" = "$(git rev-parse HEAD~)"
 git reset -q --hard HEAD~
-edit src/a.rs '// unformatted'
+echo '// unformatted' >> src/a.rs
+refuse "stack_quick fails: not even committed" "would not build on its own" git commit -qam "feat: a"
+git commit -q --no-verify -am "feat: a"
 refuse "stack_quick fails" "stack_quick" git push -q origin HEAD
 git reset -q --hard HEAD~
 printf '{}' > package-lock.json; git add package-lock.json; git commit -qm "chore: lock"

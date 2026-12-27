@@ -35,6 +35,7 @@ Project managed with **AES 2.26.0** (https://github.com/KeylorBrenes/AES---Agent
 - The integration train (`AES_TRAIN=1`: approved PRs that overlap board, and merge into `dev` together with one CI; the flow builds it by itself): `bash .claude/scripts/aes-train.sh status|drop <N>`, and by hand `build|continue|land` (aes-cycle `references/train.md`)
 - An item's tasks together before the last PR: `bash .claude/scripts/aes-integrate.sh <ID>` · each commit builds on its own: `bash ci/aes-each-commit.sh [--now]`
 - **Find code with the map before you open or search files** (2.25.0): `bash .claude/scripts/aes-map.sh find <words>` · `… file <path>…` (what it declares, with its lines: read only those) · `… symbol <name>` (where it is and everything that uses it). For the design note too. `git grep` is for literal text
+- After changing a contract, a skill, a hook or this file: `node .claude/scripts/aes-agree.mjs` (every command they ask for passes the hooks of the role that reads it, 2.26.0; the pre-push runs it too)
 - Task graph: `node .claude/scripts/aes-graph.mjs <ID>` · review checklist: `bash .claude/scripts/aes-ocr.sh rules|plan …`
 - Guard: `BASE_REF=origin/dev TASK_SCOPE_FILE=specs/<ID>/<TASK>.scope bash ci/aes-guard.sh --preflight` (a missing human label prints `PENDING` and blocks no role; CI, without `--preflight`, fails until the label is there) (an integration group: several `.scope` separated by spaces)
 - Security scan (the project's fixed Semgrep): `bash .claude/scripts/aes-semgrep.sh scan`

@@ -35,7 +35,7 @@ This file is the normal path of a story or enabler. Read the others **only when 
 - **Tasks that depend only on the contract** (2.12.0): before the last one's PR, `bash .claude/scripts/aes-integrate.sh <ID>` merges dev and all the item's task branches in a temporary worktree and runs `@<ID>` there. A contradiction between the tasks shows now, not at the verifier (aes-todo US-009). Exit 3: the task branches conflict with each other.
 - **When another item changes what this one's tests use** (2.11.0): after it merges, bring `dev` into this item's branches (`aes-sync.sh`) and run this item's acceptance tests against the real code before the last task's PR. RED at the start cannot tell a missing feature from a stale expectation (aes-todo US-006).
 - **A technical amendment** (2.11.0): with `AES_AUTOMERGE_PLAN=1` (the repository variable; `aes-flow-setup.sh --plan`), a `spec/` PR that changes **only** the plan (`plan.md`, `TASK-*.md`, `*.scope`) is approved by the flow and merges when CI is green; you do not ask the human, you tell them in one line. Keep such amendments apart: anything else in the same PR (the story, a criterion, a `.verify`, an acceptance test) sends the whole PR to the human.
-- **Waiting for the human** (2.9.3): every time you ask for an approval, run `bash .claude/scripts/aes-ci.sh <n> --merged` **in the background** (`run_in_background`). It ends when the PR merges, so the cycle goes on by itself (the next task, the close) without the human having to write to you. Exit 1 red, 4 conflict, 2 closed or timed out: tell the human.
+- **Waiting for the human** (2.9.3): every time you ask for an approval, run `bash .claude/scripts/aes-ci.sh <n> --merged` **in the background** (`run_in_background`). It ends when the PR merges, so the cycle goes on by itself (the next task, the close) without the human having to write to you. Exit 1 red, 4 conflict, 2 closed or timed out: tell the human. If what you wait for is a label (`aes:budget-approved`, `aes:deps-approved`), `aes-ci.sh <n> --label <label>`, also in the background: it waits for the label and then for the CI it starts. Do not write a loop of your own.
 - **A conflict in another role's files** (2.9.3): you do not write them, and you do not hand over a half-done merge. `aes-sync.sh` lists the files and their owners; delegate the owner on the branch (`aes-wt.sh delegate`) with "`git merge --no-edit origin/dev`, resolve your files keeping both sides' intent, your checks, commit, do not push"; the role may run exactly that merge. Then you push it. Conflicts are normal with several items in flight: resolving them is part of the cycle, not a BLOCKED.
 - **A PR that needs another one merged first** (a task on its specification, a close on its last task) says so in its description, on its own line: `Depends on: #<n>` (`Depende de: #<n>` in Spanish). CI does not let it merge before, even approved (07 §10).
 - **Notes**, at the moment and with the script (it records the real time): `bash .claude/scripts/aes-note.sh finding|failure|decision …`. A failure carries its cause and its pattern as soon as you know them (`failure --pattern <name> --cause "…"`; `--new-pattern` the first time). They live in `.aes/` and are consolidated at close by a script. A note is never its own PR or commit in the middle of the cycle. **With `AES_RECORD=lean`** in `.claude/aes.env` (2.9.0), note only what went wrong (a FAIL cycle, a BLOCKED, a human intervention, a denied action) and the product's decisions; no confirmations, frictions or ideas.
@@ -71,13 +71,13 @@ Before assigning any new ID, including deferred bugs and chores, run `node .clau
 One PR with everything the human signs (03 §8).
 1. `p=$(bash .claude/scripts/aes-wt.sh open qa/<ID>)`. Write in `$p`:
    - `specs/<ID>/<ID>.md`: the refined story with its decisions;
-   - `specs/<ID>/plan.md` (AES's `templates/technical-plan.md`): interface contract and vertical slice. Criteria that verify the harness (CI, `validate.sh`, `aes.env`, a workflow) go in a later `spec/<ID>-ci` PR, not here.
+   - `specs/<ID>/plan.md` (AES's `templates/technical-plan.md`): interface contract and vertical slice. Criteria that verify the harness (CI, `validate.sh`, `aes.env`, a workflow) go in a later `spec/<ID>-ci` PR, not here. If the item needs a workflow change to work, that PR merges **before** the first task's branch is created: a branch that is older cannot be pushed by the agents' app (2.26.0). The same for a library two items in progress both turn on: a `chore/` turns it on first.
    Commit (`docs(<ID>): story and plan`), `aes-wt.sh close qa/<ID>`, `aes-wt.sh delegate qa/<ID>`.
 1b. **Overlap** — run `node .claude/scripts/aes-items.mjs overlap <ID>` on the local plan and before delegation. An intersection is advisory. Agree shared contracts first. Independent changes to one file may proceed. After each merge, refresh the graph and check pending tasks again.
 1c. Apply Mandatory risk and property review below. Start Independent challenge when selected. Merge proposals before QA finalizes RED.
 2. Delegate to **qa** with **Q1** (with `AES_PARALLEL_QA` above 1, experimental: one agent per group of criteria, `references/parallel.md`), **in the background**, and meanwhile draft the design notes and tasks (steps 4 and 5) in `.aes/drafts/<ID>/` of the main checkout: QA holds the branch's worktree until it finishes. Move them into `specs/<ID>/` in step 3.
 3. When QA finishes, open the worktree again (`aes-wt.sh open qa/<ID>`: the same one, with QA's uncommitted changes), copy in the drafts, and check RED with the same tools as CI:
-   `PLAYWRIGHT_JSON_OUTPUT_NAME="$TEMP/red.json" npm --prefix tests/acceptance test -- --grep "@<ID>(?![\w-])" --reporter=list,json; node ci/red-check.mjs "$TEMP/red.json" <ID> 0 specs/<ID>/<ID>.md`
+   `PLAYWRIGHT_JSON_OUTPUT_NAME="$PWD/.aes/red-<ID>.json" npm --prefix tests/acceptance test -- --grep "@<ID>(?![\w-])" --reporter=list,json; node ci/red-check.mjs .aes/red-<ID>.json <ID> 0 specs/<ID>/<ID>.md`
    (and `bash ci/run-verify.sh red . specs/<ID>/*.verify` if there are verification commands: `.` reads QA's uncommitted files). Without `RED confirmed`, **Q2**.
    - **QA's assumptions** (03 §5): decide the **internal** ones yourself with the proposed option and record them as `D-NN` "orchestrator, by 03 §5"; take the **visible** ones to the human in one message. None stays open.
    - **Characterization tests** go in the owning story's suite with its tag; the criterion says "Checked with: regression of <ID>".
@@ -204,10 +204,11 @@ reports, risk changes and independent expected results.
 
 ### Independent challenge (mandatory when adversarial is true)
 Before QA finalizes RED follow the installed aes-cycle
-`references/adversarial-tester.md`. Run design, review and challenge in order.
-Never stop early based on coverage. Store each raw array in task scratch space.
-Run `python3 .claude/scripts/aes-cases.py --item <ID> --cycle design.json review.json challenge.json`
-and append applicable QA, OCR and verifier reports in the same format.
+`references/adversarial-tester.md`: write the approved behaviour in a file and run
+`bash .claude/scripts/aes-adversarial.sh run <ID> <behaviour.md>` in the background. It makes the three
+passes in order, records their cost and merges them in `.aes/items/<ID>/adversarial/cases.json`.
+Never stop early based on coverage. To add QA, OCR and verifier reports in the same format:
+`python3 .claude/scripts/aes-cases.py --item <ID> --cycle design.json review.json challenge.json qa.json`.
 Missing, malformed or conflicting evidence blocks handoff. Preserve the originals
 and document any resolution against the approved behavior. QA integrates validated
 cases. Record provider, model, effort, duration and replay evidence. Reuse results

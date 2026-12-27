@@ -32,7 +32,7 @@
 # Each item has its own notes, in .aes/items/<ID>/ (2.6.5): several orchestrators can work at once, and
 # consolidating one item no longer takes the other's rows. The item comes from AES_ITEM, else the branch
 # (qa/<ID>, task/<ID>/…, spec/<ID>-…, chore/<ID>-…), else an ID in the first field ("US-004 TASK-002 /
-# programmer"), else the only item reserved with aes-items.mjs. Without any, the note goes to .aes/ with a
+# programmer"), else the only item reserved with aes-items.mjs (or the only one this session reserved). Without any, the note goes to .aes/ with a
 # warning, and the first item to close takes it.
 #
 # Finding types: Confirmation · Friction · Agent failure · Control gap · Design · Cost · Improvement (in either
@@ -57,6 +57,11 @@ item_of() {  # item_of <first field>: the item this note belongs to, or nothing
   if [[ "${1:-}" =~ (^|[^A-Za-z0-9])($id_re)([^0-9]|$) ]]; then printf '%s' "${BASH_REMATCH[2]}"; return; fi
   local locks=("$base_dir"/locks/item-*)
   if [[ ${#locks[@]} -eq 1 && -d "${locks[0]}" ]]; then printf '%s' "${locks[0]##*/item-}"; return; fi
+  # Several in progress: the one this session reserved, when it is only one (2.26.0).
+  [[ -n "${AES_SESSION_ID:-}" ]] || return 0
+  local mine=() l
+  for l in "${locks[@]}"; do if grep -qF "session=$AES_SESSION_ID" "$l/owner" 2>/dev/null; then mine+=("${l##*/item-}"); fi; done
+  if [[ ${#mine[@]} -eq 1 ]]; then printf '%s' "${mine[0]}"; fi
 }
 dir_for() {  # dir_for <item or nothing>
   if [[ -n "$1" ]]; then mkdir -p "$base_dir/items/$1"; printf '%s' "$base_dir/items/$1"
