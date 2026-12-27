@@ -68,6 +68,7 @@ From a small GitHub repository made to try all this, with real agents, the app a
 
 - **CI does not test again a commit that is already green** when only the PR's description or its labels change: new job `seen` of `aes.yml`. An orchestrator that corrected the description after the verifier's PASS started everything again, and the merge waited for it. Taking off a label that approves something, another base, a "Depends on: #N" or any doubt still run everything.
 - **The second review runs while CI does.** `aes-ci.sh <n>` starts it on a task PR (`aes-ocr.sh review --branch <branch>`) and the verifier finds it done. Before, the verifier started it after CI and slept for it, up to 4 minutes at a time, also when it had already ended (median of a review: 169 s in Akashic_finance, 189 s in Akashic_salud). Two at once make one call to the model: the second waits and shows the same result.
+- **CI keeps its own copies of its container images.** The public registries limit pulls by address and GitHub's runners share theirs, so a check failed for "Data limit exceeded" with nothing wrong in the change: 4 times in Akashic_salud on 2026-12-26 (`postgres` from Amazon), once in AES's own CI, and none in Akashic_finance since it made its copies (CH-019, 2026-12-22). `ci/aes-images.txt` lists the images; `aes-images.yml` copies them to the repository's ghcr.io when the list changes and every week; `aes.yml` takes the copy and, if there is none, the source, Google's mirror, Amazon or Docker Hub. The update writes the list with what the project uses, and `aes-doctor.sh` says what it lacks.
 - The demo asks only for `Accepted` or `Rejected`: it no longer asks the human for `/cost`.
 - Fixed: a second review killed halfway left a lock that stopped every later one of that branch.
 - Fixed: the second review reported as "stale" or "missing" a lockfile that the PR did change, because it was not told about the files it does not see. It now gets their names.
@@ -95,7 +96,7 @@ Smaller ones.
 - `aes-cases.py --item <ID>` and the tag `@adversarial` let the metrics say how many tests exist because of the adversarial passes.
 - `aes-each-commit.sh` has a log of its own. A second review that runs out of time says how to give it more.
 
-When upgrading, merge the agents in `.claude/agents/`, and the step "Lessons and feature cards" and the job `seen` (with the `needs` and `if` of `checks` and `aes`, and `actions: read`) of `.github/workflows/aes.yml`, from their `.aes-new` copies. Without the step, only the pre-push checks the close; without the job, CI repeats itself as before.
+When upgrading, merge the agents in `.claude/agents/`, and the step "Lessons and feature cards" and the job `seen` (with the `needs` and `if` of `checks` and `aes`, and `actions: read`) of `.github/workflows/aes.yml`, and its step "Container images" (with `aes-images.sh` in the list of scripts and `packages: read`), from their `.aes-new` copies. Without the first step, only the pre-push checks the close; without the job, CI repeats itself as before; without the last one, the public registries' limits still stop CI.
 
 ## [2.25.0] — 2026-12-24
 

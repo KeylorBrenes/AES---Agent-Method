@@ -43,6 +43,7 @@ permissions:
   pull-requests: write   # remove old approvals after new commits
   issues: write          # read who put on each label and remove it (a PR's labels belong to its issue)
   actions: read          # this commit's earlier runs (2.26.0)
+  packages: read         # CI's own copies of its images (2.26.0, ci/aes-images.sh)
 
 concurrency:
   group: aes-${{ github.ref }}
@@ -111,7 +112,7 @@ jobs:
           if [[ "$HEAD_BRANCH" == dev && "$TARGET" == main ]]; then SCRIPTS=origin/dev; fi
           echo "AES scripts from $SCRIPTS."
           mkdir -p "$RUNNER_TEMP/aes"
-          for f in aes-ctx.sh aes-own-diff.sh aes-guard.sh aes-bom.sh defect-gate.sh run-verify.sh label-approver.sh red-check.mjs ocr-review.sh ocr-report.mjs stack-check.sh ecosystems.tsv; do
+          for f in aes-ctx.sh aes-images.sh aes-own-diff.sh aes-guard.sh aes-bom.sh defect-gate.sh run-verify.sh label-approver.sh red-check.mjs ocr-review.sh ocr-report.mjs stack-check.sh ecosystems.tsv; do
             if git cat-file -e "$SCRIPTS:ci/$f" 2>/dev/null; then
               git show "$SCRIPTS:ci/$f" > "$RUNNER_TEMP/aes/$f"
             elif [[ -f "ci/$f" ]]; then
@@ -384,6 +385,13 @@ jobs:
       - name: Only documents, so no build, tests or audit
         if: ${{ steps.ctx.outputs.docs_only == 'true' }}
         run: echo "This PR changes only documents. The build, the tests and the audit run on dev after the merge."
+
+      # From CI's own copies in ghcr.io: the public registries limit GitHub's shared addresses (2.26.0).
+      - name: Container images (ci/aes-images.txt)
+        if: ${{ steps.ctx.outputs.docs_only != 'true' && hashFiles('ci/aes-images.txt') != '' }}
+        env:
+          GHCR_TOKEN: ${{ github.token }}
+        run: if [[ -f "$AES_CI/aes-images.sh" ]]; then bash "$AES_CI/aes-images.sh" pull; fi
 
       - name: Stack setup (.github/actions/aes-stack)
         id: stack

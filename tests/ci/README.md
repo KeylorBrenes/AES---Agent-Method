@@ -33,6 +33,7 @@ bash tests/ci/local-review.sh
 These exercise the simulated GitHub API, workflow gates, legacy review adapter and required local review with fake model responses. None of these tests uploads application code to a provider.
 
 ```sh
+bash tests/ci/images.sh
 bash tests/ci/hooks.sh
 bash tests/ci/prepush.sh
 bash tests/ci/stack-task.sh

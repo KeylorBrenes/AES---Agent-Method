@@ -379,6 +379,7 @@ Agents run the same commands many times: a slow suite is paid on every run, by e
 
 - **Build once, reuse it.** CI builds once and every later step uses that build; the acceptance fixture starts the server already built, never compiles it per test.
 - **Cache dependencies and builds** in CI, keyed by the lockfile.
+- **CI does not depend on a public registry's limit** (2.26.0). Anonymous pulls are counted by address, and hosted runners share theirs, so a check fails with nothing wrong in the change and somebody runs it again. CI keeps its own copy of each container image it uses, refreshed on a schedule, and falls back to the source and its mirrors.
 - **Run what you touch.** While working, only the tests of the criterion or the module being changed; the full suite once, at the end (§2.2).
 - **Start servers once per run**, not once per test, when data isolation (§2.5) allows it: each test creates its own data, so they can share a server.
 - **Parallelize only what is isolated.** Parallel workers with shared data produce flaky tests (§6). Tests that are isolated (§2.5) run in parallel, with one server per worker on a port of its own (the base port plus the worker's index, or a free one). A suite held to a single worker by a fixed port pays for it on every run: in aes-todo the acceptance suite took 3 of the 5.5 minutes of a task's CI (BUG-008, 2.7.4).

@@ -345,6 +345,11 @@ if section stack "Project stack (AES_DOCTOR_CHECKS)"; then
     rm -f "$log"
   done <<< "${AES_DOCTOR_CHECKS:-}"
   (( n > 0 )) || warn "AES_DOCTOR_CHECKS is empty: no stack checks. If there is already a stack ADR, the orchestrator proposes them (including a minimal build)"
+  # CI pulls from addresses that share the public registries' limits (2.26.0). A project with its own copies says so.
+  if [[ -f ci/aes-images.sh && ! -f ci/ci-images.sh ]]; then
+    out=$(bash ci/aes-images.sh missing)
+    [[ -z "$out" ]] || warn "container images with no copy of CI's own, so a public registry's limit can stop CI: add them to ci/aes-images.txt (a spec/ or chore/ PR): ${out//$'\n'/, }"
+  fi
 fi
 
 # --- 5. This machine (2.21.0) ------------------------------------------------------------------------

@@ -78,6 +78,7 @@ It is a starting point, not a prescriptive profile. The stack-specific parts (.N
 | `ci/red-check.mjs` | L3 | Confirmed RED (all run and failing), criterion → test traceability and the generated matrix | Tested (matrix: simulation) |
 | `ci/aes-ctx.sh` | L3 | What CI runs by branch and target: valid routes to `dev` and `main`, the task's criteria, regression, verification commands, release and back-merge | Per criterion: tested; the rest: simulation |
 | `ci/defect-gate.sh` | L3 | Stabilization gate: reads the defects' severity from the target branch's backlog; `release` phase to release | Tested |
+| `ci/aes-images.sh`, `.github/workflows/aes-images.yml` | — | CI's own copies in ghcr.io of the images of `ci/aes-images.txt` (2.26.0): `aes.yml` pulls the copy, or else the source or a mirror of it, so the limits of the public registries do not stop it; `missing` lists the images the project uses and the list lacks | `tests/ci/images.sh` |
 | `ci/run-verify.sh` | L3 | Verification commands: RED in the specification, green in tasks, close and regression | Simulation |
 | `ci/label-approver.sh` | L3 | Who put on each approval label (not the agents' identity) | Simulation |
 | The workflow's SAST step | L3 | Semgrep with OWASP rules on what each task adds: `ERROR` fails the task; the rest is recorded as defects | `--baseline-commit` (only new findings) and `--error` by severity: tested with Semgrep 1.184 locally; the workflow step, in simulation |
