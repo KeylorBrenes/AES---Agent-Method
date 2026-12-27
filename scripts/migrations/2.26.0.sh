@@ -7,6 +7,8 @@ wf=.github/workflows/aes.yml
 if [[ -f $wf ]]; then
   if grep -q 'aes-features\.mjs' "$wf"; then echo "ok|$wf checks the close's lessons and feature cards"
   else echo "todo|$wf does not check the close's lessons and feature cards (only the pre-push does)|copy the step \"Lessons and feature cards\" from $wf.aes-new"; fi
+  if grep -q 'needs\.seen\.outputs\.green' "$wf"; then echo "ok|$wf does not test again a commit that is already green"
+  else echo "todo|$wf runs everything again each time a PR's description or labels change|copy from $wf.aes-new the job \"seen\", the needs and if of \"checks\", the job \"aes\" and the permission actions: read"; fi
 fi
 if ! grep -qE '^#?[[:space:]]*AES_APPROVALS=' .claude/aes.env 2>/dev/null; then echo "ok|you can keep only the contract and the close of each item (00 §8): once this is merged, bash .claude/scripts/aes-approvals.sh ends"; fi
 old=()

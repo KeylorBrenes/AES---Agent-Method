@@ -244,6 +244,8 @@ def gh_api(s, args):
         res = [{"id": c["id"], "body": c["body"]} for c in p["comments"]]
     elif seg[0] == "actions" and seg[1] == "runs":
         res = {"workflow_runs": []}     # no workflow is queued: only the check runs count
+    elif rest == "installation/repositories":   # what the app is installed on (gh-app-token.sh --reaches)
+        res = {"repositories": [{"full_name": x} for x in s.get("installed", ["test/repo"])]}
     elif re.fullmatch(r"repos/[^/]+/[^/]+", rest): res = {"default_branch": s.get("default_branch", "dev")}
     elif rest == "actions/permissions/workflow":
         if s.get("not_admin"): fail("HTTP 403: Must have admin rights to Repository.")

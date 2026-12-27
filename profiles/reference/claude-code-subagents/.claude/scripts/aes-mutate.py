@@ -199,7 +199,9 @@ class Copy:
         if any(re.search(r'(^|/)specs/\S+\.verify$', word) for word in self.spec['test']):  # its exit code is its result
             if code not in (0, 1):
                 return 'unknown', f'exit {code}\n{tail}'
-            return ('passed', '') if code == 0 else ('failed', (output.strip().splitlines() or ['exit 1'])[-1].strip())
+            lines = output.strip().splitlines() or ['exit 1']   # run-verify.sh runs several: the last one may be the one that passed
+            why = next((line for line in lines if line.startswith('FAIL [verify]')), lines[-1])
+            return ('passed', '') if code == 0 else ('failed', why.strip())
         if code == 0:
             ran = re.search(self.spec.get('ran_re', RAN), output, re.M)
             return ('passed', '') if ran else ('unknown', f'exit 0, but no test seems to have run\n{tail}')

@@ -140,11 +140,23 @@ for (const f of files.filter((x) => !LOCK.test(x))) {
 }
 if (!manifests && !why.length) why.push('only lockfiles change: the versions of what the project already used');
 // A lockfile may only bring packages from where the project already takes them.
-const hosts = (text) => new Set([...text.matchAll(/(?:resolved|source|url|registry)"?\s*[:=]\s*"?((?:git|registry|sparse)?\+?https?:\/\/[^/\s"]+)/g)].map((m) => m[1]));
+// In npm's and Composer's, a package also has the address where its author takes donations ("funding": {"url": …}): that
+// is not where it comes from, and read as such it asked the human for a label over any package of npm (2.26.0).
+const LOCKED = [
+  [/(^|\/)(package-lock|npm-shrinkwrap)\.json$/, (j) => { const all = (d) => Object.values(d ?? {}).flatMap((p) => [p.resolved, ...all(p.dependencies && !j.packages ? p.dependencies : {})]); return all(j.packages ?? j.dependencies); }],
+  [/(^|\/)composer\.lock$/, (j) => [...(j.packages ?? []), ...(j['packages-dev'] ?? [])].map((p) => p.dist?.url ?? p.source?.url)],
+];
+const hosts = (f, text) => {
+  const from = LOCKED.find(([re]) => re.test(f))?.[1];
+  let urls = null;
+  if (from) try { urls = from(JSON.parse(text)); } catch { /* it cannot be read: every address counts */ }
+  urls ??= [...text.matchAll(/(?:resolved|source|url|registry|tarball|remote|git)"?\s*[:=]?\s*"?((?:[a-z]+\+)?[a-z]+:\/\/[^\s"]+)/g)].map((m) => m[1]);
+  return new Set(urls.map((u) => u?.match?.(/^(?:[a-z]+\+)?[a-z]+:\/\/[^/\s"]+/)?.[0]).filter(Boolean));
+};
 const USUAL = /^(registry\+https:\/\/github\.com|(sparse\+)?https:\/\/(index\.crates\.io|registry\.npmjs\.org|registry\.yarnpkg\.com|pypi\.org|files\.pythonhosted\.org|rubygems\.org|api\.nuget\.org|api\.github\.com|packagist\.org))$/;
 for (const f of files.filter((x) => LOCK.test(x))) {
-  const before = hosts(show(base, f) ?? '');
-  for (const h of hosts(show(head, f) ?? '')) if (!before.has(h) && !USUAL.test(h)) reason(`${f}: packages from ${h}`);
+  const before = hosts(f, show(base, f) ?? '');
+  for (const h of hosts(f, show(head, f) ?? '')) if (!before.has(h) && !USUAL.test(h)) reason(`${f}: packages from ${h}`);
 }
 if (json_) { console.log(JSON.stringify({ direct, other })); process.exit(0); }
 if (why.length) { console.log(why.join('\n')); process.exit(1); }

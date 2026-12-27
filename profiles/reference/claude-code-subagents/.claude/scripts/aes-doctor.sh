@@ -200,6 +200,11 @@ if section identity "Identity (${AES_IDENTITY:-app})"; then
     if gh auth status >/dev/null 2>&1; then ok "gh session active (personal mode)"; else bad "gh auth status fails: gh auth login"; fi
   elif tok=$(bash .claude/scripts/gh-app-token.sh 2>&1) && [[ "$tok" == ghs_* ]]; then
     ok "GitHub App token"
+    why=$(bash .claude/scripts/gh-app-token.sh --reaches 2>&1 >/dev/null); case $? in
+      0) ok "the app is installed on this repository" ;;
+      4) bad "$why" ;;
+      *) warn "could not check that the app is installed on this repository: $why" ;;
+    esac
     perms=$(bash .claude/scripts/gh-app-token.sh --permissions 2>/dev/null || echo '{}')
     for p in contents pull_requests statuses; do
       v=$(jq -r --arg p "$p" '.[$p] // "none"' <<< "$perms")

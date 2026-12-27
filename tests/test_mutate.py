@@ -91,6 +91,15 @@ class Mutate(unittest.TestCase):
         code, out = self.run_text(text.replace("old: >=\nnew: >", "old: log = 1\nnew: log = 2"))
         self.assertEqual(code, 1, out)
 
+    def test_several_verification_commands_show_the_one_that_failed(self):
+        """The last line may be of one that passed: a mutation "CAUGHT … OK [verify]" (the 2.26.0 test repository)."""
+        (self.repo / "run.sh").write_text("bash -c 'grep -q \">=\" rule.py' && { echo 'OK   [verify] specs/US-001/a.verify (code 0)'; exit 0; }\n"
+                                          "echo 'FAIL [verify] specs/US-001/a.verify had to pass and exited with code 1.'\necho 'OK   [verify] specs/US-001/b.verify (code 0)'\nexit 1\n")
+        self.git("add", ".")
+        self.git("-c", "user.name=t", "-c", "user.email=t@example.org", "commit", "-qm", "two")
+        code, out = self.run_text("test: bash run.sh specs/US-001/a.verify specs/US-001/b.verify\nmutation: strict\nfile: rule.py\nold: >=\nnew: >\n")
+        self.assertEqual((code, "CAUGHT strict: FAIL [verify] specs/US-001/a.verify" in out), (0, True), out)
+
     def test_text_gives_the_patterns_of_an_unknown_tool(self):
         (self.repo / "tool.py").write_text("import sys\nbad = '>=' not in open('rule.py').read()\nprint('KO' if bad else 'FINE')\nsys.exit(bad)\n")
         self.git("add", ".")

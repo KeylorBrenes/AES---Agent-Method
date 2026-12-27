@@ -350,8 +350,10 @@ land() {  # land <N> <event>
   ok=""
   for try in 1 2 3 4 5; do
     if as_app gh pr merge "$pr" "${args[@]}" 2>"$tmp/merge.err"; then ok=auto; break; fi
-    # Everything already green and up to date: GitHub refuses "auto" ("clean status"), so it merges now.
-    if grep -qi 'clean status' "$tmp/merge.err" && [[ $QUEUE != true ]] && as_app gh pr merge "$pr" --merge 2>"$tmp/merge.err"; then ok=now; break; fi
+    # What it needs is already green: GitHub refuses "auto" ("clean status", or "unstable status" while a check that is
+    # not required still runs, as this one: a PR approved just as its CI ended waited an hour, 2.26.0), so it merges now.
+    # GitHub still refuses if a required check is missing.
+    if grep -qiE '(clean|unstable) status' "$tmp/merge.err" && [[ $QUEUE != true ]] && as_app gh pr merge "$pr" --merge 2>"$tmp/merge.err"; then ok=now; break; fi
     grep -qiE 'out of date|was modified|head branch|base branch' "$tmp/merge.err" || break
     echo "#$pr: the branch moved while merging ($(head -c 120 "$tmp/merge.err")); trying again in ${FLOW_RETRY_SLEEP:-20} s ($try/5)."
     sleep "${FLOW_RETRY_SLEEP:-20}"

@@ -28,6 +28,10 @@ missing() {   # what "ends" needs and dev or the repository does not have, one p
   # GitHub runs the schedule, "status" and "workflow_run" from the default branch, whatever dev has.
   [[ "$(gh api "repos/$slug" --jq .default_branch 2>/dev/null)" == dev ]] || echo "the repository's default branch is not dev (Settings → General): GitHub would run an older aes-flow.yml"
   gh variable get AES_APP_ID -R "$slug" >/dev/null 2>&1 || echo "the agents' app is not in the CI (AES_APP_ID): aes-flow-setup.sh"
+  if [[ "$(envv AES_IDENTITY)" != personal ]]; then
+    local why; why=$(bash .claude/scripts/gh-app-token.sh --reaches "$slug" 2>&1 >/dev/null)
+    [[ $? -ne 4 ]] || echo "$why"
+  fi
 }
 
 case "${1:-status}" in

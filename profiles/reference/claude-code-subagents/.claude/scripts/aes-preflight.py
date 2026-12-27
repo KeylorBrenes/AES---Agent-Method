@@ -58,6 +58,8 @@ def workflow(path, job):
     checks = data['jobs']['checks']
     if checks.get('runs-on') != 'ubuntu-latest':
         raise RuntimeError('Expected the AES ubuntu-latest checks job')
+    for key in ('needs', 'if'):   # the job seen is GitHub's: here nothing has run yet (2.26.0)
+        checks.pop(key, None)
     steps = []
     for step in checks['steps']:
         if ('GH_TOKEN' in step.get('env', {}) or step.get('uses', '').startswith('actions/upload-artifact@')

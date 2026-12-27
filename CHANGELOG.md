@@ -2,7 +2,7 @@
 
 Entries from 2.0.0 on are in English; earlier ones are kept in Spanish, as published.
 
-## [2.26.0] — unreleased
+## [2.26.0] — 2026-12-26
 
 What the project learns stays learned, and "done" comes with its proof. Several ideas come from Lauren Tan's pstack (`cursor/plugins`, MIT), rewritten for AES's gates; the evidence comes from the 68 recorded failures of Akashic_finance, and the parts were tried on a copy of that project: real agents ran the understanding, the verification, the learning and one close, and the detection of the proof was checked on its 27 real tasks. The adversarial metric has only its own tests.
 
@@ -64,6 +64,23 @@ You approve the contract and the close, and the flow the rest (00 §8, optional)
 - `gh-app-token.sh --help` printed the token; now it prints its help.
 - Fixed: `aes-flow.sh` and three more scripts read a long answer through `grep -q`, which could take it for a "no" at random (a repeated comment, a PR boarded twice).
 
+From a small GitHub repository made to try all this, with real agents, the app and the real rules (a story of three tasks in 28 minutes, with two approvals).
+
+- **CI does not test again a commit that is already green** when only the PR's description or its labels change: new job `seen` of `aes.yml`. An orchestrator that corrected the description after the verifier's PASS started everything again, and the merge waited for it. Taking off a label that approves something, another base, a "Depends on: #N" or any doubt still run everything.
+- **The second review runs while CI does.** `aes-ci.sh <n>` starts it on a task PR (`aes-ocr.sh review --branch <branch>`) and the verifier finds it done. Before, the verifier started it after CI and slept for it, up to 4 minutes at a time, also when it had already ended (median of a review: 169 s in Akashic_finance, 189 s in Akashic_salud). Two at once make one call to the model: the second waits and shows the same result.
+- The demo asks only for `Accepted` or `Rejected`: it no longer asks the human for `/cost`.
+- Fixed: a second review killed halfway left a lock that stopped every later one of that branch.
+- Fixed: the second review reported as "stale" or "missing" a lockfile that the PR did change, because it was not told about the files it does not see. It now gets their names.
+- Fixed: a task lost its PASS and its approval when another one changed a line next to its own, although nobody had written anything new. `aes-own-diff.sh` now recognises git's own merge of `dev`. A conflict solved by hand, or anything written inside the merge, is still verified again.
+- Fixed: `aes-ci.sh <n> --merged` waited for ever when the PASS no longer held. It ends with exit 6 and says to send the verifier, and it respects its time limit.
+- Fixed: `aes-items.mjs claim` refused a new item until its contract was in `dev`, and the other sessions' `overlap` did not see it. Its number (`allocate`) is enough.
+- Fixed: a verifier ended BLOCKED because Claude Code denies to a subagent a command with an expansion only zsh has (`${(j: :)x}`), which it cannot read. `bash-guard.sh` says so first and gives the plain way, so the role goes on.
+- Fixed: a PR approved just as its CI ended waited up to an hour. GitHub answers "unstable status" while a check that is not required still runs, and `aes-flow.sh` only knew "clean status".
+- Fixed: `aes-deps.mjs` took the addresses where npm's authors take donations (`funding` in `package-lock.json`) for a place packages come from, and asked the human for a label over the first npm package of a project. It now reads only where each package is downloaded from, and sees what it was missing: git over ssh, `yarn.lock`, a git in `uv.lock` and a tarball in `pnpm-lock.yaml`.
+- Fixed: `setup-repo.sh` said that the app had access to a public repository when it was not installed on it (any token can read one). New `gh-app-token.sh --reaches`, used by `setup-repo.sh`, `aes-doctor.sh`, `aes-flow-setup.sh` and `aes-approvals.sh`, which say what to click: GitHub only takes it from the web.
+- Fixed: `setup-repo.sh` stopped at a folder with `git init` and no remote.
+- Fixed: `aes-mutate.py` with several `*.verify` could show, as the proof of a caught mutation, the line of one that passed.
+
 From the closes of Akashic_salud and Akashic_finance.
 
 - New `aes-adversarial.sh run <ID> <behaviour.md>`: the three passes in one command, with their cost. Each orchestrator wrote its own.
@@ -78,7 +95,7 @@ Smaller ones.
 - `aes-cases.py --item <ID>` and the tag `@adversarial` let the metrics say how many tests exist because of the adversarial passes.
 - `aes-each-commit.sh` has a log of its own. A second review that runs out of time says how to give it more.
 
-When upgrading, merge the agents in `.claude/agents/` and the step "Lessons and feature cards" of `.github/workflows/aes.yml` from their `.aes-new` copies. Without the workflow's step, only the pre-push checks the close.
+When upgrading, merge the agents in `.claude/agents/`, and the step "Lessons and feature cards" and the job `seen` (with the `needs` and `if` of `checks` and `aes`, and `actions: read`) of `.github/workflows/aes.yml`, from their `.aes-new` copies. Without the step, only the pre-push checks the close; without the job, CI repeats itself as before.
 
 ## [2.25.0] — 2026-12-24
 

@@ -65,6 +65,7 @@ jobs:
           bash tests/ci/agree.sh
           bash tests/ci/tools.sh
           bash tests/ci/approvals.sh
+          bash tests/ci/seen.sh
           python3 tests/test_cases.py
           python3 tests/test_risk.py
           python3 tests/test_fuzz.py

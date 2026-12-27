@@ -47,6 +47,7 @@ bash tests/ci/red.sh
 bash tests/ci/agree.sh
 bash tests/ci/tools.sh
 bash tests/ci/approvals.sh
+bash tests/ci/seen.sh
 ```
 
 `agree.sh` runs every command that a contract, a skill or `CLAUDE.md` asks for through the real hooks, as the role that reads it, and puts back each contradiction AES has had to see that `aes-agree.mjs` finds it. `tools.sh` covers the adversarial passes in one command (with fake models), the check of each commit, the ports, and what a check prints here and in CI.
@@ -54,6 +55,8 @@ bash tests/ci/approvals.sh
 `lessons.sh`, `proof.sh`, `measure.sh`, `features.sh`, `learn.sh` and `red.sh` (2.26.0) cover the learning loop, the proof of each kind of change, the before and after, the feature cards, the project's own skills (with an upgrade over them) and the false RED.
 
 `approvals.sh` (2.26.0) covers who approves what around `tests/flow`: the dependencies the human approved with the item, the guard's budget with `AES_APPROVALS="ends"`, the switch, the queue and the page for the demo. It uses the simulated GitHub of `tests/flow/sim.py`.
+
+`seen.sh` (2.26.0) covers the job that keeps a green result when only a PR's text or labels change: when it stands, and every case where everything runs again.
 
 `hooks.sh` runs the hooks against the commands real roles ran, checks that every refusal names a way out, and follows a branch's reservation from delegation to the end of the role. A command that a hook refused by mistake, or let through, in a project becomes an `allow` or `block` line there. `prepush.sh` makes real pushes to a local remote and checks what the quick pre-push refuses, what the role's gate runs, which changes CI treats as only documents, and a task stacked on another. `stack-task.sh` runs real cargo on a small workspace: which crates a change tests, and the migration that adds `stack_task` to a project. `map.sh` runs the code map with the real Graphify, which it installs the first time. `test_mutate.py` checks the mutation runner with a fake test suite. Both need only Git, Bash, jq and Python.
 

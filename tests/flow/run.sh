@@ -159,6 +159,15 @@ s_clean_status_merges_now() {
   mark; on_review "$n"
   check "merged now on clean status" merged "$n"
 }
+s_unstable_status_merges_now() {   # `aes` ended while the flow, which is not required, was still running (AES's own test repository, #8)
+  branch spec/US-002 "src/a.txt=+x"; n=$(open_pr spec/US-002); on_pr "$n"; green spec/US-002; sim approve "$n"
+  sim set fail '{"merge": "GraphQL: Pull request Pull request is in unstable status (enablePullRequestAutoMerge)"}'
+  on_review "$n"; check "merged now on unstable status" merged "$n"
+  # and a required check that is missing is GitHub's to refuse: it is not merged, and the person is told
+  branch spec/US-003 "src/b.txt=+x"; n=$(open_pr spec/US-003); on_pr "$n"; sim approve "$n"
+  sim set fail '{"merge": "GraphQL: Pull request Pull request is in unstable status (enablePullRequestAutoMerge)"}'
+  mark; on_review "$n"; check "not merged without its CI" open "$n"
+}
 s_task_waits_for_pass() {
   branch task/US-001/TASK-001 "src/a.txt=+x"; n=$(open_pr task/US-001/TASK-001); on_pr "$n"
   check "task: aes/verifier pending" has "aes/verifier=pending"
@@ -178,6 +187,25 @@ s_pass_holds_after_dev_came_in() {
   check "the PASS of the earlier commit holds (only dev came in)" has "aes/verifier=success"
   green task/US-001/TASK-001; sim approve "$n"; on_review "$n"; settle
   check "merged" merged "$n"
+}
+s_pass_holds_next_to_another_change() {   # both touch neighbouring lines: git merges them alone, nobody wrote anything (AES's own test repository, #16)
+  branch task/US-001/TASK-001 "src/a.txt=@4:mine"; n=$(open_pr task/US-001/TASK-001); on_pr "$n"
+  green task/US-001/TASK-001; pass_v task/US-001/TASK-001
+  branch spec/OTHER "src/a.txt=@6:theirs"; m=$(open_pr spec/OTHER); on_pr "$m"; green spec/OTHER; sim approve "$m"; on_review "$m"; settle
+  sync_branch task/US-001/TASK-001; mark; on_pr "$n" synchronize
+  check "the PASS holds: the merge of dev was git's own" has "aes/verifier=success"
+  green task/US-001/TASK-001; sim approve "$n"; on_review "$n"; settle
+  check "merged" merged "$n"
+}
+s_merge_with_own_words_needs_new_pass() {   # the same, with something written by hand inside the merge commit
+  branch task/US-001/TASK-001 "src/a.txt=@4:mine"; n=$(open_pr task/US-001/TASK-001); on_pr "$n"
+  green task/US-001/TASK-001; pass_v task/US-001/TASK-001
+  branch spec/OTHER "src/a.txt=@6:theirs"; m=$(open_pr spec/OTHER); on_pr "$m"; green spec/OTHER; sim approve "$m"; on_review "$m"; settle
+  git -C "$SIM/dev" fetch -q origin; git -C "$SIM/dev" checkout -q -f -B task/US-001/TASK-001 origin/task/US-001/TASK-001
+  git -C "$SIM/dev" merge -q --no-commit --no-ff origin/dev; echo slipped >> "$SIM/dev/src/b.txt"
+  git -C "$SIM/dev" commit -qam "Merge dev"; git -C "$SIM/dev" push -q origin task/US-001/TASK-001
+  mark; on_pr "$n" synchronize; check "something written in the merge: pending again" has "aes/verifier=pending"
+  green task/US-001/TASK-001; sim approve "$n"; on_review "$n"; settle; check "not merged without a new PASS" open "$n"
 }
 s_new_commit_needs_new_pass() {
   branch task/US-001/TASK-001 "src/a.txt=+x"; n=$(open_pr task/US-001/TASK-001); on_pr "$n"; pass_v task/US-001/TASK-001
@@ -708,8 +736,11 @@ s_ends_not_from_the_pr() {
 
 scenario "approval → automatic merge" s_approve_merges
 scenario "clean status → merged now" s_clean_status_merges_now
+scenario "unstable status → merged now" s_unstable_status_merges_now
 scenario "task waits for its PASS, one comment" s_task_waits_for_pass
 scenario "PASS holds when only dev came in" s_pass_holds_after_dev_came_in
+scenario "PASS holds next to another change" s_pass_holds_next_to_another_change
+scenario "words written in a merge need a new PASS" s_merge_with_own_words_needs_new_pass
 scenario "a new own commit needs a new PASS" s_new_commit_needs_new_pass
 scenario "no app token: one comment, the sweep finishes later" s_no_app_comments_once
 scenario "a lost review event: the sweep merges" s_lost_event_sweep

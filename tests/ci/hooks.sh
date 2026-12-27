@@ -69,6 +69,18 @@ allow "the verifier refutes a finding" verifier "bash .claude/scripts/aes-ocr.sh
 block "who wrote the code does not refute the review" programmer "bash .claude/scripts/aes-ocr.sh refute 59176df199d99b48 'no' crates/store/a.rs:1-1" "verifier"
 block "a wait that needs the verifier's own PASS to end" verifier 'gh pr checks 3 --watch --interval 20' "aes-ci.sh"
 block "the same, from the orchestrator" "" 'gh pr checks --watch 3' "aes-ci.sh"
+# Claude Code denies to a subagent what it cannot read; the correction comes first, and the role goes on (2.26.0, #21 of AES's own test repository).
+block "an expansion only zsh has" verifier $'run(){ node src/cli.mjs "$@" >out; printf \'%s\\n\' "${(j: :)${(qq)@}}"; }\nrun importar vacia' "Do this instead: the same without it"
+block "a nested one" programmer 'echo "${${x}#a}"' "Do this instead"
+allow "the same in plain shell" verifier $'run(){ node src/cli.mjs "$@" >out; c=$?; printf \'%s \' "$@"; echo "$c ${c:-x} ${c%%a*}"; }\nrun importar vacia'
+block "inside a heredoc that the shell expands" verifier $'cat <<EOF\n${(U)x}\nEOF' "Do this instead"
+# JavaScript has the same characters; Claude Code runs these (tried with it), so they are never refused.
+allow "JavaScript written to a file" programmer $'cat > crates/store/a.mjs <<\'EOF\'\nconsole.log(`${(n / 100).toFixed(2)}`);\nEOF'
+allow "JavaScript run from a heredoc" verifier $'node --input-type=module <<\'JS\'\nit\'s = `${(n / 100).toFixed(2)}`;\nJS\necho done'
+allow "an edit made with Python" programmer $'python3 -I - <<\'P\'\ns = s.replace("a", "`${(n / 100)}`")\nP\ngit diff --stat'
+allow "JavaScript in quotes, inside a substitution" verifier $'echo "$(node -p \'`${(1 / 2).toFixed(2)}`\')"'
+allow "as text to look for" verifier "grep -rn '\${(' docs"
+allow "the person's own session, which can be asked" "" 'echo "${(U)x}"'
 allow "the checks, without waiting" verifier 'gh pr checks 3'
 # Approving is the person's (2.26.0): with AES_APPROVALS="ends" it is all they see, and their gh session is right here.
 block "the orchestrator approves with the person's session" "" 'gh pr review 12 --approve --body "ok"' "is the human's"

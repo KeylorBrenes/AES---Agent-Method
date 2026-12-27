@@ -14,6 +14,7 @@ This prints the commands one after another, separated by ";" or "|", for the gua
     program it is left line by line. The mutations of aes-mutate.py: only their test command and environment.
 Usage: commands.py [<root of the repository>...] < command (AES_ROLE: a role's "git -C <path>" is read as run there)
 Exit 3: it cannot be read (a quote is not closed...); the guard then judges the text as it is.
+       commands.py --zsh < command: only its first expansion that is zsh's own, if it has one.
 """
 import json
 import os
@@ -45,6 +46,42 @@ def skip_heredoc(s, i, stop, tabs):
             raise Unreadable('a heredoc does not end')
         body.append(line)
         i = j + 1
+
+
+def zsh_only(s):
+    """The first expansion only zsh has, ${(flags)x} or ${${x}...}, that the shell would expand: not the ones in single
+    quotes or in the text of a <<'EOF', which are another language's (`${(n / 100).toFixed(2)}` is JavaScript)."""
+    i, double, docs, outer = 0, False, [], []   # outer: whether each open bracket was inside double quotes
+    while i < len(s):
+        c = s[i]
+        if c == '\\':
+            i += 1
+        elif c == '"':
+            double = not double
+        elif s.startswith('$(', i) or (c == '(' and not double):
+            outer.append(double)
+            double = False
+            i += c == '$'
+        elif c == ')' and not double and outer:
+            double = outer.pop()
+        elif c == "'" and not double:
+            i = s.find("'", i + 1)
+            if i < 0:
+                return ''
+        elif s.startswith(('${(', '${${'), i):
+            return s[i:i + 60].split('\n')[0]
+        elif not double and c == '<' and s[i:i + 3] != '<<<' and (m := HEREDOC.match(s, i)):
+            docs.append((m[2] or m[3] or m[4], bool(m[1]), bool(m[2] or m[3] or '\\' in m[0])))
+            i = m.end() - 1
+        elif c == '\n' and docs and not double:
+            for stop, tabs, quoted in docs:
+                body, i = skip_heredoc(s, i + 1, stop, tabs)
+                i -= 1
+                if not quoted and (found := re.search(r'\$\{(\(|\$\{).{0,57}', body)):
+                    return found[0]
+            docs = []
+        i += 1
+    return ''
 
 
 def closing(s, i, close):
@@ -383,6 +420,12 @@ class Reader:
 
 
 def main():
+    if sys.argv[1:] == ['--zsh']:
+        try:
+            print(zsh_only(sys.stdin.read().replace('\r', '')))
+        except Unreadable:
+            pass
+        return
     reader = Reader(sys.argv[1:])
     try:
         reader.read(sys.stdin.read().replace('\r', ''))

@@ -15,6 +15,13 @@ cwd=$(aes_get '.cwd'); cwd=${cwd:-$PWD}
 top=$(git -C "$cwd" rev-parse --show-toplevel 2>/dev/null || true)
 main=$(git -C "$cwd" rev-parse --path-format=absolute --git-common-dir 2>/dev/null || true); main=${main%/.git}
 
+# Expansions only zsh has. Claude Code cannot tell what they do, so it asks the person before running the line, and a
+# subagent has nobody to ask: it is denied and the role ends BLOCKED (2.26.0, a verifier's manual test).
+if [[ -n "$AES_ROLE" && ( "$cmd" == *'${('* || "$cmd" == *'${${'* ) ]] && zsh_only=$(python3 "$(dirname "$0")/commands.py" --zsh <<< "$cmd" 2>/dev/null) && [[ -n "$zsh_only" ]]; then
+  aes_block -r zsh-expansion "Claude Code cannot check a line with an expansion only zsh has, and would deny it." \
+    "the same without it: plain variables, printf '%s ' \"\$@\", sed or tr. Better, one short command per check." "$zsh_only"
+fi
+
 # The simple commands the line runs, joined by ";" or "|", each one judged on its own (commands.py, 2.26.0): what is
 # quoted or written to a file is not a command. A line it cannot read is judged as text, with its line breaks as ";".
 if [[ "$(aes_get '.tool_name')" != PowerShell ]] && parsed=$(AES_ROLE="$AES_ROLE" python3 "$(dirname "$0")/commands.py" "$top" "$main" <<< "$cmd" 2>/dev/null); then

@@ -134,6 +134,11 @@ key=$(aes_app_key "$key" || echo "${key/#\~/$HOME}")
 if [[ -n "$app_id" ]]; then
   # What the flow needs from the app (2.7.2): contents and pull requests to merge and update, commit
   # statuses so the orchestrator can record the verifier's PASS (aes-verified.sh, aes-todo #74: 403).
+  why=$(cd "$root" && bash .claude/scripts/gh-app-token.sh --reaches "$repo" 2>&1 >/dev/null); case $? in
+    0) ok "the app is installed on $repo" ;;
+    4) bad "$why" ;;
+    *) warn "could not check that the app is installed on $repo: $why" ;;
+  esac
   perms=$(cd "$root" && bash .claude/scripts/gh-app-token.sh --permissions 2>/dev/null || echo '{}')
   for p in contents pull_requests statuses; do
     v=$(jq -r --arg p "$p" '.[$p] // "none"' <<< "$perms")

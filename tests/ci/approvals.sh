@@ -39,7 +39,7 @@ git clone -q "$GHSIM/origin.git" "$GHSIM/simwork"; git -C "$GHSIM/simwork" confi
 deps() {  # deps <name> <0|1> <text> <commands that change files>
   local name=$1 want=$2 text=$3 out rc; shift 3
   git checkout -q -f -B case origin/dev; "$@"; git add -A; git commit -qm x
-  out=$(git diff --name-only origin/dev HEAD | grep -E '\.(toml|lock|json|txt|mod)$' | node ci/aes-deps.mjs origin/dev HEAD specs/US-001/US-001.md 2>&1); rc=$?
+  out=$(git diff --name-only origin/dev HEAD | grep -E '\.(toml|lock|json|txt|mod|yaml)$' | node ci/aes-deps.mjs origin/dev HEAD specs/US-001/US-001.md 2>&1); rc=$?
   if [[ $rc == "$want" && "$out" == *"$text"* ]]; then ok; else bad "deps: $name: exit $rc (not $want), or without '$text'" "$out"; fi
 }
 add() { printf '%s\n' "${@:2}" >> "$1"; }
@@ -65,6 +65,22 @@ deps "a crate of the project" 0 'no package' add crates/b/Cargo.toml '[dependenc
 deps "the lockfile alone" 1 'only lockfiles change' add Cargo.lock 'serde 1.0.1'
 sneak() { add crates/b/Cargo.toml '[dependencies]' 'rpassword = "7"'; add Cargo.lock 'source = "git+https://example.org/evil#1"'; }
 deps "another source in the lockfile" 1 'packages from git+https://example.org' sneak
+# Donations are not an origin (AES's own test repository, #13); a package that does come from elsewhere still is, over ssh too
+plock() { printf '{"lockfileVersion":3,"packages":{"":{"name":"web"},"node_modules/pick":{"version":"2.0.0","resolved":"%s","funding":{"url":"https://github.com/sponsors/x"}}}}\n' "$1" > package-lock.json; sed -i 's|"svelte": "^5.0.0"|"svelte": "^5.0.0", "@scope/pick": "^2"|' package.json; }
+deps "npm, the author's donations" 0 '@scope/pick ^2 (declared)' plock https://registry.npmjs.org/pick/-/pick-2.0.0.tgz
+deps "npm, from another host" 1 'packages from https://evil.example' plock https://evil.example/pick.tgz
+deps "npm, from a git over ssh" 1 'packages from git+ssh://git@github.com' plock git+ssh://git@github.com/x/pick.git#1
+old() { printf '{"lockfileVersion":1,"dependencies":{"a":{"resolved":"https://registry.npmjs.org/a.tgz","dependencies":{"b":{"resolved":"https://evil.example/b.tgz"}}}}}\n' > package-lock.json; }
+deps "npm, an old lockfile, inside another" 1 'packages from https://evil.example' old
+yarn() { printf 'pick@^2:\n  version "2.0.0"\n  resolved "https://evil.example/pick.tgz#1"\n' > yarn.lock; }
+deps "yarn, from another host" 1 'packages from https://evil.example' yarn
+php() { printf '{"packages":[{"name":"a/b","source":{"type":"git","url":"https://github.com/a/b.git"},"dist":{"url":"https://api.github.com/repos/a/b/zipball/1"},"funding":[{"url":"https://github.com/a"}]}]}\n' > composer.lock; }
+deps "composer, its usual place" 1 'only lockfiles change' php
+not "composer, neither its git nor its donations" 'packages from' "$(printf 'composer.lock\n' | node ci/aes-deps.mjs origin/dev HEAD specs/US-001/US-001.md 2>&1)"
+uv() { printf '[[package]]\nname = "x"\nversion = "1"\nsource = { git = "https://evil.example/x?rev=1#2" }\n' > uv.lock; }
+deps "uv, from a git" 1 'packages from https://evil.example' uv
+pnpm() { printf "packages:\n  pick@https://evil.example/x:\n    resolution: {tarball: https://evil.example/x}\n" > pnpm-lock.yaml; }
+deps "pnpm, from a tarball" 1 'packages from https://evil.example' pnpm
 npm() { sed -i "s|\"svelte\": \"^5.0.0\"|\"svelte\": \"^5.0.0\", $1|" package.json; }
 deps "npm, declared with a scope" 0 '@scope/pick ^2 (declared)' npm '"@scope/pick": "^2"'
 deps "npm, another package under a declared name" 1 'is another package under that name' npm '"@scope/pick": "npm:other@1"'
@@ -94,6 +110,16 @@ out=$(guard TASK-001); rc=$?; [[ $rc == 1 ]] && ok || bad "guard, all: over the 
 git checkout -q -f dev
 out=$(GH_TOKEN=human bash .claude/scripts/aes-approvals.sh 2>&1); says "status" 'AES_APPROVALS=all' "$out"; not "status: nothing missing" '⚠' "$out"
 sim set default_branch '"main"'; says "status: GitHub reads another branch" 'default branch is not dev' "$(GH_TOKEN=human bash .claude/scripts/aes-approvals.sh 2>&1)"; sim set default_branch '"dev"'
+# The app's token works in any public repository to read; it is installed only on some (the 2.26.0 test repository)
+reaches() { bash .claude/scripts/gh-app-token.sh --reaches "$@" 2>&1; }
+says "without the app's data nobody says no" 'AES_APP_ID is missing' "$(HOME=$tmp XDG_CONFIG_HOME=$tmp reaches)"
+export AES_APP_ID=1 AES_APP_INSTALLATION_ID=77 AES_APP_PRIVATE_KEY=$tmp/key.pem AES_TOKEN_CACHE_DIR=$tmp/tok; : > "$AES_APP_PRIVATE_KEY"; mkdir -p "$AES_TOKEN_CACHE_DIR"
+printf '{"token":"app","expires_at":"2099-01-01T00:00:00Z","permissions":{}}\n' > "$AES_TOKEN_CACHE_DIR/token-77.json"
+reaches >/dev/null && ok || bad "the app is installed and it says no" "$(reaches)"
+out=$(reaches test/other); [[ $? == 4 ]] && ok || bad "another repository: not 4" "$out"; says "it says where to click" 'settings/installations/77 → Repository access → add other' "$out"
+sim set installed '["test/other"]'; says "status: the app is not installed here" 'app is not installed on test/repo' "$(GH_TOKEN=human bash .claude/scripts/aes-approvals.sh 2>&1)"
+out=$(GH_TOKEN=human bash .claude/scripts/aes-approvals.sh ends 2>&1) && bad "the switch without the app on the repository" "$out" || ok
+sim set installed '["test/repo"]'
 sim set not_admin true; out=$(GH_TOKEN=human bash .claude/scripts/aes-approvals.sh ends 2>&1); rc=$?
 [[ $rc != 0 ]] && ok || bad "the switch without an administrator" "$out"; says "it says where" 'Settings → Actions' "$out"
 [[ -z "$(git ls-remote origin 'refs/heads/chore/*')" ]] && ok || bad "a refused switch leaves a branch"
