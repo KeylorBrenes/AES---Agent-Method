@@ -33,6 +33,13 @@ for i in {1..12}; do node "$s/aes-items.mjs" allocate CH > "$tmp/id$i" & done
 wait
 test "$(sort -u "$tmp"/id* | grep -c '^CH-0[12][0-9]$')" = 12
 grep -qx CH-022 "$tmp"/id*
+# A new item is reserved as soon as it has its number, before its row is in dev (2.26.0, three items of AES's own test repository).
+AES_SESSION_ID=owner node "$s/aes-items.mjs" claim CH-022
+AES_SESSION_ID=other reject node "$s/aes-items.mjs" claim CH-022
+node "$s/aes-items.mjs" | grep -q 'CH-022.*reserved'
+if node "$s/aes-items.mjs" | grep -q CH-021; then echo "a number nobody uses is listed"; exit 1; fi
+AES_SESSION_ID=owner node "$s/aes-items.mjs" release CH-022
+reject node "$s/aes-items.mjs" claim CH-099
 chmod -x "$s/aes-wt.sh"
 wt run qa/US-009 -- git branch --show-current | grep -qx qa/US-009
 for i in 1 2; do

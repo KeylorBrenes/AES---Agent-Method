@@ -101,7 +101,7 @@ def approvals(base):
     scope = dict(BASE_REF='origin/dev', TASK_SCOPE_FILE='specs/US-001/TASK-001.scope')
     guard = PROFILE / 'ci/aes-guard.sh'
     for edits, label in [
-        ({'Cargo.toml': '\n# manifest change'}, 'deps'),
+        ({'Cargo.toml': '\n[dependencies]\nrpassword = "7"\n'}, 'deps'),
         ({SOURCE: '// TODO revisit\n'}, 'markers'),
         ({SOURCE: ''.join(f'pub const A{i}:u8 = {i};\n' for i in range(20))}, 'budget'),
     ]:
@@ -118,7 +118,13 @@ def approvals(base):
         commit('mixed')
         result = command('bash', guard, '--preflight', fails=True, **scope)
         assert 'FAIL [surface]' in result and 'PENDING' in result, result
-    print('12 local and remote approval checks passed', flush=True)
+    # A manifest that brings no package needs no approval (2.26.0).
+    git('restore', '--source', base, '--staged', '--worktree', '.')
+    with open('Cargo.toml', 'a') as file:
+        file.write('\n# manifest change')
+    commit('comment')
+    assert 'no package from outside' in command('bash', guard, **scope)
+    print('13 local and remote approval checks passed', flush=True)
 
 
 def replay(tmp, rounds):

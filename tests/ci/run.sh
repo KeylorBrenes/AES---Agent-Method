@@ -262,7 +262,7 @@ p_build_claim_and_real_critical() {
   check "it counts one, not two" out_has '1 new critical'
 }
 p_wf_gate() {
-  check "aes requires the checks job" wf 'set(needs("aes")) == {job_of("Build, lint and tests")}'
+  check "aes requires the checks job (and seen, which may vouch for it: tests/ci/seen.sh)" wf 'set(needs("aes")) == {job_of("Build, lint and tests"), "seen"}'
   check "aes reports failed checks" wf '"always()" in str(w["jobs"]["aes"].get("if", ""))'
 }
 # A language the adapter does not declare (PR #64, run 1: sql) is known in seconds, not after the stack's setup.
@@ -292,6 +292,28 @@ s_ci_wait_running() {
   wait_ci --once
   check "green checks, the review running: still running (exit 3)" rc_is 3
 }
+# The second review runs beside CI, once per commit, and only for the commit this checkout knows (2.26.0).
+s_ci_wait_starts_review() {
+  task_pr; sim ci task/US-001/TASK-001 success aes >/dev/null
+  wait_ci --once   # makes the checkout
+  printf 'echo "$*" >> "%s"\n' "$SIM/reviews" > "$SIM/orch/.claude/scripts/aes-ocr.sh"
+  wait_ci; check "a branch this checkout does not have: none" [ ! -e "$SIM/reviews" ]
+  git -C "$SIM/orch" branch -q --no-track task/US-001/TASK-001 origin/task/US-001/TASK-001
+  wait_ci --once; wait_ci; check "it still waits for CI" rc_is 0
+  for _ in {1..30}; do [[ -s $SIM/reviews ]] && break; sleep 0.1; done
+  check "started once, for that branch" [ "$(cat "$SIM/reviews")" = "review --branch task/US-001/TASK-001" ]
+}
+# The PASS was for other changes: say so, instead of waiting for a merge that nobody will unlock (2.26.0, #16 of the test repository).
+s_ci_merged_pass_lost() {
+  task_pr; sim ci task/US-001/TASK-001 success aes >/dev/null
+  local sha; sha=$(git -C "$SIM/origin.git" rev-parse task/US-001/TASK-001)
+  verdict() { GH_TOKEN=app gh api "repos/test/repo/statuses/$sha" -f state=pending -f context=aes/verifier -f description="$1" --silent; }
+  verdict "New changes since the verification of 1234567: waiting for the verifier"
+  wait_ci --merged; check "exit 6" rc_is 6
+  check "it says what to do" out_has 'Send the verifier'
+  verdict "Waiting for the verifier's PASS (AES 06 §8)"
+  wait_ci --merged --timeout 0; check "a first verification is waited for, until the time given" rc_is 2
+}
 # Just after a push GitHub may still answer with the previous commit: its red is not this one's (sandbox of 2.25.0).
 s_ci_wait_stale_head() {
   task_pr; sim ci task/US-001/TASK-001 failure checks >/dev/null; wait_ci --once
@@ -302,6 +324,29 @@ s_ci_wait_stale_head() {
   wait_ci --once
   check "a newer commit was pushed: still running (exit 3)" rc_is 3
   check "it says why" out_has 'does not show the last push yet'
+}
+# A label a person puts, and then the CI it starts (Akashic_salud EN-006): the red from before the label is not its answer.
+# The world moves one step each time the script sleeps (the simulator does not take two writers at once).
+s_ci_wait_label() {
+  task_pr; sim ci task/US-001/TASK-001 failure checks >/dev/null; wait_ci --once
+  wait_ci --label aes:budget-approved --once
+  check "without waiting: still pending (exit 3)" rc_is 3
+  cat > "$SIM/bin/sleep" <<EOF
+#!/usr/bin/env bash
+n=\$(( \$(cat "$SIM/steps" 2>/dev/null || echo 0) + 1 )); echo \$n > "$SIM/steps"
+case \$n in
+  2) GH_TOKEN=human gh issue edit "$PR" --add-label aes:budget-approved ;;
+  4) for c in checks aes; do python3 "$SIMPY" ci task/US-001/TASK-001 success \$c; done ;;
+  20) kill \$PPID ;;
+esac >/dev/null
+EOF
+  chmod +x "$SIM/bin/sleep"
+  wait_ci --label aes:budget-approved
+  check "it waits for the label, then for its CI: green" rc_is 0
+  check "it says what it waits for" out_has 'waits for the label aes:budget-approved'
+  check "it did wait for that CI" [ "$(cat "$SIM/steps")" -ge 4 ]
+  rm "$SIM/bin/sleep"; wait_ci --label aes:budget-approved --once
+  check "a label already there: no wait" rc_is 0
 }
 s_ci_wait_review_red() {
   task_pr; sim ci task/US-001/TASK-001 success checks >/dev/null; sim ci task/US-001/TASK-001 failure "second review" >/dev/null
@@ -378,7 +423,10 @@ scenario "aes-flow.yml: a PASS after the merge" s_wf_flow_pass_after_merge
 scenario "aes.yml: labels re-run it, a new run cancels the old" s_wf_triggers
 scenario "aes-ci.sh: the review still running is still running" s_ci_wait_running
 scenario "aes-ci.sh: the red of the commit before the push is not this one's" s_ci_wait_stale_head
+scenario "aes-ci.sh: it starts the second review of a task" s_ci_wait_starts_review
+scenario "aes-ci.sh: waiting for the merge, the PASS was lost" s_ci_merged_pass_lost
 scenario "aes-ci.sh: a red review is red" s_ci_wait_review_red
+scenario "aes-ci.sh: a person's label, and the CI it starts" s_ci_wait_label
 scenario "a change to the task's context is reviewed again" s_context_change_reviews_again
 scenario "a partial review is not reused" s_partial_review_not_kept
 scenario "ocr-review.sh --key" s_key_mode

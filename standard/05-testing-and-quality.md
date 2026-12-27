@@ -42,6 +42,7 @@ Preserved invariants run separately as technical regressions (§3.1). They may p
 Confirmed RED also requires:
 
 - that **all** the new tests were **executed**. A compilation, configuration or start-up error is not RED: it does not show that any assertion fails. Neither is a test that never ran (for example, because a serial mode stops the suite at the first failure) or a skipped test;
+- that the tests do not all fail because of the **environment**: a program that is not built, a dependency or a browser that is not installed, a service that is down. They ran and failed, and still showed nothing about the feature. In Akashic Finance the nine tests of a defect failed because the binaries were missing, and the tool called it RED (BUG-011). The tool refuses it (2.26.0), and warns when only some do, or when every test fails with the same line;
 - that the check is made by a **tool**, the same one in QA's environment and in CI, over the run's report. "I ran them separately" is not evidence: in the AES sandbox, QA reported a RED with two tests that never ran, and the tool caught it;
 - a single exception, the **bootstrap RED**: when the base has no application code yet (the first enabler), it is accepted that no test runs because there is nothing to start. The tool only allows it if the base has no code.
 
@@ -256,7 +257,7 @@ An agent's review of a diff depends on its attention: nothing forces it to read 
 
 This mode calls no model: the reviewer is the role that already reviews (the verifier), with its model. It adds no cost and sends no code anywhere.
 
-Every task MUST receive a local **second review** alongside verification after green checks. Pushes MUST first run the applicable deterministic checks on an isolated snapshot with persistent build caches. Cache hits never replace checks. GitHub runs the authoritative checks after push. The verifier reconciles findings in one report before issuing its verdict. A second review does not require repeating the file checklist or the manual test. A local reviewer MUST reuse results for the same commit and context, review subsequent corrections incrementally, and repeat the full review when the base, context or history invalidates the earlier range. It MUST retain unresolved findings across partial reviews and check the reviewed commit before publishing PASS. Its value is independence, so its model SHOULD be from a family that is neither the programmer's nor the verifier's; the profile records which one it uses, and it may change it according to the budget. Each run costs tokens and sends the diff to that provider (06 §6.2). Its findings are treated like any reviewer's, with one difference, because the severity a model gives is a claim and not a fact:
+Every task MUST receive a local **second review** before its verdict. It SHOULD start when the PR is published, at the same time as CI, so nobody waits for it. Pushes MUST first run the applicable deterministic checks on an isolated snapshot with persistent build caches. Cache hits never replace checks. GitHub runs the authoritative checks after push. The verifier reconciles findings in one report before issuing its verdict. A second review does not require repeating the file checklist or the manual test. A local reviewer MUST reuse results for the same commit and context, review subsequent corrections incrementally, and repeat the full review when the base, context or history invalidates the earlier range. It MUST retain unresolved findings across partial reviews and check the reviewed commit before publishing PASS. Its value is independence, so its model SHOULD be from a family that is neither the programmer's nor the verifier's; the profile records which one it uses, and it may change it according to the budget. Each run costs tokens and sends the diff to that provider (06 §6.2). Its findings are treated like any reviewer's, with one difference, because the severity a model gives is a claim and not a fact:
 
 - an unresolved **critical** finding blocks local PASS or fails the task's CI. If it is real it is a `FAIL` cycle; if it is a false positive, the human dismisses it for the reviewed commit and finding locally or with a CI approval label, validated like the others (06 §8), and a new commit removes it. No agent clears a critical one. A finding that only claims the code does not build fails nothing: the build is a check of its own and decides that with a compiler, not a model;
 - **high** and **medium** ones go to the verifier as points of attention, which it confirms with evidence or refutes. A refutation is recorded with its reason and the code it rests on, and it holds while that code is there (2.25.0): the finding is not raised again, not even by a full review. When that code changes, or the finding comes back with a higher severity, it is open again. Who wrote the code does not refute its findings. A confirmed one is a verifier finding and 02 §9.3 decides: a task defect of Medium or higher is a `FAIL` cycle before merging;
@@ -290,7 +291,7 @@ CI MUST include a guard that, at least:
 
 1. **rejects changes to protected paths** (acceptance suite, specifications, CI, agent configuration, hooks, `AGENTS.md`/`CLAUDE.md`);
 2. **compares the diff with the task's change surface**, read from the protected branch;
-3. **rejects changes to dependency manifests and lockfiles** without approval;
+3. **rejects changes to dependency manifests and lockfiles** without approval, or, with the two ends of an item, when what comes in is not safe or could not be looked up (06 §8);
 4. **detects deleted test files**;
 5. **looks for cheating markers in the added lines**:
 
@@ -323,6 +324,19 @@ All tests passing does not guarantee that the program starts or that an interfac
 **A desktop app chooses its driver at inception**, in the stack's ADR, and wraps it in the same kind of short commands the verifier has for the web (2.14.0): start the app on its own temporary data, steps in words, a screenshot, stop. `aes-probe.sh ui` runs the project's driver when `AES_UI_DRIVER` names it (the same steps: `click`, `fill`, `expect`, `shot`…), so the verifier's commands do not change. Until the driver exists, a T2/T3 task with a desktop interface ends `BLOCKED`, like any task without its manual test. Logic kept out of the interface layer keeps most criteria testable without a window, but not the manual test.
 
 Outputs and screenshots are attached to the verification report. A defect found this way is classified (02 §9.3): if it belongs to what the task adds, it is a `FAIL` cycle; if not, it is recorded as T1 with a severity and fixed with RED/GREEN, so that a permanent automated check remains.
+
+**Each kind of change has its own proof (2.26.0).** Green tests say what they check, and each kind of change fails in its own way. The task declares the proof it must end with (`Proof:`), the diff adds what it gives away, and a script refuses to record a `PASS` whose report does not have it:
+
+| What the change does | What proves it |
+|---|---|
+| Changes what the user sees (`ui`) | A screenshot of each screen or state that changed, **opened and looked at**. In Akashic Finance, a focus ring over the text and a button under the scroll bar passed every test (BUG-011, US-003) |
+| Writes data (`data`) | The stored record read back after the action, not the message on the screen; and how many rows changed, so that one that changes too many is seen |
+| Promises to be faster (`speed`) | The same command on both commits, in turns, five runs or more, with the median, the range and what bounds it. One run is not a measurement, and a difference smaller than the variation between runs is no difference |
+| Promises to change nothing (`same`) | The output of the base and the branch, compared by a tool |
+
+Two kinds of work start with their proof, before any code (2.26.0). **A change of structure** first fixes today's behaviour with a check that passes on the base, and deletes before it moves or adds. **A change for speed** first measures where the time goes, and stops when the measurement says the goal is met or the change made no difference.
+
+One that does not apply says why. And every report, of any role, says **what it did not check**: the human decides with that, and a green result over something nobody looked at hides it.
 
 Additional rules:
 
@@ -365,6 +379,7 @@ Agents run the same commands many times: a slow suite is paid on every run, by e
 
 - **Build once, reuse it.** CI builds once and every later step uses that build; the acceptance fixture starts the server already built, never compiles it per test.
 - **Cache dependencies and builds** in CI, keyed by the lockfile.
+- **CI does not depend on a public registry's limit** (2.26.0). Anonymous pulls are counted by address, and hosted runners share theirs, so a check fails with nothing wrong in the change and somebody runs it again. CI keeps its own copy of each container image it uses, refreshed on a schedule, and falls back to the source and its mirrors.
 - **Run what you touch.** While working, only the tests of the criterion or the module being changed; the full suite once, at the end (§2.2).
 - **Start servers once per run**, not once per test, when data isolation (§2.5) allows it: each test creates its own data, so they can share a server.
 - **Parallelize only what is isolated.** Parallel workers with shared data produce flaky tests (§6). Tests that are isolated (§2.5) run in parallel, with one server per worker on a port of its own (the base port plus the worker's index, or a free one). A suite held to a single worker by a fixed port pays for it on every run: in aes-todo the acceptance suite took 3 of the 5.5 minutes of a task's CI (BUG-008, 2.7.4).

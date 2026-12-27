@@ -14,6 +14,7 @@ The human owner cares about what the story does, what is left out, how one knows
 ### 1.1 Content of the story
 
 - title in the format of its type (02 §3) and `Depends on:`;
+- **what was understood** (2.26.0): the goal, the problem behind it, the limits and the smallest change that meets it, said back to the human in the orchestrator's own words **before** QA writes a test, with who confirmed it, when, and what they corrected. Code is cheap to produce and intention is not: a wrong assumption costs a message here, and a whole cycle once there are tests for it. It goes at the top of the round of questions, not in a round of its own;
 - relevant context and rules, in business terms;
 - acceptance criteria in customer language (§2);
 - out of scope (§4);
@@ -112,6 +113,12 @@ A list of tests without links to the requirements does not count as sufficient t
 - its regression tests.
 
 It is the shared vocabulary of the agents, so a story, a manual test or a defect report does not have to guess what "the thing in the sidebar" is. The orchestrator creates it at inception and updates it at each close, from the item's criteria. QA and the verifier use it to find what an item touches and what it could break.
+
+**The cards of the map (2.26.0).** A row says where a feature is; it does not say how to try it, so each role found that out again, and nothing noticed when the map stopped being true. A feature someone drove has a **card**, `docs/features/<slug>.md`, linked from its row: how to get to it, **the commands that try it, as they were run**, its gotchas, the code it depends on and the commit it was last tried on.
+- The commands run without a model (`aes-features.mjs drive`): each card comes out `clean`, `changed` (the product changed and the card is corrected, or it broke and it is a defect) or `blocked` (it could not be tried).
+- Who writes it: the verifier already drives the feature in its manual test, so its commands are the card, and the orchestrator adds it at the close. Nobody writes cards for features nobody touched.
+- When it is tried again: when a task touches its code (the verifier), and before each release, all the ones whose code changed since. Not on a timer: with no change there is nothing to look at.
+- Cards are optional. A card that exists MUST be true: the close refuses one that points at code that is gone, or whose commands prove nothing.
 
 ## 7. Changes to the story
 

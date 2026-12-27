@@ -92,12 +92,15 @@ on_status() { # shellcheck disable=SC2046  # one PR number per word
 on_pr() {      # on_pr <N> <opened|synchronize>
   flow head "$1"
   local ref; ref=$(sim get ".prs[\"$1\"].head")
-  [[ $ref == chore/* && $T0 == 1 ]] && flow t0 "$1"
-  [[ $ref == spec/* && $PLAN == 1 ]] && flow plan "$1"
+  [[ $ref == chore/* ]] && flow t0 "$1"      # the script decides whether it is on (2.26.0)
+  [[ $ref == spec/* ]] && flow plan "$1"
   [[ $ref == train/* && $TRAIN == 1 ]] && flow train-approve "$1"
   [[ ${2:-opened} != opened ]] && flow approved sync "$1"
   return 0
 }
+on_label() { on_pr "$1" labeled; }          # only aes:human starts the workflow
+on_dev_ci() {  # on_dev_ci <success|failure>: dev's own CI ended
+  sim ci dev "$1" >/dev/null; if [[ $1 == success ]]; then flow dev-green; else flow brake; fi; }
 on_push_dev() { flow update dev; flow train-cleanup; [[ $TRAIN == 1 ]] && flow train-build; return 0; }
 on_ci_done() { [[ $TRAIN == 1 ]] && flow train-build; return 0; }
 tick() { sim tick; }
@@ -156,6 +159,15 @@ s_clean_status_merges_now() {
   mark; on_review "$n"
   check "merged now on clean status" merged "$n"
 }
+s_unstable_status_merges_now() {   # `aes` ended while the flow, which is not required, was still running (AES's own test repository, #8)
+  branch spec/US-002 "src/a.txt=+x"; n=$(open_pr spec/US-002); on_pr "$n"; green spec/US-002; sim approve "$n"
+  sim set fail '{"merge": "GraphQL: Pull request Pull request is in unstable status (enablePullRequestAutoMerge)"}'
+  on_review "$n"; check "merged now on unstable status" merged "$n"
+  # and a required check that is missing is GitHub's to refuse: it is not merged, and the person is told
+  branch spec/US-003 "src/b.txt=+x"; n=$(open_pr spec/US-003); on_pr "$n"; sim approve "$n"
+  sim set fail '{"merge": "GraphQL: Pull request Pull request is in unstable status (enablePullRequestAutoMerge)"}'
+  mark; on_review "$n"; check "not merged without its CI" open "$n"
+}
 s_task_waits_for_pass() {
   branch task/US-001/TASK-001 "src/a.txt=+x"; n=$(open_pr task/US-001/TASK-001); on_pr "$n"
   check "task: aes/verifier pending" has "aes/verifier=pending"
@@ -175,6 +187,25 @@ s_pass_holds_after_dev_came_in() {
   check "the PASS of the earlier commit holds (only dev came in)" has "aes/verifier=success"
   green task/US-001/TASK-001; sim approve "$n"; on_review "$n"; settle
   check "merged" merged "$n"
+}
+s_pass_holds_next_to_another_change() {   # both touch neighbouring lines: git merges them alone, nobody wrote anything (AES's own test repository, #16)
+  branch task/US-001/TASK-001 "src/a.txt=@4:mine"; n=$(open_pr task/US-001/TASK-001); on_pr "$n"
+  green task/US-001/TASK-001; pass_v task/US-001/TASK-001
+  branch spec/OTHER "src/a.txt=@6:theirs"; m=$(open_pr spec/OTHER); on_pr "$m"; green spec/OTHER; sim approve "$m"; on_review "$m"; settle
+  sync_branch task/US-001/TASK-001; mark; on_pr "$n" synchronize
+  check "the PASS holds: the merge of dev was git's own" has "aes/verifier=success"
+  green task/US-001/TASK-001; sim approve "$n"; on_review "$n"; settle
+  check "merged" merged "$n"
+}
+s_merge_with_own_words_needs_new_pass() {   # the same, with something written by hand inside the merge commit
+  branch task/US-001/TASK-001 "src/a.txt=@4:mine"; n=$(open_pr task/US-001/TASK-001); on_pr "$n"
+  green task/US-001/TASK-001; pass_v task/US-001/TASK-001
+  branch spec/OTHER "src/a.txt=@6:theirs"; m=$(open_pr spec/OTHER); on_pr "$m"; green spec/OTHER; sim approve "$m"; on_review "$m"; settle
+  git -C "$SIM/dev" fetch -q origin; git -C "$SIM/dev" checkout -q -f -B task/US-001/TASK-001 origin/task/US-001/TASK-001
+  git -C "$SIM/dev" merge -q --no-commit --no-ff origin/dev; echo slipped >> "$SIM/dev/src/b.txt"
+  git -C "$SIM/dev" commit -qam "Merge dev"; git -C "$SIM/dev" push -q origin task/US-001/TASK-001
+  mark; on_pr "$n" synchronize; check "something written in the merge: pending again" has "aes/verifier=pending"
+  green task/US-001/TASK-001; sim approve "$n"; on_review "$n"; settle; check "not merged without a new PASS" open "$n"
 }
 s_new_commit_needs_new_pass() {
   branch task/US-001/TASK-001 "src/a.txt=+x"; n=$(open_pr task/US-001/TASK-001); on_pr "$n"; pass_v task/US-001/TASK-001
@@ -463,10 +494,253 @@ PY
   check "a draft is left alone by the sweep" hasnt "AUTO|MERGED"
 }
 
+# ---- AES_APPROVALS="ends" (2.26.0): the human the contract and the close; the flow what is between them
+ends() {   # dev with "ends", the owners, and an item whose contract the human approved
+  local t; git -C "$SIM/dev" fetch -q origin; git -C "$SIM/dev" checkout -q -f -B seed origin/dev
+  ( cd "$SIM/dev" || exit 1
+    sed -i 's/^AES_APPROVALS=.*/AES_APPROVALS="ends"/' .claude/aes.env; cp "$PROFILE/.github/CODEOWNERS" .github/CODEOWNERS
+    mkdir -p specs/US-001; echo "# US-001" > specs/US-001/US-001.md
+    for t in 1 2 3; do printf -- '- **Track:** T2\n- **Production budget:** 100\n- **Proof:** none\n' > "specs/US-001/TASK-00$t.md"; echo 'src/**' > "specs/US-001/TASK-00$t.scope"; done
+    git add -A; git commit -qm "ends"; git push -q origin HEAD:dev )
+  LAST_DEV=$(dev_tip); sim ci dev success >/dev/null
+}
+report() { GH_TOKEN=app gh pr comment "$1" --body "- **Result: ${2:-PASS}**" >/dev/null; }
+tip_of() { git -C "$SIM/origin.git" rev-parse "$1"; }
+# task_pr <NNN> <file=op>…: a task's PR, its CI green, the verifier's report and PASS → n
+task_pr() { local t=task/US-001/TASK-$1; shift; branch "$t" "$@"; n=$(open_pr "$t"); on_pr "$n"; green "$t"; report "$n"; pass_v "$t"; }
+passed() { on_status "$(tip_of "$(sim get ".prs[\"$1\"].head")")"; }
+who_is() { ( cd "$SIM/ci" && git fetch -q origin '+refs/heads/*:refs/remotes/origin/*' && GITHUB_REPOSITORY=test/repo GH_TOKEN=human bash ci/aes-flow.sh who "$1" ); }
+# shellcheck disable=SC2053  # $2 is a pattern
+who_says() { [[ "$(who_is "$1")" == $2 ]] || { who_is "$1"; return 1; }; }
+
+s_ends_task() {
+  ends; branch task/US-001/TASK-001 "src/a.txt=+x"; n=$(open_pr task/US-001/TASK-001); on_pr "$n"; green task/US-001/TASK-001
+  mark; flow sweep; settle; check "nothing before the PASS" hasnt "APPROVE|AUTO-ON|MERGED"
+  check "who: the flow" who_says "$n" "flow:*"
+  report "$n"; pass_v task/US-001/TASK-001; mark; passed "$n"; settle
+  check "the flow approved it" has "APPROVE #$n by github-actions"
+  check "merged, and nobody was asked" merged "$n"; check "no comment for the human" [ "$(comments "$n" "you approve it")" = 0 ]
+}
+s_ends_task_ci_later() {
+  ends; branch task/US-001/TASK-001 "src/a.txt=+x"; n=$(open_pr task/US-001/TASK-001); on_pr "$n"; report "$n"; pass_v task/US-001/TASK-001
+  passed "$n"; settle; check "approved, waits for CI" open "$n"
+  sim ci task/US-001/TASK-001 failure >/dev/null; settle; check "a red CI does not merge" open "$n"
+  green task/US-001/TASK-001; settle; check "green: merged" merged "$n"
+}
+s_ends_task_no_report() {
+  ends; branch task/US-001/TASK-001 "src/a.txt=+x"; n=$(open_pr task/US-001/TASK-001); on_pr "$n"; green task/US-001/TASK-001
+  report "$n" FAIL; pass_v task/US-001/TASK-001; mark; passed "$n"; flow sweep; settle
+  check "a PASS without its report: not approved" hasnt "APPROVE|MERGED"
+  check "it says what is missing, once" [ "$(comments "$n" "report is not on this PR")" = 1 ]
+  report "$n"; flow sweep; settle; check "with the report: merged" merged "$n"
+}
+s_ends_task_fail() {
+  ends; branch task/US-001/TASK-001 "src/a.txt=+x"; n=$(open_pr task/US-001/TASK-001); on_pr "$n"; green task/US-001/TASK-001; report "$n"
+  GH_TOKEN=app gh api "repos/test/repo/statuses/$(tip_of task/US-001/TASK-001)" -f state=failure -f context=aes/verifier -f description=FAIL --silent
+  mark; flow sweep; settle; check "a FAIL is not approved" hasnt "APPROVE|MERGED"
+}
+s_ends_task_new_commit() {
+  ends; branch task/US-001/TASK-001 "src/a.txt=+x"; n=$(open_pr task/US-001/TASK-001); on_pr "$n"; report "$n"; pass_v task/US-001/TASK-001; passed "$n"
+  branch task/US-001/TASK-001 "src/a.txt=+more"; on_pr "$n" synchronize; green task/US-001/TASK-001; mark; flow sweep; settle
+  check "a new own change waits for a new PASS" open "$n"
+  report "$n"; pass_v task/US-001/TASK-001; passed "$n"; settle; check "with it: merged" merged "$n"
+}
+s_ends_task_dev_in() {
+  ends; branch task/US-001/TASK-001 "src/a.txt=@3:x"; n=$(open_pr task/US-001/TASK-001); on_pr "$n"; report "$n"; pass_v task/US-001/TASK-001; passed "$n"
+  task_pr 002 "src/a.txt=@15:y"; m=$n; n=1; passed "$m"; settle; check "the other one merged" merged "$m"
+  check "dev came into this one" has "UPDATE-BRANCH #1"
+  on_pr 1 synchronize; green task/US-001/TASK-001; settle; check "its PASS and its approval hold: merged" merged 1
+}
+s_ends_human_paths() {
+  ends; task_pr 001 "src/a.txt=+x" "ci/validate.sh=+# weaker"; mark; passed "$n"; flow sweep; settle
+  check "a protected path: not the flow's" hasnt "APPROVE|MERGED"; check "told once, with the file" [ "$(comments "$n" "protected path: ci/validate.sh")" = 1 ]
+  check "who: the human" who_says "$n" "human:*protected path*"
+  sim approve "$n"; on_review "$n"; settle; check "the human approves it: merged" merged "$n"
+}
+s_ends_human_label() {
+  ends; branch task/US-001/TASK-001 "src/a.txt=+x"; n=$(open_pr task/US-001/TASK-001); on_pr "$n"; report "$n"; pass_v task/US-001/TASK-001; passed "$n"
+  check "on its way" state_is ".prs[\"$n\"].auto" true
+  sim label "$n" aes:human; mark; on_label "$n"; green task/US-001/TASK-001; settle
+  check "the label takes it back" has "DISMISS #$n"; check "it waits for the human" open "$n"
+  sim label "$n" -aes:human; on_label "$n"; settle; check "without the label it goes on" merged "$n"
+}
+s_ends_changes_requested() {
+  ends; branch task/US-001/TASK-001 "src/a.txt=+x"; n=$(open_pr task/US-001/TASK-001); on_pr "$n"; green task/US-001/TASK-001; report "$n"
+  sim review "$n" CHANGES_REQUESTED; pass_v task/US-001/TASK-001; passed "$n"; flow sweep; settle
+  check "the human asked for changes: it does not merge" open "$n"
+}
+s_ends_not_a_planned_task() {
+  ends; branch task/US-001/TASK-009 "src/a.txt=+x"; n=$(open_pr task/US-001/TASK-009); on_pr "$n"; green task/US-001/TASK-009; report "$n"; pass_v task/US-001/TASK-009; mark; passed "$n"; settle
+  check "a task nobody approved" hasnt "APPROVE|MERGED"; check "it says so" [ "$(comments "$n" "nobody approved this task")" = 1 ]
+  branch task/US-001/TASK-001 "src/b.txt=+x"; m=$(open_pr task/US-001/TASK-001 main); check "not into main" who_says "$m" "human:*"
+}
+s_ends_two_ends() {
+  ends; branch qa/US-002 "specs/US-002/US-002.md=story" "specs/US-002/TASK-001.md=t"; q=$(open_pr qa/US-002); on_pr "$q"; green qa/US-002
+  branch spec/US-001-close "specs/US-001/TASK-001.md=-"; c=$(open_pr spec/US-001-close); on_pr "$c"; green spec/US-001-close
+  branch spec/US-001-crit "specs/US-001/US-001.md=other"; e=$(open_pr spec/US-001-crit); on_pr "$e"; green spec/US-001-crit
+  mark; flow sweep; settle; check "contract, close and a change of the story: the human's" hasnt "APPROVE|MERGED"
+  for x in "$q" "$c" "$e"; do check "who #$x" who_says "$x" "human:*"; sim approve "$x"; on_review "$x"; settle; check "#$x merged when they approve" merged "$x"; done
+}
+s_ends_plan() {
+  ends; branch spec/US-001-plan "specs/US-001/plan.md=p" "specs/US-001/TASK-001.scope=src/**"; n=$(open_pr spec/US-001-plan); green spec/US-001-plan; on_pr "$n"; settle
+  check "the plan only: merged, with no variable" merged "$n"
+  branch spec/US-001-more "specs/US-001/TASK-001.md=@2:- **Production budget:** 300"; n=$(open_pr spec/US-001-more); green spec/US-001-more; mark; on_pr "$n"; settle
+  check "a bigger budget: the human" hasnt "APPROVE|MERGED"; check "why" who_says "$n" "human:*budget goes from 300 to 500*"
+  branch spec/US-001-split "specs/US-001/TASK-001.md=@2:- **Production budget:** 60" "specs/US-001/TASK-004.md=- **Production budget:** 40"; n=$(open_pr spec/US-001-split); green spec/US-001-split; on_pr "$n"; settle
+  check "a split within the same total: the flow" merged "$n"
+  branch spec/US-001-short "specs/US-001/TASK-003.md=@2:## Presupuesto" "specs/US-001/TASK-003.md=+- **Producción:** 95 líneas"; n=$(open_pr spec/US-001-short); green spec/US-001-short; on_pr "$n"; settle
+  check "the budget as the guard reads it (under its heading): the flow" merged "$n"
+  branch spec/US-001-short2 "specs/US-001/TASK-003.md=@4:- **Producción:** 900 líneas"; n=$(open_pr spec/US-001-short2); green spec/US-001-short2; on_pr "$n"; settle; check "and its growth: the human" who_says "$n" "human:*budget goes from 295 to 1100*"
+  branch spec/US-001-little "specs/US-001/TASK-003.md=@4:- **Producción:** 170 líneas"; n=$(open_pr spec/US-001-little); green spec/US-001-little; on_pr "$n"; settle; check "a little more, within the guard's margin: the flow" merged "$n"
+  branch spec/US-001-little2 "specs/US-001/TASK-003.md=@4:- **Producción:** 185 líneas"; n=$(open_pr spec/US-001-little2); green spec/US-001-little2; on_pr "$n"; settle; check "and a little more again: the human" who_says "$n" "human:*its contract said 300*"
+  branch spec/US-001-proof "specs/US-001/TASK-002.md=@1:- **Track:** T1"; n=$(open_pr spec/US-001-proof); green spec/US-001-proof; on_pr "$n"; settle; check "another track: the human" open "$n"
+}
+s_ends_bigger_split() {
+  ends; branch spec/US-001-split "specs/US-001/TASK-004.md=- **Production budget:** 250"; n=$(open_pr spec/US-001-split); green spec/US-001-split; on_pr "$n"; settle
+  check "new tasks, up to double: the flow" merged "$n"
+  branch spec/US-001-split2 "specs/US-001/TASK-005.md=- **Production budget:** 60"; n=$(open_pr spec/US-001-split2); green spec/US-001-split2; on_pr "$n"; settle
+  check "past double: the human" who_says "$n" "human:*budget goes from 550 to 610*"
+}
+answers() {  # the public services, recorded: fine 1.0.0 and serde 2.0.0 have nothing against them; bad 1.0.0 is malicious
+  export AES_VET_NOW=2026-06-01 AES_VET_ANSWERS=$SIM/answers.json
+  python3 - > "$AES_VET_ANSWERS" <<'PY'
+import json
+a = {"bad@1.0.0": ["MAL-1"], "vulns/MAL-1": {"id": "MAL-1", "summary": "x"}}
+for n, v in (("fine", "1.0.0"), ("bad", "1.0.0"), ("serde", "2.0.0")):
+    one = {"versionKey": {"version": v}, "publishedAt": "2020-01-01T00:00:00Z", "isDeprecated": False, "licenses": ["MIT"]}
+    a[f"systems/cargo/packages/{n}"] = {"versions": [one]}; a[f"systems/cargo/packages/{n}/versions/{v}"] = one
+print(json.dumps(a))
+PY
+}
+locked() { printf '\n[[package]]\nname = "%s"\nversion = "%s"\nsource = "registry+https://github.com/rust-lang/crates.io-index"' "$1" "$2"; }
+body() { GH_TOKEN=app gh pr edit "$1" --body "$2"; }
+s_ends_packages() {
+  ends; answers; task_pr 001 "src/a.txt=+x" "Cargo.toml=+fine = \"1\"" "Cargo.lock=+$(locked fine 1.0.0)"; mark; passed "$n"; flow sweep; settle
+  check "nobody said what the internet says of it: it waits" hasnt "APPROVE|MERGED"; check "told once" [ "$(comments "$n" "did not declare")" = 1 ]
+  check "who: the flow, and what is missing" who_says "$n" "flow:*missing in its description*fine*"
+  body "$n" $'| Package | For | Found |\n|---|---|---|\n| finer@1.0.0 | x | ok https://example.org |\n| fine@1.0.0 | x | ok, no link |'; flow sweep; settle; check "another package, or no link: it waits" open "$n"
+  body "$n" $'| Package | For | Found |\n|---|---|---|\n| `fine@1.0.0` | the hidden prompt | nothing against it: https://example.org |'; flow sweep; settle
+  check "with its row: merged, and nobody was asked" merged "$n"
+  check "the label, as a record, by the workflow's own token (it starts no CI)" has "LABEL\\+ #$n aes:deps-approved by github-actions"
+  check "only that one" hasnt "aes:budget-approved"
+}
+s_ends_packages_unread() {
+  ends; branch broken "ci/aes-deps.mjs=process.exit(1)"; git -C "$SIM/dev" push -q origin broken:dev; LAST_DEV=$(dev_tip); sim ci dev success >/dev/null
+  task_pr 001 "Cargo.lock=+x"; mark; passed "$n"; settle; check "what cannot be read is not 'none'" hasnt "APPROVE|MERGED"
+}
+s_ends_packages_declared() {
+  ends; answers; branch story "specs/US-001/US-001.md=+- **New dependencies:** fine 1 (x)"; git -C "$SIM/dev" push -q origin story:dev; LAST_DEV=$(dev_tip); sim ci dev success >/dev/null
+  task_pr 001 "Cargo.toml=+fine = \"1\"" "Cargo.lock=+$(locked fine 1.0.0)"; mark; passed "$n"; settle; check "declared in the contract: nothing more to say" merged "$n"; check "and no label" hasnt "LABEL"
+}
+s_ends_budget_label() {
+  ends; branch task/US-001/TASK-001 "src/a.sh=$(seq -f 'echo %g' 130)"; n=$(open_pr task/US-001/TASK-001); on_pr "$n"; report "$n"; pass_v task/US-001/TASK-001; mark; passed "$n"
+  check "no label before the CI is green" hasnt "LABEL"
+  green task/US-001/TASK-001; settle; check "merged" merged "$n"
+  task_pr 002 "src/b.sh=$(seq -f 'echo %g' 130)"; mark; passed "$n"; settle; check "over the budget: merged" merged "$n"; check "the label, as a record" has "LABEL\\+ #$n aes:budget-approved by github-actions"
+}
+s_ends_t0_packages() {
+  ends; answers; branch chore/up "Cargo.lock=+$(locked serde 2.0.0)"; n=$(open_pr chore/up); on_pr "$n"; green chore/up; settle
+  check "only the lockfile, looked up: the flow" merged "$n"
+  branch chore/major "Cargo.toml=@2:serde = \"2\""; n=$(open_pr chore/major); on_pr "$n"; check "a manifest: the human" who_says "$n" "human:*manifest: Cargo.toml*"
+  branch chore/bad "Cargo.lock=+$(locked bad 1.0.0)"; n=$(open_pr chore/bad); on_pr "$n"; check "a malicious one, only in the lockfile" who_says "$n" "human:*bad 1.0.0*MALICIOUS*"
+}
+s_ends_no_contract() {
+  ends; branch spec/US-077-x "specs/US-077/plan.md=p" "specs/US-077/TASK-001.md=- **Production budget:** 50" "specs/US-077/TASK-001.scope=src/**"; n=$(open_pr spec/US-077-x); green spec/US-077-x; mark; on_pr "$n"; flow sweep; settle
+  check "a new item cannot start as an amendment" hasnt "APPROVE|MERGED"; check "why" who_says "$n" "human:*starts with its contract*"
+  branch smuggled "specs/US-078/TASK-001.scope=src/**"; git -C "$SIM/dev" push -q origin smuggled:dev; LAST_DEV=$(dev_tip); sim ci dev success >/dev/null
+  t=task/US-078/TASK-001; branch "$t" "src/a.txt=+x"; n=$(open_pr "$t"); on_pr "$n"; green "$t"; report "$n"; pass_v "$t"; mark; passed "$n"; settle
+  check "nor its task merge, even with its surface in dev" hasnt "APPROVE|MERGED"; check "why" who_says "$n" "human:*contract was never approved*"
+}
+s_ends_closed_item() {
+  ends; branch closing "specs/US-001/TASK-001.md=-" "specs/US-001/TASK-001.scope=-" "specs/US-001/TASK-002.md=-" "specs/US-001/TASK-002.scope=-" "specs/US-001/TASK-003.md=-" "specs/US-001/TASK-003.scope=-"; git -C "$SIM/dev" push -q origin closing:dev; LAST_DEV=$(dev_tip); sim ci dev success >/dev/null
+  branch spec/US-001-again "specs/US-001/TASK-001.md=- **Production budget:** 50" "specs/US-001/TASK-001.scope=src/**"; n=$(open_pr spec/US-001-again); green spec/US-001-again; mark; on_pr "$n"; settle
+  check "a closed item does not start again by itself" hasnt "APPROVE|MERGED"
+}
+s_ends_task_without_budget() {
+  ends; branch spec/US-001-more "specs/US-001/TASK-004.md=- **Track:** T2" "specs/US-001/TASK-004.scope=src/**"; n=$(open_pr spec/US-001-more); green spec/US-001-more; mark; on_pr "$n"; settle
+  check "a new task with no budget (no limit) is the human's" hasnt "APPROVE|MERGED"; check "why" who_says "$n" "human:*TASK-004.md has no production budget*"
+}
+s_ends_stranger() {
+  ends; TRAIN=1; branch chore/all ".claude/aes.env=AES_APPROVALS=\"all\""; git -C "$SIM/dev" push -q origin chore/all:dev; LAST_DEV=$(dev_tip)
+  branch spec/A "src/a.txt=@3:A"; a=$(open_pr spec/A); on_pr "$a"; sim approve "$a"; on_review "$a"
+  task_pr 001 "src/a.txt=@15:B"; sim approve "$n" stranger; mark; on_review "$n"; passed "$n"; settle
+  check "a passer-by's approval is nobody's" hasnt "APPROVE|AUTO-ON #$n|LABEL\\+ #$n aes:train|MERGED"
+}
+red_dev() {  # dev moves, so no branch has it, and its CI fails
+  branch moved "src/c.txt=+z"; git -C "$SIM/dev" push -q origin moved:dev; LAST_DEV=$(dev_tip); sim ci dev failure >/dev/null
+}
+s_ends_dev_red_t0_and_plan() {
+  ends; branch chore/x "docs/n.md=a"; a=$(open_pr chore/x); on_pr "$a"; check "a T0 on its way" state_is ".prs[\"$a\"].auto" true
+  branch spec/US-001-plan "specs/US-001/plan.md=p"; b=$(open_pr spec/US-001-plan)
+  red_dev; mark; flow brake; check "the T0 stops" has "AUTO-OFF #$a"
+  on_pr "$b"; green chore/x; green spec/US-001-plan; flow sweep; settle
+  check "neither merges on a red dev" hasnt "MERGED"; check "told once" [ "$(comments "$b" "CI is red")" = 1 ]
+  on_dev_ci success; settle; check "dev green: the T0" merged "$a"; check "and the amendment" merged "$b"
+}
+s_ends_dev_red_train() {
+  ends; TRAIN=1; task_pr 001 "src/a.txt=@9:A"; a=$n; sim ci task/US-001/TASK-001 running >/dev/null; passed "$a"
+  task_pr 002 "src/a.txt=@15:B"; passed "$n"; green task/US-001/TASK-001; on_ci_done
+  t=$(sim get '[.prs | to_entries[] | select(.value.head | startswith("train/")) | .key][0]'); on_pr "$t"; check "the train is on its way" state_is ".prs[\"$t\"].auto" true
+  red_dev; mark; flow brake; check "a train built before stops" has "AUTO-OFF #$t"
+  green "$(sim get ".prs[\"$t\"].head")"; flow sweep; settle; check "it does not land on a red dev" open "$t"
+  on_dev_ci success; settle; check "dev green: it lands" merged "$t"
+}
+s_ends_t0() {
+  ends; branch chore/x "docs/n.md=a"; n=$(open_pr chore/x); green chore/x; on_pr "$n"; settle; check "T0: merged, with no variable" merged "$n"
+  branch chore/y "src/a.sh=echo hi"; n=$(open_pr chore/y); green chore/y; on_pr "$n"; settle; check "with code: the human" who_says "$n" "human:*code*"
+}
+s_ends_dev_red() {
+  ends; branch task/US-001/TASK-001 "src/a.txt=+x"; a=$(open_pr task/US-001/TASK-001); on_pr "$a"; report "$a"; pass_v task/US-001/TASK-001; passed "$a"
+  check "on its way" state_is ".prs[\"$a\"].auto" true
+  branch spec/US-001-fix "src/d.txt=+fix"; f=$(open_pr spec/US-001-fix); on_pr "$f"; sim approve "$f"; on_review "$f"
+  task_pr 002 "src/b.txt=+y"; b=$n
+  # dev moves (so no branch has it) and its CI fails
+  git -C "$SIM/dev" fetch -q origin; git -C "$SIM/dev" checkout -q -f -B moved origin/dev; echo z >> "$SIM/dev/src/c.txt"; git -C "$SIM/dev" commit -qam moved; git -C "$SIM/dev" push -q origin moved:dev; LAST_DEV=$(dev_tip)
+  mark; on_dev_ci failure; check "dev red: the automatic merge of what the flow approved is off" has "AUTO-OFF #$a"
+  green task/US-001/TASK-001; passed "$b"; flow sweep; settle
+  check "nothing merges on a red dev" open "$a"; check "nor the one that passed now" open "$b"; check "told once" [ "$(comments "$b" "CI is red")" = 1 ]
+  check "what the human approved goes on (it may be the fix)" state_is ".prs[\"$f\"].auto" true
+  green spec/US-001-fix; settle; check "the fix merged" merged "$f"
+  on_dev_ci success; settle; check "dev green: the first goes on by itself" merged "$a"; check "and the second" merged "$b"
+}
+s_ends_dev_red_lost_event() {
+  ends; branch task/US-001/TASK-001 "src/a.txt=+x"; n=$(open_pr task/US-001/TASK-001); on_pr "$n"; report "$n"; pass_v task/US-001/TASK-001; passed "$n"
+  branch moved "src/c.txt=+z"; git -C "$SIM/dev" push -q origin moved:dev; LAST_DEV=$(dev_tip); sim ci dev failure >/dev/null
+  mark; flow sweep; check "the sweep brakes when the event was lost" has "AUTO-OFF #$n"
+}
+s_ends_dev_red_branch_has_dev() {
+  ends; sim ci dev failure >/dev/null; task_pr 001 "src/a.txt=+fix"; passed "$n"; settle
+  check "a branch whose green CI already has dev merges: it is the fix" merged "$n"
+}
+s_ends_train() {
+  ends; TRAIN=1
+  branch spec/US-001-crit "specs/US-001/US-001.md=other" "src/a.txt=@3:H"; h=$(open_pr spec/US-001-crit); on_pr "$h"
+  task_pr 001 "src/a.txt=@9:A"; a=$n; sim ci task/US-001/TASK-001 running >/dev/null; passed "$a"
+  sim approve "$h"; on_review "$h"; check "a PR with the human's files does not board" not_labeled "$h" aes:train
+  task_pr 002 "src/a.txt=@15:B"; b=$n; passed "$b"
+  check "two overlapping tasks board" labeled "$a" aes:train; check "both" labeled "$b" aes:train
+  green task/US-001/TASK-001; mark; on_ci_done
+  t=$(sim get '[.prs | to_entries[] | select(.value.head | startswith("train/")) | .key][0]'); check "a train" [ "$t" != null ]
+  on_pr "$t"; check "the flow approved it" has "APPROVE #$t by github-actions"
+  green "$(sim get ".prs[\"$t\"].head")"; flow sweep; settle; check "it lands with no one asked" merged "$t"
+}
+s_ends_off() {
+  ends; branch chore/all ".claude/aes.env=AES_APPROVALS=\"all\""; git -C "$SIM/dev" push -q origin chore/all:dev; LAST_DEV=$(dev_tip)
+  task_pr 001 "src/a.txt=+x"; mark; passed "$n"; flow sweep; flow brake; flow dev-green; settle
+  check "all: every task waits for the human" hasnt "APPROVE|MERGED|AUTO"; check "who says it" who_says "$n" "human:*every task*"
+}
+s_ends_not_from_the_pr() {
+  branch task/US-001/TASK-001 "src/a.txt=+x" ".claude/aes.env=AES_APPROVALS=\"ends\"" "specs/US-001/TASK-001.scope=src/**"; n=$(open_pr task/US-001/TASK-001); on_pr "$n"; green task/US-001/TASK-001; report "$n"; pass_v task/US-001/TASK-001
+  mark; passed "$n"; flow sweep; settle; check "a PR cannot turn it on for itself" hasnt "APPROVE|MERGED"
+}
+
 scenario "approval → automatic merge" s_approve_merges
 scenario "clean status → merged now" s_clean_status_merges_now
+scenario "unstable status → merged now" s_unstable_status_merges_now
 scenario "task waits for its PASS, one comment" s_task_waits_for_pass
 scenario "PASS holds when only dev came in" s_pass_holds_after_dev_came_in
+scenario "PASS holds next to another change" s_pass_holds_next_to_another_change
+scenario "words written in a merge need a new PASS" s_merge_with_own_words_needs_new_pass
 scenario "a new own commit needs a new PASS" s_new_commit_needs_new_pass
 scenario "no app token: one comment, the sweep finishes later" s_no_app_comments_once
 scenario "a lost review event: the sweep merges" s_lost_event_sweep
@@ -500,6 +774,37 @@ scenario "train: a commit that is not a car → the human" s_train_extra_commit_
 scenario "train: a car moved after the build → the human" s_train_car_moved_human
 scenario "train: a task car needs its PASS" s_train_task_needs_pass
 scenario "sweep: drafts left alone" s_draft_skipped
+scenario "ends: a task with its PASS and report merges by itself" s_ends_task
+scenario "ends: a task approved before its CI" s_ends_task_ci_later
+scenario "ends: a PASS without the report" s_ends_task_no_report
+scenario "ends: a FAIL" s_ends_task_fail
+scenario "ends: a new commit needs a new PASS" s_ends_task_new_commit
+scenario "ends: dev came in, the PASS and the approval hold" s_ends_task_dev_in
+scenario "ends: a task with a protected path is the human's" s_ends_human_paths
+scenario "ends: label aes:human" s_ends_human_label
+scenario "ends: changes requested" s_ends_changes_requested
+scenario "ends: a task nobody planned, or into main" s_ends_not_a_planned_task
+scenario "ends: the contract, the close and the story" s_ends_two_ends
+scenario "ends: the technical plan, within what was approved" s_ends_plan
+scenario "ends: a task that turned out bigger is split" s_ends_bigger_split
+scenario "ends: packages nobody declared" s_ends_packages
+scenario "ends: packages that could not be read" s_ends_packages_unread
+scenario "ends: packages of the contract" s_ends_packages_declared
+scenario "ends: over the budget, the label is a record" s_ends_budget_label
+scenario "ends: T0 with packages" s_ends_t0_packages
+scenario "ends: an item whose contract nobody approved" s_ends_no_contract
+scenario "ends: a closed item" s_ends_closed_item
+scenario "ends: a new task without a budget" s_ends_task_without_budget
+scenario "a stranger's approval does not count" s_ends_stranger
+scenario "ends: T0" s_ends_t0
+scenario "ends: dev red stops a T0 and an amendment" s_ends_dev_red_t0_and_plan
+scenario "ends: dev red stops a train" s_ends_dev_red_train
+scenario "ends: dev red stops the flow, not the human" s_ends_dev_red
+scenario "ends: dev red and its event lost" s_ends_dev_red_lost_event
+scenario "ends: dev red, and the branch already has dev" s_ends_dev_red_branch_has_dev
+scenario "ends: the train carries no file of the human" s_ends_train
+scenario "ends: off" s_ends_off
+scenario "ends: a PR cannot turn it on" s_ends_not_from_the_pr
 
 echo
 echo "Flow scenarios: $pass passed, $failed failed."

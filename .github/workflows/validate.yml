@@ -56,6 +56,17 @@ jobs:
           bash tests/ci/local-review.sh
           bash tests/ci/closure.sh
           bash tests/ci/adversarial.sh
+          bash tests/ci/lessons.sh
+          bash tests/ci/proof.sh
+          bash tests/ci/measure.sh
+          bash tests/ci/features.sh
+          bash tests/ci/learn.sh
+          bash tests/ci/red.sh
+          bash tests/ci/agree.sh
+          bash tests/ci/tools.sh
+          bash tests/ci/approvals.sh
+          bash tests/ci/seen.sh
+          bash tests/ci/images.sh
           python3 tests/test_cases.py
           python3 tests/test_risk.py
           python3 tests/test_fuzz.py
@@ -85,7 +96,8 @@ jobs:
           curl -fsSL https://github.com/nektos/act/releases/download/v0.2.99/act_Linux_x86_64.tar.gz -o "$RUNNER_TEMP/act.tar.gz"
           echo "244abf6b011257ae959be907d618a8243863991020190c9107e151b545e32cdd  $RUNNER_TEMP/act.tar.gz" | sha256sum -c -
           tar xzf "$RUNNER_TEMP/act.tar.gz" -C "$RUNNER_TEMP" act
-          docker pull debian:stable-slim
+          # From wherever answers: the registries limit the addresses GitHub's runners share (2.26.0).
+          bash profiles/reference/claude-code-subagents/ci/aes-images.sh pull debian:stable-slim public.ecr.aws/docker/library/postgres:17-alpine
           export PATH="$RUNNER_TEMP:$PATH"
           bash tests/ci/preflight.sh
           bash tests/ci/postgres.sh

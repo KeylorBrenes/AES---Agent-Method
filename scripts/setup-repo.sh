@@ -125,6 +125,8 @@ fi
 if [[ $personal -eq 1 ]]; then ok "personal mode: the agents publish as $me; approvers $approvers"
 else ok "account configuration: app $AES_APP_ID, bot ${AES_BOT_SLUG}[bot] ($AES_BOT_ID), approvers $approvers"; fi
 
+todo=()   # what only the human can do, said again at the end
+
 # --- 2. Repository and checkout ------------------------------------------------------------------
 step "2. Repository"
 if gh repo view "$repo" --json name >/dev/null 2>&1; then
@@ -137,6 +139,7 @@ else
 fi
 if [[ -d "$dir/.git" ]]; then
   url=$(git -C "$dir" config --get remote.origin.url || true)
+  if [[ -z "$url" ]]; then url="https://github.com/$repo.git"; run git -C "$dir" remote add origin "$url"; fi   # git init, and nothing else yet
   [[ "$url" == *"$repo"* || "$url" == *"$repo.git" ]] || die "$dir is already a repository, but its origin ($url) is not $repo."
   ok "checkout in $dir"
 elif [[ -d "$dir" ]]; then
@@ -319,16 +322,17 @@ if [[ $personal -eq 1 ]]; then
   repo_id=""; dir_check=0
 else dir_check=1; fi
 if [[ -n "$repo_id" ]]; then
-  if run gh api -X PUT "user/installations/$AES_APP_INSTALLATION_ID/repositories/$repo_id" --silent 2>/dev/null; then
-    ok "the app has access to $repo"
-  else
-    warn "Could not give the app access from here. Do it at https://github.com/settings/installations/$AES_APP_INSTALLATION_ID (Repository access → $repo)."
-  fi
+  # GitHub takes this from few kinds of session (gh's own gets a 403), so what counts is the check below.
+  run gh api -X PUT "user/installations/$AES_APP_INSTALLATION_ID/repositories/$repo_id" --silent >/dev/null 2>&1 || true
 fi
 if [[ -n "$dir" && $dry -eq 0 && $dir_check -eq 1 ]]; then
   if tok=$(cd "$dir" && bash .claude/scripts/gh-app-token.sh 2>/dev/null) && [[ "$tok" == ghs_* ]]; then
-    if GH_TOKEN=$tok gh api "repos/$repo" --silent 2>/dev/null; then ok "the app's token is valid and has access to the repo"
-    else warn "the app's token is valid, but it does not see $repo yet (check the previous step)"; fi
+    ok "the app's token is valid"
+    why=$(cd "$dir" && bash .claude/scripts/gh-app-token.sh --reaches "$repo" 2>&1 >/dev/null); case $? in
+      0) ok "the app is installed on $repo" ;;
+      4) warn "$why"; todo+=("$why") ;;
+      *) warn "could not check that the app is installed on $repo: $why" ;;
+    esac
     perms=$(cd "$dir" && bash .claude/scripts/gh-app-token.sh --permissions 2>/dev/null || echo '{}')
     for p in contents pull_requests statuses; do
       [[ "$(jq -r --arg p "$p" '.[$p] // "none"' <<< "$perms")" == write ]] \
@@ -352,6 +356,7 @@ else
 fi
 
 step "Done."
+(( ! ${#todo[@]} )) || { echo "Before anything else, yours:"; printf '  - %s\n' "${todo[@]}"; }
 cat <<EOF
 Next:
   - Adapt the seeds once there is a stack (aes.env, ci/validate.sh, the workflow's STACK section): EN-001 does it.

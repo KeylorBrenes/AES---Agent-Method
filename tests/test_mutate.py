@@ -30,11 +30,18 @@ class Mutate(unittest.TestCase):
         self.repo = Path(self.tmp.name) / "repo"
         self.repo.mkdir()
         self.addCleanup(self.tmp.cleanup)
+        old = os.environ.get("XDG_CACHE_HOME")
+        os.environ["XDG_CACHE_HOME"] = str(Path(self.tmp.name) / "cache")
+        self.addCleanup(lambda: os.environ.pop("XDG_CACHE_HOME") if old is None else os.environ.update(XDG_CACHE_HOME=old))
         self.git("init", "-qb", "dev")
         (self.repo / "rule.py").write_text("ok = balance >= amount\nlog = 1\n")
         (self.repo / "suite.py").write_text(SUITE)
         self.git("add", ".")
         self.git("-c", "user.name=t", "-c", "user.email=t@example.org", "commit", "-qm", "base")
+
+    def copies(self):
+        folders = [Path(tempfile.gettempdir()), Path(self.tmp.name) / "cache/aes/tmp"]
+        return {p for folder in folders for p in folder.glob("aes-mutate-*")}
 
     def git(self, *args):
         return subprocess.check_output(["git", *args], cwd=self.repo, text=True)
@@ -42,10 +49,10 @@ class Mutate(unittest.TestCase):
     def run_spec(self, *mutations, **extra):
         spec = {"test": [sys.executable, "suite.py"], "mutations": [
             dict(zip(("name", "file", "old", "new"), m)) for m in mutations], **extra}
-        before = set(Path(tempfile.gettempdir()).glob("aes-mutate-*"))
+        before = self.copies()
         result = subprocess.run([sys.executable, SCRIPT, "-"], cwd=self.repo, input=json.dumps(spec),
                                 text=True, capture_output=True)
-        self.assertEqual(set(Path(tempfile.gettempdir()).glob("aes-mutate-*")) - before, set(), "copy left behind")
+        self.assertEqual(self.copies() - before, set(), "copy left behind")
         self.assertEqual(self.git("status", "--porcelain"), "", "the repository changed")
         return result.returncode, result.stdout + result.stderr
 
@@ -60,6 +67,45 @@ class Mutate(unittest.TestCase):
         self.assertEqual(code, 0, out)
         self.assertIn("CAUGHT strict: test boundary ... FAILED", out)
         self.assertIn("CAUGHT both: lines", out)
+
+    def test_copies_are_not_made_in_memory(self):
+        """A /tmp of tmpfs filled up with the copies of several roles (Akashic_salud EN-001)."""
+        mounts = Path("/proc/mounts")
+        if not mounts.exists() or " /dev/shm tmpfs " not in mounts.read_text() or not os.access("/dev/shm", os.W_OK):
+            self.skipTest("no tmpfs to try with")
+        code = ("import importlib.util, sys; s = importlib.util.spec_from_file_location('m', sys.argv[1]); "
+                "m = importlib.util.module_from_spec(s); s.loader.exec_module(m); print(m.scratch_folder('aes-mutate-'))")
+        out = subprocess.run([sys.executable, "-B", "-c", code, str(SCRIPT)], env={**os.environ, "TMPDIR": "/dev/shm"},
+                             text=True, capture_output=True)
+        self.assertTrue(out.stdout.startswith(str(Path(self.tmp.name) / "cache")), out.stdout + out.stderr)
+
+    def test_a_verification_command_decides_by_its_exit(self):
+        """Its output is no test runner's: "no test seems to have run" (Akashic_salud)."""
+        (self.repo / "specs/US-001").mkdir(parents=True)
+        (self.repo / "specs/US-001/a.verify").write_text("grep -q '>=' rule.py || { echo 'the limit is not inclusive'; exit 1; }\n")
+        self.git("add", ".")
+        self.git("-c", "user.name=t", "-c", "user.email=t@example.org", "commit", "-qm", "verify")
+        text = "test: bash specs/US-001/a.verify\nmutation: strict\nfile: rule.py\nold: >=\nnew: >\n"
+        code, out = self.run_text(text)
+        self.assertEqual((code, "the limit is not inclusive" in out), (0, True), out)
+        code, out = self.run_text(text.replace("old: >=\nnew: >", "old: log = 1\nnew: log = 2"))
+        self.assertEqual(code, 1, out)
+
+    def test_several_verification_commands_show_the_one_that_failed(self):
+        """The last line may be of one that passed: a mutation "CAUGHT … OK [verify]" (the 2.26.0 test repository)."""
+        (self.repo / "run.sh").write_text("bash -c 'grep -q \">=\" rule.py' && { echo 'OK   [verify] specs/US-001/a.verify (code 0)'; exit 0; }\n"
+                                          "echo 'FAIL [verify] specs/US-001/a.verify had to pass and exited with code 1.'\necho 'OK   [verify] specs/US-001/b.verify (code 0)'\nexit 1\n")
+        self.git("add", ".")
+        self.git("-c", "user.name=t", "-c", "user.email=t@example.org", "commit", "-qm", "two")
+        code, out = self.run_text("test: bash run.sh specs/US-001/a.verify specs/US-001/b.verify\nmutation: strict\nfile: rule.py\nold: >=\nnew: >\n")
+        self.assertEqual((code, "CAUGHT strict: FAIL [verify] specs/US-001/a.verify" in out), (0, True), out)
+
+    def test_text_gives_the_patterns_of_an_unknown_tool(self):
+        (self.repo / "tool.py").write_text("import sys\nbad = '>=' not in open('rule.py').read()\nprint('KO' if bad else 'FINE')\nsys.exit(bad)\n")
+        self.git("add", ".")
+        self.git("-c", "user.name=t", "-c", "user.email=t@example.org", "commit", "-qm", "tool")
+        code, out = self.run_text(f"test: '{sys.executable}' tool.py\nfailed_re: ^KO\nran_re: ^FINE\nmutation: strict\nfile: rule.py\nold: >=\nnew: >\n")
+        self.assertEqual(code, 0, out)
 
     def test_text_mistakes(self):
         for text, why in (("tests: x\n", "line 1"), ("test: a\ntest: b\nmutation: m\n", "twice"), ("test: a\nold: x\n", "mutation:"),
@@ -144,7 +190,7 @@ class Mutate(unittest.TestCase):
 
     @unittest.skipIf(os.name == "nt", "POSIX signals")
     def test_ended_from_outside_cleans_up(self):
-        before = set(Path(tempfile.gettempdir()).glob("aes-mutate-*"))
+        before = self.copies()
         spec = {"test": [sys.executable, "-c", "import time; time.sleep(31.4159)"],
                 "mutations": [{"name": "m", "file": "rule.py", "old": ">=", "new": ">"}]}
         process = subprocess.Popen([sys.executable, SCRIPT, "-"], cwd=self.repo, stdin=subprocess.PIPE,
@@ -155,7 +201,7 @@ class Mutate(unittest.TestCase):
         process.terminate()
         self.assertEqual(process.wait(10), 143)
         process.stdout.close()
-        self.assertEqual(set(Path(tempfile.gettempdir()).glob("aes-mutate-*")) - before, set())
+        self.assertEqual(self.copies() - before, set())
         self.assertNotIn("31.4159", subprocess.run(["ps", "-eo", "args"], capture_output=True, text=True).stdout)
 
 

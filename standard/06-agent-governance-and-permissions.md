@@ -159,6 +159,12 @@ A control that answers every refusal the same way teaches the wrong lesson. In A
 
 Every refusal of the project's own controls MUST name the refused part and either the allowed way or that there is none and who decides. A refusal that a role cannot act on is a defect of the control.
 
+**What the instructions ask for, the controls let through (2.26.0).** The most repeated defect of AES was a contract that asked for a command its own hook refused: the verifier was told to read CI, and from 2.6 to 2.25 the hook refused it whenever the read shared the line with another command. Each case was fixed in one place and came back in another shape. So:
+
+- A control judges the commands that a line runs, not the shape of the line. The same command gets the same answer alone, after another one, in a loop or with its output shortened, and what is only quoted text is not a command.
+- Every command that a contract, a skill or the project's instructions ask a role to run MUST pass its own controls, in every harness the role may run in. A program checks it (`aes-agree.mjs` in the reference), with the real controls and the project's own files: when AES changes, when a project updates AES, when a branch changes its instructions or its hooks, and in the environment check.
+- A refusal wrongly given is added to the control's tests as the role wrote it.
+
 Rules:
 
 - A denied action is `BLOCKED` **for the human owner**, with the exact action that is needed and the refusal as it was printed.
@@ -174,7 +180,7 @@ Skills strengthen the methodology if they fit into it, and paralyse it if they c
 |---|---|---|
 | **Technique** | How to do an activity well: debugging, security review, writing a design note | Assigned to the roles that do that activity. It MUST NOT contradict an AES gate, contract or permission |
 | **Tool** | Wraps a deterministic analysis (static analysis, code graph) | What the tool detects deterministically SHOULD run in CI (L3); the skill helps interpret and fix, it is not the control |
-| **Workflow** | Orchestrates the whole cycle: plans, execution, review, closing branches | MUST NOT be installed alongside AES. Two methodologies giving instructions about the same thing make the agent pick a different one each time |
+| **Workflow** | Orchestrates the whole cycle: plans, execution, review, closing branches | MUST NOT be installed alongside AES. Two methodologies giving instructions about the same thing make the agent pick a different one each time. A plugin of this type turned on for the whole machine is turned off in the project's settings, and the environment check warns about it (2.26.0): asked to remember a procedure, an orchestrator went to the plugin's skill and never opened the project's |
 
 Rules for every skill:
 
@@ -205,15 +211,20 @@ The following require prior human approval:
 - a change in authentication, authorization, security or the handling of sensitive data;
 - a destructive migration or an irreversible action on data;
 - a significant external cost or a new paid service;
+- a new direct dependency. The plan knows most of them, so they are declared in the item's file and approved with it (2.26.0); one that was not needs its own approval, unless the human keeps only the two ends of an item (below);
 - a change to the permission policies, CI or protected suite;
 - an exception to a fundamental control;
 - final acceptance of a feature/product when the profile requires it.
 
 Routine, local and reversible details can be delegated if they respect the architecture and the conventions.
 
-When the approval is expressed in CI (for example, with a PR label that authorizes dependencies or markers), CI SHOULD check **who** gave it: an authorized person, not the agents' identity. A label the agents' identity can apply is not an approval. If the platform does not allow checking it, an approved review is used instead.
+When the approval is expressed in CI (for example, with a PR label that authorizes dependencies or markers), CI SHOULD check **who** gave it: an authorized person, not the agents' identity. A label the agents' identity can apply is not an approval; it can only record one that CI reached by its own evidence. If the platform does not allow checking it, an approved review is used instead.
+
+**A package nobody declared, with the two ends of an item (00 §8, 2.26.0).** The owner approved every one and could not look each one up; a machine can. CI MUST look up every version that comes in, the indirect ones included, in public advisories and registry data, with rules read from the integration branch, and refuse: a known vulnerability, a malicious or withdrawn release, one published too few days ago, an unusual source, and, for a package the human did not declare, one that has just been born or whose licence binds the project. No answer is never a yes. The orchestrator adds what only a search tells (the right package, recent incidents, who maintains it) and the PR says it with a link. What is refused, the agents solve with another version, another package or their own code. The human decides only when none of the three is possible or the source cannot be looked up. A package the human declared is looked up too.
 
 **Independent verification** is a merge condition. The orchestrator publishes the verifier's report on the task's PR (a comment with the result, the evidence and the findings with their classification), and the human owner's merge is the approval: merging says they read the `PASS`. The profile MAY also require it in CI (for example, a verification label only the human can apply, checked as in the previous paragraph); since 2.1 that is optional, because it doubled the owner's actions on every task without catching anything in aes-todo. In the AES sandbox, a task was merged before the `PASS` when the orchestrator's prompt did not mention it: the orchestrator MUST NOT ask the human to merge a task without the report published on the PR.
+
+When the human keeps only the two ends of an item (00 §8, 2.26.0), nobody is asked for a verified task: the platform's own flow approves it by rules read from the integration branch, never from the PR, and never by the agents' identity. An agent MUST NOT approve a PR with the human's session, nor change who approves them.
 
 ## 9. Layered control model
 
@@ -264,7 +275,7 @@ The profile declares which harness and which model each role uses. The **orchest
 A role MAY run in a different harness from the orchestrator's (for example, the orchestrator in Claude Code and the programmer in OpenCode with another provider, or in Codex CLI on a ChatGPT plan), as long as the profile declares it in its role table (§11) and the following hold:
 
 1. **The same contract.** The role receives the same instructions as in the main harness, from the same file; there is no second version that drifts.
-2. **Equivalent L1** (§9): harness permissions that deny the protected paths, publishing (push, PR), the network the role does not need and interactive questions. In a headless run, an action that would ask for confirmation MUST be rejected, never approved on its own.
+2. **Equivalent L1** (§9): harness permissions that deny the protected paths, publishing (push, PR), the network the role does not need and interactive questions. In a headless run, an action that would ask for confirmation MUST be rejected, never approved on its own. What the role's contract asks it to run MUST NOT end in that rejection (2.26.0): the same L2 that judges the command approves it explicitly when it is of a kind the contracts ask for. That is a list of what is approved, not of what is not: inline scripts, downloads, containers, credentials and what L2 cannot read stay rejected.
 3. **Equivalent L2 or a declared gap:** the same checks as the main harness's hooks, preferably by running the same scripts. If the harness does not allow one, the profile records it as a known gap.
 4. **Unchanged L3:** CI and the end-of-role gate (servers, guard, validations) apply the same way, because they do not depend on the harness.
 5. **No publishing credentials** in the role's environment: the orchestrator publishes (§10).

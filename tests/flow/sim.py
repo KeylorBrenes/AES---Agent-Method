@@ -14,7 +14,7 @@ SIM = os.environ["GHSIM"]
 STATE = os.path.join(SIM, "state.json")
 ORIGIN = os.path.join(SIM, "origin.git")
 WORK = os.path.join(SIM, "simwork")
-USERS = {"wf": "github-actions[bot]", "app": "aes-agent[bot]", "human": "owner"}
+USERS = {"wf": "github-actions[bot]", "app": "aes-agent[bot]", "human": "owner", "stranger": "passer-by"}
 
 
 def load():
@@ -56,7 +56,7 @@ def sync_pull_refs(s):
 def approved(p):
     last = {}
     for r in p["reviews"]:
-        if r["state"] in ("APPROVED", "CHANGES_REQUESTED", "DISMISSED"):
+        if r["user"] != "passer-by" and r["state"] in ("APPROVED", "CHANGES_REQUESTED", "DISMISSED"):
             last[r["user"]] = r["state"]
     v = list(last.values())
     return "APPROVED" in v and "CHANGES_REQUESTED" not in v
@@ -83,10 +83,30 @@ def conflicts(base, head):
     return r.returncode == 1
 
 
+def owned(base, files):
+    """The files that need their owner's review: the base's CODEOWNERS, where the last line that matches wins."""
+    r = subprocess.run(["git", "show", f"refs/heads/{base}:.github/CODEOWNERS"], cwd=ORIGIN, capture_output=True, text=True)
+    rules = []
+    for l in r.stdout.splitlines():
+        parts = l.split("#")[0].split()
+        if parts:
+            pat = "^" + re.escape(parts[0].lstrip("/")).replace(r"\*", "[^/]*") + ("" if parts[0].endswith("/") else "(/|$)")
+            rules.append((re.compile(pat), parts[1:]))
+    return [f for f in files if next((o for rx, o in reversed(rules) if rx.search(f)), [])]
+
+
+def changed(p):
+    h = tip(p["head"]); mb = git("merge-base", f"refs/heads/{p['base']}", h)
+    return [f for f in git("diff", "--name-only", mb, h).split("\n") if f]
+
+
 def mergeable(s, p):
     h = tip(p["head"])
     why = []
     if not approved(p): why.append("not approved")
+    # GitHub Actions is nobody's code owner: its approval never covers a file that has one (2.26.0).
+    last = {r["user"]: r["state"] for r in p["reviews"] if r["state"] != "COMMENTED"}
+    if last.get("owner") != "APPROVED" and p["user"] != "owner" and owned(p["base"], changed(p)): why.append("its code owner has not approved")
     if not ci_green(s, h): why.append("CI not green")
     if verifier(s, h) != "success": why.append("aes/verifier not success")
     if conflicts(p["base"], p["head"]): why.append("conflicts")
@@ -96,7 +116,7 @@ def mergeable(s, p):
 def do_merge(s, n, p, by):
     subprocess.run(["git", "fetch", "-q", "origin", "+refs/heads/*:refs/remotes/origin/*", "--prune"], cwd=WORK, check=True)
     git("checkout", "-q", "-f", "-B", p["base"], f"origin/{p['base']}", cwd=WORK)
-    r = subprocess.run(["git", "merge", "--no-ff", "-q", "-m", f"Merge pull request #{n} from {p['head']}", f"origin/{p['head']}"], cwd=WORK, capture_output=True, text=True)
+    r = subprocess.run(["git", "merge", "--no-ff", "-q", "-m", f"Merge pull request #{n} from test/{p['head']}", f"origin/{p['head']}"], cwd=WORK, capture_output=True, text=True)
     if r.returncode != 0:
         git("merge", "--abort", cwd=WORK, check=False)
         return False
@@ -119,7 +139,7 @@ def mark_merged(s):
 
 def pr_json(s, n, p):
     h = tip(p["head"]) or p.get("last_sha", "")
-    return {"number": int(n), "head": {"sha": h, "ref": p["head"]}, "base": {"ref": p["base"]},
+    return {"number": int(n), "head": {"sha": h, "ref": p["head"], "repo": {"full_name": p.get("repo", "test/repo")}}, "base": {"ref": p["base"]},
             "state": p["state"], "merged": p["merged"], "auto_merge": ({"merge_method": "merge"} if p["auto"] else None),
             "labels": [{"name": l} for l in p["labels"]], "draft": p.get("draft", False), "user": {"login": p["user"]},
             "title": p.get("title", ""), "body": p.get("body", "")}
@@ -175,7 +195,8 @@ def gh_api(s, args):
         if len(seg) == 2:
             res = pr_json(s, n, p)
         elif seg[2] == "reviews" and len(seg) == 3:
-            res = [{"id": r["id"], "user": {"login": r["user"]}, "state": r["state"]} for r in p["reviews"]]
+            res = [{"id": r["id"], "user": {"login": r["user"]}, "state": r["state"],
+                    "author_association": "OWNER" if r["user"] == "owner" else "NONE"} for r in p["reviews"]]
         elif seg[2] == "reviews" and seg[4] == "dismissals":
             for r in p["reviews"]:
                 if str(r["id"]) == seg[3]: r["state"] = "DISMISSED"; log(s, f"DISMISS #{n} review {r['id']} by {who}")
@@ -185,8 +206,7 @@ def gh_api(s, args):
             shas = git("rev-list", "--reverse", f"refs/heads/{p['base']}..{h}").split() if h else []
             res = [{"sha": x} for x in shas]
         elif seg[2] == "files":
-            h = tip(p["head"]); mb = git("merge-base", f"refs/heads/{p['base']}", h)
-            res = [{"filename": f} for f in git("diff", "--name-only", mb, h).split("\n") if f]
+            res = [{"filename": f} for f in changed(p)]
         elif seg[2] == "update-branch":
             if s.get("fail", {}).pop("update", None): save(s); fail("HTTP 422: refusing to allow a GitHub App to create or update workflow")
             if conflicts(p["base"], p["head"]): fail("HTTP 422: merge conflict between base and head")
@@ -224,6 +244,12 @@ def gh_api(s, args):
         res = [{"id": c["id"], "body": c["body"]} for c in p["comments"]]
     elif seg[0] == "actions" and seg[1] == "runs":
         res = {"workflow_runs": []}     # no workflow is queued: only the check runs count
+    elif rest == "installation/repositories":   # what the app is installed on (gh-app-token.sh --reaches)
+        res = {"repositories": [{"full_name": x} for x in s.get("installed", ["test/repo"])]}
+    elif re.fullmatch(r"repos/[^/]+/[^/]+", rest): res = {"default_branch": s.get("default_branch", "dev")}
+    elif rest == "actions/permissions/workflow":
+        if s.get("not_admin"): fail("HTTP 403: Must have admin rights to Repository.")
+        s["actions_can_approve"] = fields.get("can_approve_pull_request_reviews") == "true"; log(s, f"ACTIONS-CAN-APPROVE by {who}"); res = {}
     elif seg[0] == "rules":
         res = [{"type": "merge_queue"}] if s.get("merge_queue") else []
     elif seg[0] == "git" and seg[1] == "refs" and method == "DELETE":
@@ -280,7 +306,7 @@ def gh_pr(s, args):
         do_merge(s, n, p, who); save(s); return
     if sub == "edit":
         for a, b in zip(args, args[1:]):
-            if a == "--add-label" and b not in p["labels"]: p["labels"].append(b); log(s, f"LABEL+ #{n} {b}")
+            if a == "--add-label" and b not in p["labels"]: p["labels"].append(b); log(s, f"LABEL+ #{n} {b} by {who}")
             if a == "--remove-label" and b in p["labels"]: p["labels"].remove(b); log(s, f"LABEL- #{n} {b}")
             if a == "--body": p["body"] = b
         save(s); return
@@ -301,6 +327,8 @@ def gh_pr(s, args):
         log(s, f"CLOSE #{n} by {who}")
         if "--delete-branch" in args: git("update-ref", "-d", f"refs/heads/{p['head']}", check=False)
         save(s); return
+    if sub == "view" and "--json" in args:   # gh's own words: OPEN, CLOSED, MERGED
+        out({**pr_json(s, n, p), "state": "MERGED" if p["merged"] else p["state"].upper()}, opt(args, "--jq")); return
     if sub == "view":
         out(pr_json(s, n, p), opt(args, "--jq")); return
     fail(f"sim: gh pr {sub} not simulated")
@@ -318,6 +346,9 @@ def gh_main(argv):
     if c == "api": gh_api(s, argv[1:])
     elif c == "pr": gh_pr(s, argv[1:])
     elif c == "label": return
+    elif c == "auth":   # the person's own session
+        if argv[1] == "token": print("human")
+    elif c == "variable": print(s.get("variables", {}).get(argv[2]) or fail("variable not found"))
     elif c == "issue":
         n = argv[2]; p = s["prs"][n]
         for a, b in zip(argv, argv[1:]):
@@ -339,12 +370,22 @@ def admin(argv):
         p = s["prs"][argv[1]]; s["next_id"] += 1
         p["reviews"].append({"id": s["next_id"], "user": USERS[argv[2] if len(argv) > 2 else "human"], "state": "APPROVED"})
         save(s); return
+    if c == "review":    # review <N> <APPROVED|CHANGES_REQUESTED|COMMENTED> [who]
+        p = s["prs"][argv[1]]; s["next_id"] += 1
+        p["reviews"].append({"id": s["next_id"], "user": USERS[argv[3] if len(argv) > 3 else "human"], "state": argv[2]})
+        save(s); return
+    if c == "label":     # label <N> <name> | -<name>
+        p = s["prs"][argv[1]]
+        if argv[2].startswith("-"): p["labels"] = [l for l in p["labels"] if l != argv[2][1:]]
+        else: p["labels"].append(argv[2])
+        save(s); return
     if c == "ci":        # ci <branch|sha> success|failure|running [name]
         sha = tip(argv[1]) or argv[1]
         name = argv[3] if len(argv) > 3 else "aes"
         runs = [r for r in s["checks"].get(sha, []) if r["name"] != name]
         st = argv[2]
-        runs.append({"name": name, "status": "in_progress" if st == "running" else "completed", "conclusion": None if st == "running" else st})
+        runs.append({"id": s["next_id"], "name": name, "status": "in_progress" if st == "running" else "completed", "conclusion": None if st == "running" else st,
+                     "html_url": f"https://github.com/test/repo/runs/{s['next_id']}"}); s["next_id"] += 1
         s["checks"][sha] = runs; save(s); print(sha); return
     if c == "pass":      # pass <branch|sha>: the verifier's PASS (aes-verified.sh)
         sha = tip(argv[1]) or argv[1]

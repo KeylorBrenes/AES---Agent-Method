@@ -2,6 +2,102 @@
 
 Entries from 2.0.0 on are in English; earlier ones are kept in Spanish, as published.
 
+## [2.26.0] — 2026-12-26
+
+What the project learns stays learned, and "done" comes with its proof. Several ideas come from Lauren Tan's pstack (`cursor/plugins`, MIT), rewritten for AES's gates; the evidence comes from the 68 recorded failures of Akashic_finance, and the parts were tried on a copy of that project: real agents ran the understanding, the verification, the learning and one close, and the detection of the proof was checked on its 27 real tasks. The adversarial metric has only its own tests.
+
+Learning from failures (09 §2–3).
+
+- Each failure has a cause and a **pattern**, a name shared by every failure with the same cause. In Akashic_finance 62 of 68 had no cause, so nobody could see which ones repeated. New `aes-lessons.mjs`: `report`, `patterns`, `similar`, `known`, `check`.
+- The second time a pattern happens, a text is not enough as its control. The pre-push and CI refuse a close whose failures lack the cause, the pattern or the control.
+- `aes-note.sh control <FL-ID> applied|verified|rejected|approved`: what happened to a control later, without editing the old record.
+- Hooks count what they refuse, by rule and item (never the command), and the metrics show it.
+- 09 §2 has one ladder of controls instead of two.
+- Fixed: `aes-note.sh consolidate` ended without a word if nobody had ever claimed an item.
+
+The proof of each kind of change (05 §11).
+
+- **`aes-verified.sh` records a PASS only with the verifier's report (`--report <file>`)**, publishes it on the PR, and refuses one without the proof its change asks for: screenshots looked at (`ui`), the stored record and the rows changed (`data`), the measurement (`speed`), the unchanged output (`same`), and what was not checked. New `aes-proof.mjs`; the task declares it in `Proof:` and the diff adds what it gives away.
+- New `aes-measure.py`, before and after between two commits, and two playbooks of `aes-cycle`: `refactor.md` and `performance.md`.
+- `red-check.mjs` refuses a RED where every test fails because something is not built, installed or running (Akashic_finance BUG-011).
+
+Understanding before QA (03 §1.1).
+
+- The orchestrator says back the goal, the problem, the limits and the smallest change that meets it, on top of its questions, and waits. `aes-bind.sh qa` refuses to start QA on a story without **Confirmed by**. A story whose tests already exist is not asked.
+
+The feature map, alive (03 §6).
+
+- A feature someone drove has a card, `docs/features/<slug>.md`, with how to get there, the commands that try it and its gotchas. `aes-features.mjs drive` runs them without a model: `clean`, `changed` or `blocked`. A step can use what an earlier one answered (`/api/accounts/{id}`), so a card does not depend on an empty database. The audit tries again the ones whose code changed. Cards are optional.
+
+The project's own skills (09 §8).
+
+- A procedure someone had to work out becomes a skill of the project, tried whole by a role that did not write it, and approved with the merge of its PR. New `aes-learn.mjs` and `references/learn.md`. An AES update never touches them.
+- `aes-doctor.sh` warns about a plugin that brings its own workflow (such as superpowers). With one on, an orchestrator asked to remember a procedure used the plugin's skill and never opened AES's.
+- The description of `aes-cycle` names the work that was not finding it.
+
+The instructions and the hooks say the same (06 §6.1).
+
+- `bash-guard.sh` judges each command that a line runs, not the shape of the line. New `commands.py` reads quotes, heredocs, `$(…)`, subshells, loops and variables. Replayed on 4048 different commands that real roles ran in Akashic_finance, Akashic_salud and a copy of the first: the previous version refused 90, this one refuses 12, and none that passed before. 34 of the false alarms were the verifier reading CI next to another command.
+- Any role may now read CI and PRs, undo its own edit with `git checkout -- <file>`, unstage with `git reset` and list the worktrees. `git -C <path> push`, `git --no-pager push` and a push inside `$(…)` or `bash -c`, which went through, are refused.
+- The orchestrator may use a variable whose value is on the line, and enter a folder in a subshell: `(cd "$dir" && …)`.
+- New `aes-agree.mjs`: every command that the contracts, the skills, `CLAUDE.md` and the launchers ask for goes through the real hooks as the role that reads it, alone and inside a longer line. It runs in AES's CI, in the pre-push of a branch that changes instructions or hooks, in `aes-doctor.sh` and in `aes-update.sh`, with the project's adapted files.
+- `aes-claude.sh`: Claude Code refused what the contracts ask to run (`aes-base.sh`, `aes-guard.sh`, `npm`…), because nobody was there to approve it: 62 times in the recorded sessions. The hook now approves the kind of command the contracts ask for (new `hooks/headless.py`: reading, git, AES's and the project's scripts, the stack's build and tests, writing in the repository or the temporary folder). Inline scripts, downloads, containers, credentials and the rest of the user's home stay refused, now by the hook, which says the part and another way to do it: a real verifier ended `BLOCKED` because Claude Code refused a shell function and gave none. What `permissions.allow` of the project's `settings.json` grants is approved too, and `AES_HEADLESS_ALLOW` in `.claude/aes.env` adds a project's own programs. With `AES_CLAUDE_PERMISSION_MODE` in `auto` or `bypassPermissions`, Claude Code decides, as before. The role's own tools can open and write the temporary folder: a real verifier ended `BLOCKED` because it could not look at the screenshot its contract asks for. Of 2136 commands that real roles ran, 1576 are approved; the rest are mostly inline Python edits and reads of a library's sources with `cd`, which have another way (the edit tool, a path).
+
+You approve the contract and the close, and the flow the rest (00 §8, optional).
+
+- New `AES_APPROVALS="ends"` in `.claude/aes.env`, off by default; `aes-approvals.sh ends` turns it on. In 145 PRs of two projects the owner returned none, and each task waited 36 minutes (Akashic_finance) or 68 (Akashic_salud) for a click, by the median.
+- `aes-flow.sh` approves a task with the verifier's PASS on its commit, the report on its PR, its story and `.scope` in `dev` and no protected path. It turns T0 and technical amendments on too, but an amendment of an item with no approved contract, or that raises the item's budget more than 25 % over its contract (double, if only new tasks bring it) or changes a task's track or proof is the human's. The rules are read from `dev`, never from the PR.
+- Still the human's: the contract and any later change of it, `ci/`, `.github/`, `.claude/`, `chore/` with code, `main`, and any PR labelled `aes:human`. `aes-flow.sh who <N>` says who approves one and why; the queue uses it.
+- While `dev`'s CI is red the flow merges nothing on top of it, and goes on when it is green. `aes-flow.yml` now runs after `dev`'s own CI too.
+- With the train, a PR with the human's files merges alone, so the train needs no second approval.
+- **New dependencies** are declared in the item's file and approved with it: `aes-deps.mjs` compares them with the task's manifests and lockfiles, and no label is needed. Also in the `all` mode. 12 of 31 tasks had stopped for that label. Another version, another source, or a package nobody declared still asks for it.
+- With `ends`, nobody is asked for a label over a budget or a package, and CI does not run a second time for it:
+  - **Budget:** over the margin, the guard sends the programmer back before it ends to look once for what can go, without touching validation, security, error handling or tests, and to record it (`Budget-Review: TASK-NNN: …` in a commit). The guard counts the lines before and after, and asks again only if it grew more than 10 % of the budget. A smaller result is not required. The verifier's report must check it (`aes-proof.mjs`, kind `budget`).
+  - **Packages:** new `aes-vet.mjs` looks up every version that comes in, the indirect ones and the declared ones too, in osv.dev and deps.dev: vulnerabilities, malicious, withdrawn or very recent releases (`AES_DEPS_MIN_DAYS`, 7), age, licence and source. Each refusal names the version that has nothing against it. No answer is not a yes. New skill `aes-dependencies`: what only the internet tells, in a table of the PR that the flow requires for a package the contract did not declare; the verifier says where it is used (kind `packages`).
+  - `aes-flow.sh` puts `aes:budget-approved` and `aes:deps-approved` on as a record, with the workflow's token, which starts no CI. They still decide nothing unless a person of `AES_APPROVERS` puts them.
+  - On the 12 tasks of the two projects that changed dependencies, 9 have nothing against them today; for the other 3 it names the version to take, or the package to update.
+  - A task that turned out bigger can be split without the human: new tasks up to double the contract's total. The versions a T0's lockfile brings are looked up too.
+- New `aes-demo.mjs <ID>`: what happened between the contract and the demo, in one page.
+- **Changed for T3:** with `ends`, the human reads the sensitive code at the demo, before `Accepted`, not before each merge.
+- `bash-guard.sh` refuses `gh pr review --approve` and `aes-approvals.sh ends|all` to agents: the human's `gh` session is on the same machine.
+- In a public repository, only the reviews of who works on it count (and the flow's). A stranger's approval could put a task on the train.
+- `gh-app-token.sh --help` printed the token; now it prints its help.
+- Fixed: `aes-flow.sh` and three more scripts read a long answer through `grep -q`, which could take it for a "no" at random (a repeated comment, a PR boarded twice).
+
+From a small GitHub repository made to try all this, with real agents, the app and the real rules (a story of three tasks in 28 minutes, with two approvals).
+
+- **CI does not test again a commit that is already green** when only the PR's description or its labels change: new job `seen` of `aes.yml`. An orchestrator that corrected the description after the verifier's PASS started everything again, and the merge waited for it. Taking off a label that approves something, another base, a "Depends on: #N" or any doubt still run everything.
+- **The second review runs while CI does.** `aes-ci.sh <n>` starts it on a task PR (`aes-ocr.sh review --branch <branch>`) and the verifier finds it done. Before, the verifier started it after CI and slept for it, up to 4 minutes at a time, also when it had already ended (median of a review: 169 s in Akashic_finance, 189 s in Akashic_salud). Two at once make one call to the model: the second waits and shows the same result.
+- **CI keeps its own copies of its container images.** The public registries limit pulls by address and GitHub's runners share theirs, so a check failed for "Data limit exceeded" with nothing wrong in the change: 4 times in Akashic_salud on 2026-12-26 (`postgres` from Amazon), once in AES's own CI, and none in Akashic_finance since it made its copies (CH-019, 2026-12-22). `ci/aes-images.txt` lists the images; `aes-images.yml` copies them to the repository's ghcr.io when the list changes and every week; `aes.yml` takes the copy and, if there is none, the source, Google's mirror, Amazon or Docker Hub. The update writes the list with what the project uses, and `aes-doctor.sh` says what it lacks.
+- The demo asks only for `Accepted` or `Rejected`: it no longer asks the human for `/cost`.
+- Fixed: a second review killed halfway left a lock that stopped every later one of that branch.
+- Fixed: the second review reported as "stale" or "missing" a lockfile that the PR did change, because it was not told about the files it does not see. It now gets their names.
+- Fixed: a task lost its PASS and its approval when another one changed a line next to its own, although nobody had written anything new. `aes-own-diff.sh` now recognises git's own merge of `dev`. A conflict solved by hand, or anything written inside the merge, is still verified again.
+- Fixed: `aes-ci.sh <n> --merged` waited for ever when the PASS no longer held. It ends with exit 6 and says to send the verifier, and it respects its time limit.
+- Fixed: `aes-items.mjs claim` refused a new item until its contract was in `dev`, and the other sessions' `overlap` did not see it. Its number (`allocate`) is enough.
+- Fixed: a verifier ended BLOCKED because Claude Code denies to a subagent a command with an expansion only zsh has (`${(j: :)x}`), which it cannot read. `bash-guard.sh` says so first and gives the plain way, so the role goes on.
+- Fixed: a PR approved just as its CI ended waited up to an hour. GitHub answers "unstable status" while a check that is not required still runs, and `aes-flow.sh` only knew "clean status".
+- Fixed: `aes-deps.mjs` took the addresses where npm's authors take donations (`funding` in `package-lock.json`) for a place packages come from, and asked the human for a label over the first npm package of a project. It now reads only where each package is downloaded from, and sees what it was missing: git over ssh, `yarn.lock`, a git in `uv.lock` and a tarball in `pnpm-lock.yaml`.
+- Fixed: `setup-repo.sh` said that the app had access to a public repository when it was not installed on it (any token can read one). New `gh-app-token.sh --reaches`, used by `setup-repo.sh`, `aes-doctor.sh`, `aes-flow-setup.sh` and `aes-approvals.sh`, which say what to click: GitHub only takes it from the web.
+- Fixed: `setup-repo.sh` stopped at a folder with `git init` and no remote.
+- Fixed: `aes-mutate.py` with several `*.verify` could show, as the proof of a caught mutation, the line of one that passed.
+
+From the closes of Akashic_salud and Akashic_finance.
+
+- New `aes-adversarial.sh run <ID> <behaviour.md>`: the three passes in one command, with their cost. Each orchestrator wrote its own.
+- A git `pre-commit` runs `aes-each-commit.sh --now` on `task/` and `chore/` branches when a commit changes code: 4 of 6 commits of one branch did not build on their own. It checks the files as they are in the checkout, and leaves it to CI where the packages are not installed. A project's own `pre-commit` stays. Existing clones get it at their next delegation.
+- `aes-ci.sh <n> --label <label>` waits for a label only a person puts, and then for the CI it starts.
+- `aes-mutate.py` takes a `*.verify` as its test, and `failed_re` and `ran_re` in the text format. Its copies, and those of `aes-measure.py`, are not made in a `/tmp` that is memory.
+- `run-verify.sh` gives each command the same colour settings here and in CI. `aes-lock.sh` takes ports below the system's own range. `aes-note.sh` knows the item that the session reserved. A task that cannot be delegated says the command that fixes it.
+- `aes-design-note`: who waits and what happens under constant load, every way to do what a criterion forbids, and a property for each constructor that validates.
+
+Smaller ones.
+
+- `aes-cases.py --item <ID>` and the tag `@adversarial` let the metrics say how many tests exist because of the adversarial passes.
+- `aes-each-commit.sh` has a log of its own. A second review that runs out of time says how to give it more.
+
+When upgrading, merge the agents in `.claude/agents/`, and the step "Lessons and feature cards" and the job `seen` (with the `needs` and `if` of `checks` and `aes`, and `actions: read`) of `.github/workflows/aes.yml`, and its step "Container images" (with `aes-images.sh` in the list of scripts and `packages: read`), from their `.aes-new` copies. Without the first step, only the pre-push checks the close; without the job, CI repeats itself as before; without the last one, the public registries' limits still stop CI.
+
 ## [2.25.0] — 2026-12-24
 
 Hooks and contracts, from the failures of Akashic_finance's US-003.

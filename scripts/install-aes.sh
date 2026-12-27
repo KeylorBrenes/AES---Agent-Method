@@ -80,11 +80,11 @@ for d in "$ref"/.claude/skills/*/; do
   add_tree owned "$d" ".agents/skills/$n"
 done
 owned+=("$ref/.claude/settings.local.example.json|.claude/settings.local.example.json")
-for f in aes-bom.sh aes-comment-width.sh aes-crates.sh aes-each-commit.sh aes-ctx.sh aes-flow.sh aes-guard.sh aes-own-diff.sh defect-gate.sh ecosystems.tsv label-approver.sh ocr-report.mjs ocr-review.sh red-check.mjs run-verify.sh stack-check.sh; do
+for f in aes-bom.sh aes-comment-width.sh aes-crates.sh aes-each-commit.sh aes-ctx.sh aes-deps.mjs aes-flow.sh aes-guard.sh aes-images.sh aes-own-diff.sh aes-vet.mjs defect-gate.sh ecosystems.tsv label-approver.sh ocr-report.mjs ocr-review.sh red-check.mjs run-verify.sh stack-check.sh; do
   owned+=("$ref/ci/$f|ci/$f")
 done
-# The flow and the queue (2.7) are not adapted by the projects: they belong to AES.
-for f in aes-flow.yml aes-queue.yml; do owned+=("$ref/.github/workflows/$f|.github/workflows/$f"); done
+# The flow, the queue (2.7) and the copies of CI's images (2.26.0) are not adapted by the projects: they belong to AES.
+for f in aes-flow.yml aes-images.yml aes-queue.yml; do owned+=("$ref/.github/workflows/$f|.github/workflows/$f"); done
 owned+=("$aes_root/standard/08-definition-of-ready-and-done.md|docs/aes/08-definition-of-ready-and-done.md")
 owned+=("$aes_root/AES-CORE.md|docs/aes/AES-CORE.md")
 # AES's license (MIT for the code, CC BY 4.0 for the rest): it travels with the copies.
