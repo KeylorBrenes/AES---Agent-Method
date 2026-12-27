@@ -184,7 +184,7 @@ if grep -q unseen-marker "$CALLS"; then exit 1; fi
 [[ -z $(find .git/aes-reviews -name '*.lock') ]]
 ( cd "$tmp/wt"; expect 0 ocr status )
 # A review killed halfway does not block the next one, with its pid or, from before 2.26.0, without it.
-lock=$(ls -t .git/aes-reviews/*.json | head -1).lock
+lock=$(grep -l '"branch": "task/US-001/TASK-004"' .git/aes-reviews/*.json).lock
 sleep 0 & dead=$!; wait "$dead"
 mkdir "$lock"; echo "$dead" > "$lock/pid"
 ( cd "$tmp/wt"; expect 0 ocr status )

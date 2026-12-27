@@ -433,10 +433,10 @@ plan_why() {  # plan_why <N> <ref> <labels> → one reason per line it is the hu
   # Without anybody reading the task's PR either, the plan is no way around what the human approved: the item's total
   # production budget does not grow, and no task loses its track or the proof it must show.
   head=$(api "pulls/$pr" --jq .head.sha); git fetch -q origin "pull/$pr/head" dev 2>/dev/null || true
-  for item in $(cut -d/ -f2 <<< "$files" | sort -u); do
+  while IFS= read -r item; do
     old=$(plan_budget origin/dev "$item"); new=$(plan_budget "$head" "$item")
     # Nothing to amend (2.26.0): an item whose contract nobody approved, or a closed one, does not start here.
-    if [[ -z "$(git ls-tree --name-only origin/dev "specs/$item/" 2>/dev/null | grep -E '/TASK-[^/]*\.md$')" ]] || ! git cat-file -e "origin/dev:specs/$item/$item.md" 2>/dev/null; then echo "$item: dev has no approved tasks to amend (a new item starts with its contract, qa/$item)"
+    if ! grep -qE '/TASK-[^/]*\.md$' <<< "$(git ls-tree --name-only origin/dev "specs/$item/" 2>/dev/null)" || ! git cat-file -e "origin/dev:specs/$item/$item.md" 2>/dev/null; then echo "$item: dev has no approved tasks to amend (a new item starts with its contract, qa/$item)"
     elif (( new > old )); then
       # The guard's own margin (25 %), measured from the contract they approved: small amendments cannot add up past it.
       # Its tasks may reach dev after its story: the first commit that has a budget.
@@ -447,9 +447,10 @@ plan_why() {  # plan_why <N> <ref> <labels> → one reason per line it is the hu
       # because a bigger budget for a task that exists would skip the programmer's review of it (the guard's Budget-Review).
       (( new * 100 <= first * 125 )) || { (( new <= 2 * first )) && [[ -z "$(raised "$head" "$item")" ]]; } || echo "$item: the production budget goes from $old to $new (its contract said $first)"
     fi
-  done
+  done < <(cut -d/ -f2 <<< "$files" | sort -u)
   while IFS= read -r f; do
-    [[ $f == */TASK-*.md ]] && git cat-file -e "$head:$f" 2>/dev/null || continue
+    [[ $f == */TASK-*.md ]] || continue
+    git cat-file -e "$head:$f" 2>/dev/null || continue
     # Without a budget the guard has no limit to check.
     [[ -n "$(task_budget "$head" "$f")" ]] || { git cat-file -e "origin/dev:$f" 2>/dev/null && [[ -z "$(task_budget origin/dev "$f")" ]]; } || echo "$f has no production budget"
     git cat-file -e "origin/dev:$f" 2>/dev/null || continue

@@ -47,11 +47,10 @@ case "${1:-status}" in
     [[ "$1" == "$mode" ]] && { echo "AES_APPROVALS is already $1."; exit 0; }
     if [[ $1 == ends ]]; then
       lacks=$(missing)
-      if grep -vq '^CODEOWNERS' <<< "${lacks:-CODEOWNERS}"; then printf '✗ Not yet:\n' >&2; sed 's/^/  - /' <<< "$lacks" >&2; exit 1; fi
+      if grep -vq '^CODEOWNERS' <<< "${lacks:-CODEOWNERS}"; then printf '✗ Not yet:\n' >&2; while IFS= read -r l; do printf '  - %s\n' "$l"; done <<< "$lacks" >&2; exit 1; fi
       [[ -z "$lacks" ]] || echo "⚠ $lacks"
-      gh api -X PUT "repos/$slug/actions/permissions/workflow" -F can_approve_pull_request_reviews=true --silent 2>/dev/null \
-        && echo "✓ GitHub Actions may approve PRs" \
-        || { echo "✗ GitHub Actions may not approve PRs, and your session could not change it: Settings → Actions → General → \"Allow GitHub Actions to create and approve pull requests\"." >&2; exit 1; }
+      if gh api -X PUT "repos/$slug/actions/permissions/workflow" -F can_approve_pull_request_reviews=true --silent 2>/dev/null; then echo "✓ GitHub Actions may approve PRs"
+      else echo "✗ GitHub Actions may not approve PRs, and your session could not change it: Settings → Actions → General → \"Allow GitHub Actions to create and approve pull requests\"." >&2; exit 1; fi
       gh label create aes:human -R "$slug" --color FBCA04 --description "The human approves this PR (AES 00 §8)" --force >/dev/null 2>&1
     fi
     bash .claude/scripts/aes-setting.sh AES_APPROVALS "$1" aes-approvals.sh "Who approves the PRs (2.26.0, 00 §8): all = the human, every one; ends = the human the contract and the close (aes-approvals.sh)." ;;

@@ -17,6 +17,7 @@ main=$(git -C "$cwd" rev-parse --path-format=absolute --git-common-dir 2>/dev/nu
 
 # Expansions only zsh has. Claude Code cannot tell what they do, so it asks the person before running the line, and a
 # subagent has nobody to ask: it is denied and the role ends BLOCKED (2.26.0, a verifier's manual test).
+# shellcheck disable=SC2016  # the characters themselves
 if [[ -n "$AES_ROLE" && ( "$cmd" == *'${('* || "$cmd" == *'${${'* ) ]] && zsh_only=$(python3 "$(dirname "$0")/commands.py" --zsh <<< "$cmd" 2>/dev/null) && [[ -n "$zsh_only" ]]; then
   aes_block -r zsh-expansion "Claude Code cannot check a line with an expansion only zsh has, and would deny it." \
     "the same without it: plain variables, printf '%s ' \"\$@\", sed or tr. Better, one short command per check." "$zsh_only"
