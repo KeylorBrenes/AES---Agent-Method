@@ -33,11 +33,14 @@ case "$*" in
   'exec --help') echo '--json --sandbox --cd --add-dir --output-last-message --dangerously-bypass-hook-trust --trust'; exit 0 ;;
 esac
 [[ "$*" == *'--model model-test'* && "$*" == *'model_reasoning_effort=medium'* ]]
-echo "$2" >> "$CODEX_HOME/calls"
-mode=$2
+mode=first; [[ "$*" == *' resume demo '* ]] && mode=resume
+echo "$mode" >> "$CODEX_HOME/calls"
+# A resumed session starts with no network and nothing it may write, unless it is told again, before "resume" (2.26.2)
+all="$* "; flags="${all%% resume demo *} "
+[[ "$flags" == *'--sandbox workspace-write '* && "$flags" == *'network_access=true '* ]]
 # Codex leaves a worktree's own git directory read-only unless it is named (2.26.1): no commit, and no Semgrep baseline
-[[ $mode == resume || "$*" == *"--add-dir $(git rev-parse --absolute-git-dir) "* ]]
-[[ $mode == resume || "$*" == *"--add-dir $(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/.aes/locks "* ]]
+[[ "$flags" == *"--add-dir $(git rev-parse --absolute-git-dir) "* ]]
+[[ "$flags" == *"--add-dir $(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/.aes/locks "* ]]
 while [[ $1 != --output-last-message ]]; do shift; done
 echo '{"type":"thread.started","thread_id":"demo"}'
 echo '{"type":"turn_context","payload":{"model":"model-test"}}' >> "$CODEX_HOME/sessions/2026/12/22/run-demo.jsonl"
