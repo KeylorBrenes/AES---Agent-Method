@@ -192,6 +192,10 @@ mkdir "$lock"; touch -d '1 hour ago' "$lock"
 ( cd "$tmp/wt"; expect 0 ocr status )
 mkdir "$lock"; echo "$$" > "$lock/pid"; touch -d '1 hour ago' "$lock"   # after a restart the pid is another program's
 ( cd "$tmp/wt"; expect 0 ocr status )
+mkdir "$lock"; printf '%s\nelsewhere' "$dead" > "$lock/pid"   # from Codex's sandbox a live one looks dead (2.26.1)
+( sleep 1; rm -r "$lock" ) &
+( cd "$tmp/wt"; expect 0 ocr status ); wait
+grep -q 'Another review of this branch is running' "$tmp/output"
 # A branch that changes the review rules is reviewed with its own, in its worktree; and one that does not exist, no.
 ( cd "$tmp/wt"; mkdir .opencodereview; echo '{}' > .opencodereview/rule.json; git add .; git commit -qm rules )
 expect 2 ocr review --branch task/US-001/TASK-004

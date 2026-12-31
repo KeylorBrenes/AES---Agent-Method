@@ -97,4 +97,53 @@ for w in 'Read(//tmp/**)' 'Edit(//tmp/**)' 'Read(//tmp/mine/**)' 'Read(~/.claude
 if [[ $(grep -A2 -- '--allowedTools' <<< "$got") == *'Read('*$'\n--agent' ]]; then ok; else bad "a flag follows the list of tools (it takes the prompt otherwise)" "$got"; fi
 check_resume=$(grep -c 'claude_run "$out2" -p --allowedTools "$openable" --resume' "$profile/.claude/scripts/aes-claude.sh"); if [[ $check_resume == 1 ]]; then ok; else bad "the resumed session loses them"; fi
 
+echo "Semgrep where the home cannot be written (Codex's sandbox, 2.26.1)"
+semgrep=$tmp/tools/semgrep-$(sed -nE 's/.*AES_SEMGREP_VERSION:=([0-9.]+).*/\1/p' $s/aes-semgrep.sh)/bin; mkdir -p "$semgrep"
+cat > "$semgrep/semgrep" <<'F'
+#!/usr/bin/env bash
+# as the real one: it writes its settings on every run, before anything else
+f=${SEMGREP_SETTINGS_FILE:-$HOME/.semgrep/settings.yml}
+token=$(cat "$f" 2>/dev/null); mkdir -p "$(dirname "$f")" 2>/dev/null; echo "${token:-new}" > "$f" || exit 2
+echo log > "${SEMGREP_LOG_FILE:-$HOME/.semgrep/semgrep.log}" || exit 2
+echo "$f ${token:-new}"
+F
+chmod +x "$semgrep/semgrep"
+sem() { AES_SEMGREP_VERSION="" AES_TOOLS_DIR="$tmp/tools" HOME="$tmp/home" TMPDIR="$tmp/t" bash $s/aes-semgrep.sh "$@" 2>&1; }
+mkdir -p "$tmp/t" "$tmp/home"
+out=$(sem -- x); is "a home that can be written keeps its settings" "$out" "$tmp/home/.semgrep/settings.yml new"
+echo mine > "$tmp/home/.semgrep/settings.yml"; chmod 444 "$tmp/home/.semgrep/"*; chmod 555 "$tmp/home/.semgrep"
+if touch "$tmp/home/.semgrep/x" 2>/dev/null; then echo "  - this user writes everywhere: the read-only home is not checked"
+else
+  out=$(sem -- x); is "read-only: it runs" "$?" 0 "$out"
+  has "with settings in a temporary folder" "$out" "$tmp/t/"; has "that start from this user's" "$out" " mine"
+  is "and nothing stays" "$(ls "$tmp/t")" ""
+  out=$(sem scan HEAD); is "the scan too" "$?" 0 "$out"
+fi
+chmod -R u+w "$tmp/home"; rm -rf "$tmp/home/.semgrep"; echo x > "$tmp/home/.semgrep"
+out=$(sem -- x); is "no folder, and it cannot be created" "$?" 0 "$out"
+out=$(SEMGREP_SETTINGS_FILE="$tmp/own.yml" sem -- x); has "a file you chose is respected" "$out" "$tmp/own.yml"
+
+echo "The servers lock between Codex's sandbox and the rest of the machine (2.26.1)"
+sed -i.old -E 's/^AES_PORTS=.*/AES_PORTS=""/' .claude/aes.env   # one slot
+lock=.aes/locks/servers; export AES_LOCK_POLL=0.05
+try() { AES_LOCK_WAIT=2 bash $s/aes-lock.sh servers -- echo in 2>&1; }
+elsewhere() { rm -rf "$lock"; mkdir -p "$lock"; echo "pid=$1 branch=x since=$(date +%s) place=elsewhere" > "$lock/owner"; echo 1 > "$lock/beat"; }
+elsewhere 999999; ( n=1; while [[ -d "$lock" ]]; do n=$((n + 1)); echo $n > "$lock/beat"; sleep 0.1; done ) 2>/dev/null & beats=$!
+out=$(try); is "a process this place does not see, and its lock beats: held" "$?" 75 "$out"
+is "and it stays its owner's" "$(grep -c place=elsewhere "$lock/owner")" 1
+has "the hooks see it held" "$(bash -c "source .claude/hooks/lib.sh; servers_lock_holder")" "place=elsewhere"
+kill $beats; wait $beats 2>/dev/null
+out=$(try); is "it stopped beating: abandoned" "$?" 0 "$out"
+elsewhere $$; out=$(try); is "also when its number is, here, somebody else's" "$?" 0 "$out"
+elsewhere $$; touch -t 202001010000 "$lock/beat"; is "nor do the hooks take it for held" "$(bash -c "source .claude/hooks/lib.sh; servers_lock_holder")" ""
+rm -rf "$lock"; start=$SECONDS
+out=$(bash $s/aes-lock.sh servers -- bash -c "cat $lock/owner; sleep 0.3; ls $lock" 2>&1); has "a lock says where it was born" "$out" " place="; has "and beats" "$out" "beat"
+if (( SECONDS - start < 4 )) && [[ ! -d "$lock" ]]; then ok; else bad "it ends with its command and leaves nothing" "$((SECONDS - start)) s, $(ls -a "$lock" 2>&1)"; fi
+mkdir -p "$lock"; sleep 0 & dead=$!; wait $dead; bash $s/aes-lock.sh servers-x -- sed "s/^pid=[0-9]*/pid=$dead/" .aes/locks/servers-x/owner > "$lock/owner" 2>/dev/null
+start=$SECONDS; out=$(AES_LOCK_POLL=3 try); is "from the same place, a dead process is enough" "$?/$((SECONDS - start < 3))" 0/1 "$out"
+elsewhere 999999; chmod 555 .aes/locks "$lock"
+if touch .aes/locks/x 2>/dev/null; then rm -f .aes/locks/x; echo "  - this user writes everywhere: the read-only locks are not checked"
+else out=$(timeout 10 bash $s/aes-lock.sh servers -- echo in 2>&1); is "where the locks cannot be written it says so at once" "$?" 73 "$out"; has "and what to do" "$out" "aes-codex.sh"; fi
+chmod -R u+w .aes/locks; rm -rf "$lock"
+
 echo; echo "Tools: $pass passed, $failed failed."; (( failed == 0 ))

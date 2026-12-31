@@ -2,6 +2,12 @@
 
 Entries from 2.0.0 on are in English; earlier ones are kept in Spanish, as published.
 
+## [2.26.1] — 2026-12-31
+
+- Fixed: in Codex's sandbox (`AES_CODEX_SANDBOX="workspace-write"`, the default) the security scan never ran, and four finished tasks of Akashic_salud ended BLOCKED for it while the orchestrator ran Semgrep outside. There were two causes. Semgrep writes its settings in `~/.semgrep` on every run, which the sandbox gives read-only: `aes-semgrep.sh` now takes a temporary folder when it cannot write there. And Codex keeps the git directory of the role's worktree read-only, where Semgrep needs to write to compare with the base, and any role to commit: `aes-codex.sh` now opens it. A project that opened it by hand (`$PWD/.git/worktrees/*` in `AES_CODEX_ADD_DIRS`) can take that out.
+- Fixed: the same sandbox could not take the `servers` lock, so two roles ended BLOCKED at `run-verify.sh`, one of them without writing code, after trying for ever to remove a lock (Akashic_salud EN-012). `aes-codex.sh` now opens `.aes/locks`. That alone would have been worse: the sandbox shares the machine's ports but not its process numbers, so from inside every lock held outside looks abandoned, and the other way round. A lock now says where it was born and beats every 5 seconds, and from another place it is abandoned only when it stops. The hooks ask `aes-lock.sh held servers`. Where the locks cannot be written, it says so at once (code 73) and what to do.
+- Fixed: for the same reason, a verifier in Codex would have taken a second review that was running outside for a dead one, and asked the model again.
+
 ## [2.26.0] — 2026-12-26
 
 What the project learns stays learned, and "done" comes with its proof. Several ideas come from Lauren Tan's pstack (`cursor/plugins`, MIT), rewritten for AES's gates; the evidence comes from the 68 recorded failures of Akashic_finance, and the parts were tried on a copy of that project: real agents ran the understanding, the verification, the learning and one close, and the detection of the proof was checked on its 27 real tasks. The adversarial metric has only its own tests.
