@@ -2,6 +2,10 @@
 
 Entries from 2.0.0 on are in English; earlier ones are kept in Spanish, as published.
 
+## [2.26.2] — 2026-12-31
+
+- Fixed: when the end-of-role gate failed, the role that Codex resumed had lost its permissions: no network, and none of the folders AES opens for it. It could not reach the test database (Akashic_salud EN-003: 8 tests failed with "Operation not permitted" and the task ended BLOCKED), nor download Semgrep's rules, nor, in CH-001, commit. Codex does not keep them with the session, so `aes-codex.sh` gives them again. 2.26.1 fixed only the first turn.
+
 ## [2.26.1] — 2026-12-31
 
 - Fixed: in Codex's sandbox (`AES_CODEX_SANDBOX="workspace-write"`, the default) the security scan never ran, and four finished tasks of Akashic_salud ended BLOCKED for it while the orchestrator ran Semgrep outside. There were two causes. Semgrep writes its settings in `~/.semgrep` on every run, which the sandbox gives read-only: `aes-semgrep.sh` now takes a temporary folder when it cannot write there. And Codex keeps the git directory of the role's worktree read-only, where Semgrep needs to write to compare with the base, and any role to commit: `aes-codex.sh` now opens it. A project that opened it by hand (`$PWD/.git/worktrees/*` in `AES_CODEX_ADD_DIRS`) can take that out.
