@@ -102,14 +102,15 @@ semgrep=$tmp/tools/semgrep-$(sed -nE 's/.*AES_SEMGREP_VERSION:=([0-9.]+).*/\1/p'
 cat > "$semgrep/semgrep" <<'F'
 #!/usr/bin/env bash
 # as the real one: it writes its settings on every run, before anything else
-f=${SEMGREP_SETTINGS_FILE:-$HOME/.semgrep/settings.yml}
+home=$HOME; [[ -d "${XDG_CONFIG_HOME:-}" ]] && home=$XDG_CONFIG_HOME
+f=${SEMGREP_SETTINGS_FILE:-$home/.semgrep/settings.yml}
 token=$(cat "$f" 2>/dev/null); mkdir -p "$(dirname "$f")" 2>/dev/null; echo "${token:-new}" > "$f" || exit 2
-echo log > "${SEMGREP_LOG_FILE:-$HOME/.semgrep/semgrep.log}" || exit 2
+echo log > "${SEMGREP_LOG_FILE:-$home/.semgrep/semgrep.log}" || exit 2
 echo "$f ${token:-new}"
 F
 chmod +x "$semgrep/semgrep"
-sem() { AES_SEMGREP_VERSION="" AES_TOOLS_DIR="$tmp/tools" HOME="$tmp/home" TMPDIR="$tmp/t" bash $s/aes-semgrep.sh "$@" 2>&1; }
-mkdir -p "$tmp/t" "$tmp/home"
+sem() { XDG_CONFIG_HOME=$xdg AES_SEMGREP_VERSION="" AES_TOOLS_DIR="$tmp/tools" HOME="$tmp/home" TMPDIR="$tmp/t" bash $s/aes-semgrep.sh "$@" 2>&1; }
+xdg=""; mkdir -p "$tmp/t" "$tmp/home" "$tmp/xdg"
 out=$(sem -- x); is "a home that can be written keeps its settings" "$out" "$tmp/home/.semgrep/settings.yml new"
 echo mine > "$tmp/home/.semgrep/settings.yml"; chmod 444 "$tmp/home/.semgrep/"*; chmod 555 "$tmp/home/.semgrep"
 if touch "$tmp/home/.semgrep/x" 2>/dev/null; then echo "  - this user writes everywhere: the read-only home is not checked"
@@ -121,6 +122,7 @@ else
 fi
 chmod -R u+w "$tmp/home"; rm -rf "$tmp/home/.semgrep"; echo x > "$tmp/home/.semgrep"
 out=$(sem -- x); is "no folder, and it cannot be created" "$?" 0 "$out"
+xdg=$tmp/xdg; out=$(sem -- x); is "the configuration folder this user chose" "$out" "$tmp/xdg/.semgrep/settings.yml new"; xdg=""
 out=$(SEMGREP_SETTINGS_FILE="$tmp/own.yml" sem -- x); has "a file you chose is respected" "$out" "$tmp/own.yml"
 
 echo "The servers lock between Codex's sandbox and the rest of the machine (2.26.1)"
