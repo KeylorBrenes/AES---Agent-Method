@@ -35,6 +35,9 @@ esac
 [[ "$*" == *'--model model-test'* && "$*" == *'model_reasoning_effort=medium'* ]]
 echo "$2" >> "$CODEX_HOME/calls"
 mode=$2
+# Codex leaves a worktree's own git directory read-only unless it is named (2.26.1): no commit, and no Semgrep baseline
+[[ $mode == resume || "$*" == *"--add-dir $(git rev-parse --absolute-git-dir) "* ]]
+[[ $mode == resume || "$*" == *"--add-dir $(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/.aes/locks "* ]]
 while [[ $1 != --output-last-message ]]; do shift; done
 echo '{"type":"thread.started","thread_id":"demo"}'
 echo '{"type":"turn_context","payload":{"model":"model-test"}}' >> "$CODEX_HOME/sessions/2026/12/22/run-demo.jsonl"
